@@ -144,8 +144,8 @@ export const Header: React.FC<HeaderProps> = ({
   const getNavClass = (isActive: boolean) =>
     `relative text-sm font-semibold transition-colors py-1 cursor-pointer flex items-center gap-1.5 ${
       isActive
-        ? christmasEnabled ? 'text-[#176143]' : 'text-[#061748]'
-        : christmasEnabled ? 'text-[#45464f] hover:text-[#176143]' : 'text-[#45464f] hover:text-[#061748]'
+        ? 'text-[#061748]'
+        : 'text-[#45464f] hover:text-[#061748]'
     } ${christmasEnabled ? 'christmas-nav-link' : ''}`;
   return (
     <>
@@ -193,8 +193,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className={`h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
         {christmasEnabled && (
           <svg className="christmas-nav-garland" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#1b5b3e" strokeWidth="5" />
-            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#4b8b5e" strokeWidth="2" strokeDasharray="2 12" />
+            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#C4D600" strokeWidth="5" />
+            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#061748" strokeWidth="2" strokeDasharray="2 12" />
             <circle cx="130" cy="12" r="3" fill="#c13b46" />
             <circle cx="310" cy="1" r="3" fill="#e1c36d" />
             <circle cx="510" cy="9" r="3" fill="#c13b46" />

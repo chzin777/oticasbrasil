@@ -1005,15 +1005,15 @@
   padding-inline: clamp(1.3rem, 2.5vw, 2rem);
   border: 1px solid #f0d98f;
   border-radius: 6px;
-  background: linear-gradient(120deg, #1d714c, #104832);
-  color: #fffdf6;
-  box-shadow: 0 10px 32px #06191070, 0 0 0 3px #d5bd6650;
+  background: #C4D600;
+  color: #061748;
+  box-shadow: 0 10px 32px #06174870, 0 0 0 3px #d5bd6650;
   text-shadow: none;
 }
 
 .hc-theme-christmas .hc-btn-christmas:hover {
-  background: linear-gradient(120deg, #26835a, #145d40);
-  box-shadow: 0 12px 36px #06191099, 0 0 0 4px #d5bd6670;
+  background: #C4D600;
+  box-shadow: 0 12px 36px #06174899, 0 0 0 4px #d5bd6670;
   transform: translateY(-2px);
 }
 
