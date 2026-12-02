@@ -53,6 +53,107 @@ export function ChristmasCardLights({ enabled }: { enabled: boolean }) {
   return null;
 }
 
+type Ornament = {
+  /** posição horizontal em % da tela */
+  x: number;
+  /** ponto da página (0 = topo, 1 = fim) onde a bola cruza o meio da tela */
+  y: number;
+  size: number;
+  /** velocidade relativa à rolagem: < 1 fica "longe", > 1 passa "perto" */
+  depth: number;
+  blur: number;
+  color: 'red' | 'gold' | 'blue' | 'lime' | 'silver';
+  falling?: boolean;
+};
+
+const ORNAMENTS: Ornament[] = [
+  { x: 2.5, y: 0.06, size: 46, depth: 0.55, blur: 0, color: 'red' },
+  { x: 95, y: 0.1, size: 64, depth: 1.35, blur: 5, color: 'gold', falling: true },
+  { x: 97, y: 0.2, size: 38, depth: 0.7, blur: 0, color: 'blue' },
+  { x: 1.5, y: 0.27, size: 72, depth: 1.5, blur: 7, color: 'lime', falling: true },
+  { x: 3, y: 0.36, size: 34, depth: 0.6, blur: 0, color: 'gold' },
+  { x: 97.5, y: 0.42, size: 52, depth: 0.85, blur: 0, color: 'red' },
+  { x: 48, y: 0.48, size: 58, depth: 1.6, blur: 9, color: 'silver', falling: true },
+  { x: 2, y: 0.56, size: 54, depth: 1.25, blur: 4, color: 'blue', falling: true },
+  { x: 96.5, y: 0.63, size: 40, depth: 0.6, blur: 0, color: 'lime' },
+  { x: 2.5, y: 0.72, size: 42, depth: 0.75, blur: 0, color: 'red' },
+  { x: 97, y: 0.8, size: 70, depth: 1.45, blur: 6, color: 'red', falling: true },
+  { x: 3.5, y: 0.88, size: 36, depth: 0.65, blur: 0, color: 'gold' },
+  { x: 97, y: 0.95, size: 46, depth: 0.9, blur: 0, color: 'silver' },
+];
+
+export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let frame = 0;
+    let pageHeight = 0;
+
+    const update = () => {
+      frame = 0;
+      const scrollY = window.scrollY;
+      const half = window.innerHeight / 2;
+      ORNAMENTS.forEach((ornament, index) => {
+        const element = refs.current[index];
+        if (!element) return;
+        // Cada bola cruza o meio da tela no seu ponto da página, mas anda numa velocidade própria (parallax).
+        const anchor = ornament.y * pageHeight;
+        const top = half + (anchor - scrollY - half) * ornament.depth;
+        const visible = top > -ornament.size * 3 && top < window.innerHeight + ornament.size * 3;
+        element.style.visibility = visible ? 'visible' : 'hidden';
+        if (visible) element.style.transform = `translate3d(0, ${top.toFixed(1)}px, 0)`;
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const measure = () => {
+      pageHeight = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+      schedule();
+    };
+
+    measure();
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(document.body);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', measure);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [enabled]);
+
+  if (!enabled) return null;
+
+  return (
+    <div className="christmas-ornaments" aria-hidden="true">
+      {ORNAMENTS.map((ornament, index) => (
+        <div
+          key={index}
+          ref={(element) => { refs.current[index] = element; }}
+          className="christmas-ornament-track"
+          style={{ left: `${ornament.x}%`, visibility: 'hidden' }}
+        >
+          <div
+            className={`christmas-ornament christmas-ornament--${ornament.color}${ornament.falling ? ' christmas-ornament--falling' : ''}`}
+            style={{
+              width: ornament.size,
+              height: ornament.size,
+              filter: ornament.blur ? `blur(${ornament.blur}px)` : undefined,
+              animationDelay: `${-index * 1.3}s`,
+            }}
+          >
+            <span className="christmas-ornament-cap" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ChristmasHeroDecorations({ enabled }: { enabled: boolean }) {
   const root = useRef<HTMLDivElement>(null);
 

@@ -344,8 +344,94 @@
   }
 }
 
+/* Bolas de Natal espalhadas pela página inteira, com parallax na rolagem */
+.christmas-ornaments {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-ornament-track {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  will-change: transform;
+}
+
+.christmas-ornament {
+  --ornament-light: #ff8a8f;
+  --ornament-base: #b8323c;
+  --ornament-dark: #6d1520;
+  position: relative;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #ffffffd9 0 7%, transparent 22%),
+    radial-gradient(circle at 38% 34%, var(--ornament-light), var(--ornament-base) 48%, var(--ornament-dark) 100%);
+  box-shadow: inset -6px -8px 14px #00000038, 0 10px 22px #0617482e;
+  transform-origin: 50% -70%;
+  animation: christmas-ornament-swing 5.5s ease-in-out infinite alternate;
+}
+
+/* Fio + gancho das bolas penduradas */
+.christmas-ornament::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  width: 1.5px;
+  height: 70px;
+  translate: -50% 0;
+  background: linear-gradient(#d3b46500, #d3b465);
+}
+
+.christmas-ornament-cap {
+  position: absolute;
+  top: -12%;
+  left: 50%;
+  width: 26%;
+  height: 16%;
+  translate: -50% 0;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, #8c6a26, #f1d88e 45%, #a88332);
+}
+
+.christmas-ornament--gold { --ornament-light: #fff0b3; --ornament-base: #d3b465; --ornament-dark: #7d5d1b; }
+.christmas-ornament--blue { --ornament-light: #a9c2ff; --ornament-base: #4156b8; --ornament-dark: #142165; }
+.christmas-ornament--lime { --ornament-light: #f3ff8a; --ornament-base: #C4D600; --ornament-dark: #6f7900; }
+.christmas-ornament--silver { --ornament-light: #ffffff; --ornament-base: #c9d0dc; --ornament-dark: #6b7487; }
+
+/* Bolas soltas, desfocadas, caindo em primeiro plano */
+.christmas-ornament--falling {
+  opacity: 0.85;
+  animation: christmas-ornament-fall 7s ease-in-out infinite;
+}
+
+.christmas-ornament--falling::before {
+  display: none;
+}
+
+@keyframes christmas-ornament-swing {
+  from { rotate: -7deg; }
+  to { rotate: 7deg; }
+}
+
+@keyframes christmas-ornament-fall {
+  0% { translate: 0 -40px; rotate: -18deg; scale: 1 1.06; }
+  50% { translate: 14px 20px; rotate: 10deg; scale: 1 1.1; }
+  100% { translate: 0 -40px; rotate: -18deg; scale: 1 1.06; }
+}
+
+@media (max-width: 767px) {
+  .christmas-ornament {
+    scale: 0.6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow-layer,
+  .christmas-ornament,
   .christmas-site main [data-christmas-lights]::after {
     animation: none !important;
   }
