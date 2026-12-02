@@ -1,10 +1,57 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ChristmasTheme.css';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const PRODUCT_CARD_SELECTOR = "main .group.bg-white.rounded-2xl.overflow-hidden[class*='border']";
+
+// Sorteio estável por produto: o mesmo card sempre recebe (ou não) o pisca-pisca, sem depender da posição na lista.
+const lightsFor = (text: string): 'on' | 'late' | null => {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const roll = (hash >>> 0) % 100;
+  if (roll >= 30) return null;
+  return roll % 2 ? 'late' : 'on';
+};
+
+export function ChristmasCardLights({ enabled }: { enabled: boolean }) {
+  useEffect(() => {
+    if (!enabled) return;
+    let frame = 0;
+    const mark = () => {
+      frame = 0;
+      document.querySelectorAll<HTMLElement>(PRODUCT_CARD_SELECTOR).forEach((card) => {
+        const value = lightsFor((card.textContent || '').trim().slice(0, 160));
+        if (value) {
+          if (card.dataset.christmasLights !== value) card.dataset.christmasLights = value;
+        } else if (card.dataset.christmasLights) {
+          delete card.dataset.christmasLights;
+        }
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(mark);
+    };
+    mark();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      document.querySelectorAll<HTMLElement>('[data-christmas-lights]').forEach((card) => {
+        delete card.dataset.christmasLights;
+      });
+    };
+  }, [enabled]);
+
+  return null;
+}
 
 export function ChristmasHeroDecorations({ enabled }: { enabled: boolean }) {
   const root = useRef<HTMLDivElement>(null);

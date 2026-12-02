@@ -35,6 +35,7 @@ import { useStoreSettings } from './lib/storeSettings';
 import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus } from './lib/siteStore';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
+import { ChristmasCardLights } from './components/ChristmasTheme';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
 import { LoginPage } from './views/LoginPage';
@@ -616,6 +617,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.christmasEnabled ? 'christmas-site' : ''}`}>
+      <ChristmasCardLights enabled={settings.seasonal.christmasEnabled} />
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
