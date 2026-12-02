@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useToast } from '../components/ToastContext';
 import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib/siteStore';
 import { AdminPermission, AdminUser, ROLE_LABELS } from '../lib/adminApi';
@@ -412,7 +412,7 @@ const AdminPage: React.FC = () => {
         </div>
         {!sidebarCollapsed && (
           <Link
-            to="/"
+            href="/"
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e4e8f0] px-3 py-2 text-[12px] font-semibold text-[#47536a] transition hover:cursor-pointer hover:bg-[#f7f8fa] hover:text-[#142344]"
           >
             <span className="material-symbols-outlined text-[17px]">open_in_new</span>
@@ -421,7 +421,7 @@ const AdminPage: React.FC = () => {
         )}
         {sidebarCollapsed && (
           <Link
-            to="/"
+            href="/"
             title="Ver o site"
             aria-label="Ver o site"
             className="flex w-full items-center justify-center rounded-lg border border-[#e4e8f0] py-2 text-[#47536a] transition hover:cursor-pointer hover:bg-[#f7f8fa] hover:text-[#142344]"

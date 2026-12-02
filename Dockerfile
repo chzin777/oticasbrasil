@@ -10,7 +10,9 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/public ./public
+COPY --from=build /app/next.config.mjs ./next.config.mjs
 COPY --from=build /app/server/schema.sql ./server/schema.sql
 COPY --from=build /app/server/catalog-seed.json ./server/catalog-seed.json
 COPY --from=build /app/server/index.js ./server/index.js

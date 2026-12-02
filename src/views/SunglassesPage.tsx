@@ -1,14 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
 import { WishlistButton } from '../components/WishlistContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
 
-interface FramesPageProps {
+interface SunglassesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
   onNavigateHome: () => void;
-  showAll?: boolean;
 }
 
 interface Filters {
@@ -41,39 +40,29 @@ const GENDER_OPTIONS = ['Masculino', 'Feminino', 'Unissex'];
 const FACE_SHAPE_OPTIONS = ['Redondo', 'Oval', 'Quadrado', 'Coração', 'Triangular'];
 const LENS_PROTECTION_OPTIONS = ['UV400', 'Blue Light', 'Polarizado', 'Antirreflexo', 'Fotossensível'];
 
-export const FramesPage: React.FC<FramesPageProps> = ({
+export const SunglassesPage: React.FC<SunglassesPageProps> = ({
   onSelectProductForCheckout,
   onNavigateHome,
-  showAll = false,
 }) => {
   const storeVersion = useSiteData();
   const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts();
   const navigate = useNavigate();
+  const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const framesProducts = useMemo(
-    () => (showAll ? catalogProducts : catalogProducts.filter((p) => p.category === 'armacoes')),
-    [catalogProducts, showAll, storeVersion]
-  );
-
-  const priceCap = useMemo(
-    () => Math.max(2000, Math.ceil(Math.max(...framesProducts.map((p) => p.price)) / 100) * 100),
-    [framesProducts, storeVersion]
-  );
-  const initialFilters = useMemo<Filters>(() => ({ ...INITIAL_FILTERS, priceRange: [0, priceCap] }), [priceCap]);
-  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const sunglassesProducts = useMemo(() => catalogProducts.filter((p) => p.category === 'oculos-de-sol'), [catalogProducts, storeVersion]);
 
   // Extract unique filter options from products
   const filterOptions = useMemo(() => {
-    const brands = getEditableFilterOptions('brand', Array.from(new Set(framesProducts.map((p) => p.brand))).sort());
-    const shapes = getEditableFilterOptions('shape', Array.from(new Set(framesProducts.map((p) => p.shape))).sort());
-    const materials = getEditableFilterOptions('material', Array.from(new Set(framesProducts.map((p) => p.material.split(' ')[0]))).sort());
-    const frameColors = getEditableFilterOptions('frameColor', Array.from(new Set(framesProducts.map((p) => p.colorName))).sort());
-    const bridgeSizes = getEditableFilterOptions('bridgeSize', Array.from(new Set(framesProducts.map((p) => p.specs.bridgeWidth))).sort());
-    const maxPrice = Math.max(...framesProducts.map((p) => p.price));
+    const brands = getEditableFilterOptions('brand', Array.from(new Set(sunglassesProducts.map((p) => p.brand))).sort());
+    const shapes = getEditableFilterOptions('shape', Array.from(new Set(sunglassesProducts.map((p) => p.shape))).sort());
+    const materials = getEditableFilterOptions('material', Array.from(new Set(sunglassesProducts.map((p) => p.material.split(' ')[0]))).sort());
+    const frameColors = getEditableFilterOptions('frameColor', Array.from(new Set(sunglassesProducts.map((p) => p.colorName))).sort());
+    const bridgeSizes = getEditableFilterOptions('bridgeSize', Array.from(new Set(sunglassesProducts.map((p) => p.specs.bridgeWidth))).sort());
+    const maxPrice = Math.max(...sunglassesProducts.map((p) => p.price));
     return { brands, shapes, materials, frameColors, bridgeSizes, maxPrice };
-  }, [framesProducts, storeVersion]);
+  }, [sunglassesProducts, storeVersion]);
 
   const toggleFilter = (category: keyof Filters, value: string) => {
     setFilters((prev) => {
@@ -87,7 +76,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return framesProducts.filter((product) => {
+    return sunglassesProducts.filter((product) => {
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
@@ -97,13 +86,13 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
     });
-  }, [framesProducts, filters, searchQuery]);
+  }, [sunglassesProducts, filters, searchQuery]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (filters.gender.length) count += filters.gender.length;
     if (filters.brand.length) count += filters.brand.length;
-    if (filters.priceRange[0] > 0 || filters.priceRange[1] < priceCap) count++;
+    if (filters.priceRange[0] > 0 || filters.priceRange[1] < filterOptions.maxPrice) count++;
     if (filters.frameColor.length) count += filters.frameColor.length;
     if (filters.lensColor.length) count += filters.lensColor.length;
     if (filters.shape.length) count += filters.shape.length;
@@ -112,9 +101,9 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     if (filters.lensProtection.length) count += filters.lensProtection.length;
     if (filters.bridgeSize.length) count += filters.bridgeSize.length;
     return count;
-  }, [filters, priceCap]);
+  }, [filters, filterOptions.maxPrice]);
 
-  const clearFilters = () => setFilters(initialFilters);
+  const clearFilters = () => setFilters(INITIAL_FILTERS);
 
   const handleChooseProduct = (prod: EyewearProduct) => {
     navigate(`/produto/${prod.id}`);
@@ -142,7 +131,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={showAll ? 'Buscar produto...' : 'Buscar armação...'}
+            placeholder="Buscar óculos de sol..."
             className="w-full pl-9 pr-3 py-2.5 text-sm border border-[#eceef0] rounded-lg bg-white focus:outline-none focus:border-[#4156b8] focus:ring-1 focus:ring-[#4156b8]/30 transition-all placeholder:text-[#b0b3ba]"
           />
         </div>
@@ -158,7 +147,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       {/* Brand */}
       <FilterSection title="Marca">
         {filterOptions.brands.map((b) => (
-          <CheckboxItem key={b} label={b} checked={filters.brand.includes(b)} onClick={() => toggleFilter('brand', b)} count={framesProducts.filter(p => p.brand === b).length} />
+          <CheckboxItem key={b} label={b} checked={filters.brand.includes(b)} onClick={() => toggleFilter('brand', b)} count={sunglassesProducts.filter(p => p.brand === b).length} />
         ))}
       </FilterSection>
 
@@ -172,7 +161,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
           <input
             type="range"
             min={0}
-            max={priceCap}
+            max={Math.ceil(filterOptions.maxPrice / 100) * 100}
             step={50}
             value={filters.priceRange[1]}
             onChange={(e) => setFilters(prev => ({ ...prev, priceRange: [prev.priceRange[0], Number(e.target.value)] }))}
@@ -180,8 +169,8 @@ export const FramesPage: React.FC<FramesPageProps> = ({
           />
           <div className="mt-2 flex flex-wrap gap-2">
             {['Até R$ 700', 'R$ 700 - R$ 900', 'Acima R$ 900'].map((label, i) => {
-              const ranges: [number, number][] = [[0, 700], [700, 900], [900, priceCap]];
-              const isActive = filters.priceRange[1] === ranges[i][1] || (i === 2 && filters.priceRange[1] >= priceCap);
+              const ranges: [number, number][] = [[0, 700], [700, 900], [900, 2000]];
+              const isActive = filters.priceRange[1] === ranges[i][1] || (i === 2 && filters.priceRange[1] >= 2000);
               return (
                 <button
                   key={label}
@@ -197,7 +186,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       </FilterSection>
 
       {/* Frame Color */}
-      <FilterSection title={showAll ? 'Cor do Produto' : 'Cor da Armação'}>
+      <FilterSection title="Cor da Armação">
         {filterOptions.frameColors.map((c) => (
           <CheckboxItem key={c} label={c} checked={filters.frameColor.includes(c)} onClick={() => toggleFilter('frameColor', c)} />
         ))}
@@ -255,7 +244,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               <span>Início</span>
             </button>
             <span className="text-[#c6c5d0]">/</span>
-            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">Óculos de Sol</h1>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">

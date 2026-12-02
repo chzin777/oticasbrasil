@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import express from 'express';
+import next from 'next';
 import pg from 'pg';
 import { createClient } from 'redis';
 import { Resend } from 'resend';
@@ -60,6 +61,9 @@ const redis = createClient({
 redis.on('error', (error) => {
   console.error('Falha na conexão Redis:', error.message);
 });
+
+const nextApp = next({ dev: false, dir: root });
+const handleNext = nextApp.getRequestHandler();
 
 const app = express();
 app.disable('x-powered-by');
@@ -1446,8 +1450,8 @@ app.get('/api/customer/status', requireCustomer, async (req, res, next) => {
 });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
-app.use(express.static(path.join(root, 'dist'), { index: false, maxAge: '1h' }));
-app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
+// Tudo o que não é /api é atendido pelo Next.js (páginas, assets e arquivos de public/).
+app.all('*', (req, res) => handleNext(req, res));
 
 app.use((error, _req, res, _next) => {
   console.error('Erro da API:', error);
@@ -1459,7 +1463,7 @@ const start = async () => {
   seed = await readSeed();
   seedProducts = seed.products;
   seedCoupons = seed.coupons;
-  await Promise.all([redis.connect(), migrationPool.connect().then((client) => client.release())]);
+  await Promise.all([nextApp.prepare(), redis.connect(), migrationPool.connect().then((client) => client.release())]);
   const schema = await readFile(path.join(root, 'server', 'schema.sql'), 'utf8');
   await migrationPool.query(schema);
   const adminHash = await hashPassword(process.env.ADMIN_PASSWORD);

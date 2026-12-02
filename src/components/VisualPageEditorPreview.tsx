@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { getPageEditorConfig, type EditableLayoutPage, type VisualPageElement, useSiteData } from '../lib/siteStore';
 
 interface VisualPageEditorPreviewProps {
@@ -367,7 +367,8 @@ export const VisualPageEditorPreview: React.FC<VisualPageEditorPreviewProps> = (
 
 const PersistedVisualPageLayout: React.FC<VisualPageEditorPreviewProps> = ({ children }) => {
   useSiteData();
-  const { pathname, search } = useLocation();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
 
   useEffect(() => {
     if (new URLSearchParams(search).has('visual-editor')) return;

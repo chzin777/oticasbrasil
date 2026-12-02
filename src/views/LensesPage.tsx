@@ -1,11 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
 import { WishlistButton } from '../components/WishlistContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
 
-interface RayBanMetaPageProps {
+interface LensesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
   onNavigateHome: () => void;
 }
@@ -26,7 +26,7 @@ interface Filters {
 const INITIAL_FILTERS: Filters = {
   gender: [],
   brand: [],
-  priceRange: [0, 3500],
+  priceRange: [0, 2000],
   frameColor: [],
   lensColor: [],
   shape: [],
@@ -40,7 +40,7 @@ const GENDER_OPTIONS = ['Masculino', 'Feminino', 'Unissex'];
 const FACE_SHAPE_OPTIONS = ['Redondo', 'Oval', 'Quadrado', 'Coração', 'Triangular'];
 const LENS_PROTECTION_OPTIONS = ['UV400', 'Blue Light', 'Polarizado', 'Antirreflexo', 'Fotossensível'];
 
-export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
+export const LensesPage: React.FC<LensesPageProps> = ({
   onSelectProductForCheckout,
   onNavigateHome,
 }) => {
@@ -49,19 +49,20 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
   const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const metaProducts = useMemo(() => catalogProducts.filter((p) => p.category === 'rayban-meta'), [catalogProducts, storeVersion]);
+  const sunglassesProducts = useMemo(() => catalogProducts.filter((p) => p.category === 'lentes-de-grau'), [catalogProducts, storeVersion]);
 
   // Extract unique filter options from products
   const filterOptions = useMemo(() => {
-    const brands = getEditableFilterOptions('brand', Array.from(new Set(metaProducts.map((p) => p.brand))).sort());
-    const shapes = getEditableFilterOptions('shape', Array.from(new Set(metaProducts.map((p) => p.shape))).sort());
-    const materials = getEditableFilterOptions('material', Array.from(new Set(metaProducts.map((p) => p.material.split(' ')[0]))).sort());
-    const frameColors = getEditableFilterOptions('frameColor', Array.from(new Set(metaProducts.map((p) => p.colorName))).sort());
-    const bridgeSizes = getEditableFilterOptions('bridgeSize', Array.from(new Set(metaProducts.map((p) => p.specs.bridgeWidth))).sort());
-    const maxPrice = Math.max(...metaProducts.map((p) => p.price));
+    const brands = getEditableFilterOptions('brand', Array.from(new Set(sunglassesProducts.map((p) => p.brand))).sort());
+    const shapes = getEditableFilterOptions('shape', Array.from(new Set(sunglassesProducts.map((p) => p.shape))).sort());
+    const materials = getEditableFilterOptions('material', Array.from(new Set(sunglassesProducts.map((p) => p.material.split(' ')[0]))).sort());
+    const frameColors = getEditableFilterOptions('frameColor', Array.from(new Set(sunglassesProducts.map((p) => p.colorName))).sort());
+    const bridgeSizes = getEditableFilterOptions('bridgeSize', Array.from(new Set(sunglassesProducts.map((p) => p.specs.bridgeWidth))).sort());
+    const maxPrice = Math.max(...sunglassesProducts.map((p) => p.price));
     return { brands, shapes, materials, frameColors, bridgeSizes, maxPrice };
-  }, [metaProducts, storeVersion]);
+  }, [sunglassesProducts, storeVersion]);
 
   const toggleFilter = (category: keyof Filters, value: string) => {
     setFilters((prev) => {
@@ -74,7 +75,9 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
   };
 
   const filteredProducts = useMemo(() => {
-    return metaProducts.filter((product) => {
+    const query = searchQuery.trim().toLowerCase();
+    return sunglassesProducts.filter((product) => {
+      if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
       if (filters.frameColor.length > 0 && !filters.frameColor.includes(product.colorName)) return false;
@@ -83,7 +86,7 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
     });
-  }, [metaProducts, filters]);
+  }, [sunglassesProducts, filters, searchQuery]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -121,6 +124,19 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
         )}
       </div>
 
+      <div className="mb-6">
+        <div className="relative">
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8d96] text-[18px]">search</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar óculos de sol..."
+            className="w-full pl-9 pr-3 py-2.5 text-sm border border-[#eceef0] rounded-lg bg-white focus:outline-none focus:border-[#4156b8] focus:ring-1 focus:ring-[#4156b8]/30 transition-all placeholder:text-[#b0b3ba]"
+          />
+        </div>
+      </div>
+
       {/* Gender */}
       <FilterSection title="Gênero">
         {GENDER_OPTIONS.map((g) => (
@@ -131,7 +147,7 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
       {/* Brand */}
       <FilterSection title="Marca">
         {filterOptions.brands.map((b) => (
-          <CheckboxItem key={b} label={b} checked={filters.brand.includes(b)} onClick={() => toggleFilter('brand', b)} count={metaProducts.filter(p => p.brand === b).length} />
+          <CheckboxItem key={b} label={b} checked={filters.brand.includes(b)} onClick={() => toggleFilter('brand', b)} count={sunglassesProducts.filter(p => p.brand === b).length} />
         ))}
       </FilterSection>
 
@@ -152,9 +168,9 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
             className="w-full accent-[#4156b8] h-1.5 bg-[#eceef0] rounded-lg appearance-none cursor-pointer"
           />
           <div className="mt-2 flex flex-wrap gap-2">
-            {['Até R$ 2.500', 'R$ 2.500 - R$ 2.700', 'Acima R$ 2.700'].map((label, i) => {
-              const ranges: [number, number][] = [[0, 2500], [2500, 2700], [2700, 3500]];
-              const isActive = filters.priceRange[1] === ranges[i][1] || (i === 2 && filters.priceRange[1] >= 3500);
+            {['Até R$ 700', 'R$ 700 - R$ 900', 'Acima R$ 900'].map((label, i) => {
+              const ranges: [number, number][] = [[0, 700], [700, 900], [900, 2000]];
+              const isActive = filters.priceRange[1] === ranges[i][1] || (i === 2 && filters.priceRange[1] >= 2000);
               return (
                 <button
                   key={label}
@@ -228,7 +244,7 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
               <span>Início</span>
             </button>
             <span className="text-[#c6c5d0]">/</span>
-            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">Ray-Ban Meta</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">Óculos de Sol</h1>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -279,8 +295,8 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
           <main className="flex-1 min-w-0">
             {catalogLoading ? (
               <div className="flex min-h-[60vh] items-center justify-center">
- <span className="material-symbols-outlined text-[32px] text-[#9ca3af] animate-spin">progress_activity</span>
- </div>
+              <span className="material-symbols-outlined text-[32px] text-[#9ca3af] animate-spin">progress_activity</span>
+            </div>
             ) : filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">search_off</span>

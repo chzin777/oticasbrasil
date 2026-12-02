@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/navigation';
 
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();

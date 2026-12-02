@@ -5,3 +5,4 @@ dist
 .env.*
 !.env.example
 server/catalog-seed.json
+.next

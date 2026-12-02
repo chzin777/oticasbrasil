@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useSearchParams } from 'next/navigation';
+import { useNavigate } from '../lib/navigation';
 import { useToast } from '../components/ToastContext';
 
 const REMEMBER_KEY = 'customer_remembered_email';
@@ -39,9 +40,10 @@ interface AccountUser {
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
+  const searchParams = useSearchParams();
   const toast = useToast();
-  const redirectTo = (location.state as { from?: string })?.from || '/';
+  const from = searchParams.get('from');
+  const redirectTo = from && from.startsWith('/') && !from.startsWith('//') ? from : '/';
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [otpStep, setOtpStep] = useState(false);

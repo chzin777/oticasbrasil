@@ -3,22 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+'use client';
+
 import React, { useEffect, useState } from 'react';
-import { Routes, Route, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useParams, usePathname } from 'next/navigation';
+import { useNavigate } from './lib/navigation';
+import { SiteRoutesContext } from './siteRoutes';
 import { Header } from './components/Header';
-import { HomePage } from './pages/HomePage';
-import { ProductPage } from './pages/ProductPage';
-import { FramesPage } from './pages/FramesPage';
-import { CheckoutPage } from './pages/CheckoutPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { TaxasAsaasPage } from './pages/TaxasAsaasPage';
-import { RayBanMetaPage } from './pages/RayBanMetaPage';
-import { SunglassesPage } from './pages/SunglassesPage';
-import { LensesPage } from './pages/LensesPage';
-import { WishlistPage } from './pages/WishlistPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { AboutPage } from './pages/AboutPage';
-import AdminPage from './pages/AdminPage';
+import { HomePage } from './views/HomePage';
+import { ProductPage } from './views/ProductPage';
+import { FramesPage } from './views/FramesPage';
+import { CheckoutPage } from './views/CheckoutPage';
+import { NotFoundPage } from './views/NotFoundPage';
+import { TaxasAsaasPage } from './views/TaxasAsaasPage';
+import { RayBanMetaPage } from './views/RayBanMetaPage';
+import { SunglassesPage } from './views/SunglassesPage';
+import { LensesPage } from './views/LensesPage';
+import { WishlistPage } from './views/WishlistPage';
+import { ProfilePage } from './views/ProfilePage';
+import { AboutPage } from './views/AboutPage';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { CatalogModal } from './components/CatalogModal';
 import { StoresModal } from './components/StoresModal';
@@ -34,7 +37,7 @@ import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
-import { LoginPage } from './pages/LoginPage';
+import { LoginPage } from './views/LoginPage';
 
 import {
   INITIAL_PRESCRIPTION,
@@ -109,19 +112,19 @@ function ProductPageRoute({
   );
 }
 
-export default function App() {
-  const { pathname } = useLocation();
+export default function App({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const settings = useStoreSettings();
-  if (pathname.startsWith('/admin')) return <AdminPage />;
+  if (pathname.startsWith('/admin')) return <>{children}</>;
   if (settings.maintenance.enabled) {
     return <MaintenancePage storeName={settings.store.name} message={settings.maintenance.message} />;
   }
-  return <SiteApp />;
+  return <SiteApp>{children}</SiteApp>;
 }
 
-function SiteApp() {
+function SiteApp({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = { pathname: usePathname() };
   const toast = useToast();
   const settings = useStoreSettings();
   const currentPage = getPageFromPath(location.pathname);
@@ -549,7 +552,7 @@ function SiteApp() {
   };
 
   const redirectToLoginWithTransition = () => {
-    navigate('/login', { state: { from: location.pathname } });
+    navigate(`/login?from=${encodeURIComponent(location.pathname)}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -651,8 +654,8 @@ function SiteApp() {
 
       {/* Main Content Area based on Current Page */}
       <main className={`w-full min-w-0 min-h-screen ${currentPage === 'home' ? '' : 'pt-32 sm:pt-36 bg-[#f7f9fb]'}`}>
-        <Routes>
-          <Route path="/" element={
+        <SiteRoutesContext.Provider value={{
+          home: (
             <HomePage
               heroTheme={heroTheme}
               onSetHeroTheme={setHeroTheme}
@@ -669,9 +672,9 @@ function SiteApp() {
                 }
               }}
             />
-          } />
+          ),
 
-          <Route path="/produto/:slug" element={
+          product: (
             <ProductPageRoute
               onGoToCheckout={handleGoToCheckoutFromProductPage}
               onOpenLensGuide={() => setIsLensGuideOpen(true)}
@@ -679,43 +682,43 @@ function SiteApp() {
               onSelectProduct={handleSelectProduct}
               onGoToCheckoutWithProduct={handleGoToCheckoutWithProduct}
             />
-          } />
+          ),
 
-          <Route path="/armacoes" element={
+          frames: (
             <FramesPage
               onSelectProductForCheckout={handleGoToCheckoutWithProduct}
               onNavigateHome={() => navigateTo('home')}
             />
-          } />
+          ),
 
-          <Route path="/todos-os-produtos" element={
+          allProducts: (
             <FramesPage
               showAll
               onSelectProductForCheckout={handleGoToCheckoutWithProduct}
               onNavigateHome={() => navigateTo('home')}
             />
-          } />
-          <Route path="/quem-somos" element={<AboutPage onOpenStores={() => setIsStoresOpen(true)} />} />
-          <Route path="/rayban-meta" element={
+          ),
+          about: <AboutPage onOpenStores={() => setIsStoresOpen(true)} />,
+          rayban: (
             <RayBanMetaPage
               onSelectProductForCheckout={handleGoToCheckoutWithProduct}
               onNavigateHome={() => navigateTo('home')}
             />
-          } />
-          <Route path="/oculos-de-sol" element={
+          ),
+          sunglasses: (
             <SunglassesPage
               onSelectProductForCheckout={handleGoToCheckoutWithProduct}
               onNavigateHome={() => navigateTo('home')}
             />
-          } />
-          <Route path="/lentes-de-grau" element={
+          ),
+          lenses: (
             <LensesPage
               onSelectProductForCheckout={handleGoToCheckoutWithProduct}
               onNavigateHome={() => navigateTo('home')}
             />
-          } />
-          <Route path="/lista-de-desejos" element={<WishlistPage />} />
-          <Route path="/minha-conta" element={
+          ),
+          wishlist: <WishlistPage />,
+          profile: (
             account ? (
               <ProfilePage
                 customer={customer}
@@ -745,13 +748,13 @@ function SiteApp() {
                 }}
               />
             )
-          } />
+          ),
 
-          <Route path="/taxas" element={<TaxasAsaasPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          taxas: <TaxasAsaasPage />,
+          login: <LoginPage />,
 
-          <Route path="*" element={<NotFoundPage />} />
-          <Route path="/checkout" element={
+          notFound: <NotFoundPage />,
+          checkout: (
             <CheckoutPage
               customer={customer}
               onUpdateCustomer={handleUpdateCustomer}
@@ -791,8 +794,10 @@ function SiteApp() {
               }}
               onGoBackToProduct={() => navigate(-1)}
             />
-          } />
-        </Routes>
+          ),
+        }}>
+          {children}
+        </SiteRoutesContext.Provider>
       </main>
 
       {/* Global Brand Footer */}
