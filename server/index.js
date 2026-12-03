@@ -135,11 +135,18 @@ const requireCustomer = async (req, res, next) => {
   }
 };
 
+/* Em `next dev` a API chega pelo proxy do Next, que informa o endereço local em x-forwarded-host */
+const isLocalDevProxy = (originUrl, req) =>
+  ['localhost', '127.0.0.1'].includes(originUrl.hostname) && originUrl.host === req.get('x-forwarded-host');
+
 const requireSameOrigin = (req, res, next) => {
   const origin = req.get('origin');
   if (origin) {
     try {
-      if (new URL(origin).host !== req.get('host')) return jsonError(res, 403, 'Origem da solicitação inválida.');
+      const originUrl = new URL(origin);
+      if (originUrl.host !== req.get('host') && !isLocalDevProxy(originUrl, req)) {
+        return jsonError(res, 403, 'Origem da solicitação inválida.');
+      }
     } catch {
       return jsonError(res, 403, 'Origem da solicitação inválida.');
     }
