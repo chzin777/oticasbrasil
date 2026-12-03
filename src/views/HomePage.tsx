@@ -838,7 +838,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             const bfHighlightNP1 = heroTheme === 'blackfriday' && discountPctNP1 >= 30;
             return (
               <div
-                key={`new-row-${product.id}`}
+                key={`new-row-${product.id}-${idx}`}
                 className={`group flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start bg-white rounded-2xl overflow-hidden border ${bfHighlightNP1 ? 'border-[#C4D600] border-2 shadow-[0_0_12px_rgba(196,214,0,0.4)]' : 'border-[#eceef0] hover:border-[#C4D600]/40'} hover:shadow-xl transition-all duration-300 flex flex-col`}
               >
                 <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
