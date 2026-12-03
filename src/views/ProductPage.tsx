@@ -32,7 +32,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const isScrollingProgrammatically = useRef(false);
 
   const similarProducts = CATALOG_PRODUCTS.filter(
-    (p) => p.brand === product.brand && p.id !== product.id
+    (p) => p.active === true && p.brand === product.brand && p.id !== product.id
   ).slice(0, 20);
 
   // Infinite scroll: use fixed card dimensions to avoid layout-dependent jumps

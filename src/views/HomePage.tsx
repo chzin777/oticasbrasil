@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { CATALOG_PRODUCTS } from '../lib/siteStore';
+import { CATALOG_PRODUCTS as ALL_CATALOG_PRODUCTS, isProductActive } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
 import CustomBannerHero from '../components/CustomBannerHero';
@@ -29,6 +29,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenCatalog
 }) => {
   useSiteData();
+  /* Vitrine mostra apenas produtos ativados no painel */
+  const CATALOG_PRODUCTS = ALL_CATALOG_PRODUCTS.filter(isProductActive);
   const storeSettings = useStoreSettings();
   const pageEditor = getPageEditorConfig();
   const pageLayout = getNativeSectionLayout(pageEditor.puck.home, 'home');

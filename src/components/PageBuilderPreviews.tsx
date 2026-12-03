@@ -1,6 +1,9 @@
 import React from 'react';
-import { CATALOG_PRODUCTS } from '../lib/siteStore';
+import { CATALOG_PRODUCTS, isProductActive } from '../lib/siteStore';
 import SectionShapes from './SectionShapes';
+
+/* Mesma regra da vitrine: só produtos ativados no painel */
+const activeProducts = () => CATALOG_PRODUCTS.filter(isProductActive);
 
 /**
  * Previews estáticas das seções nativas para o canvas do Puck.
@@ -65,7 +68,7 @@ export const HomeFeaturedPreview: React.FC = () => (
         <p className="mt-2 text-xs text-[#45464f]">As peças que estão conquistando nossos clientes.</p>
       </div>
       <div className="flex gap-4 overflow-hidden">
-        {CATALOG_PRODUCTS.slice(0, 5).map((product) => (
+        {activeProducts().slice(0, 5).map((product) => (
           <ProductCardPreview key={product.id} product={product} />
         ))}
       </div>
@@ -109,7 +112,7 @@ export const HomeExclusivePreview: React.FC = () => (
         <p className="mt-2 text-xs text-[#45464f]">Peças selecionadas com design autoral e acabamento premium.</p>
       </div>
       <div className="flex gap-4 overflow-hidden">
-        {CATALOG_PRODUCTS.slice(5, 10).map((product) => (
+        {activeProducts().slice(5, 10).map((product) => (
           <ProductCardPreview key={product.id} product={product} />
         ))}
       </div>
@@ -152,7 +155,7 @@ export const HomeCollectionPreview: React.FC = () => (
         <p className="mt-2 text-xs text-[#45464f]">Descubra mais modelos exclusivos com design premium.</p>
       </div>
       <div className="flex gap-4 overflow-hidden">
-        {CATALOG_PRODUCTS.slice(10, 15).map((product) => (
+        {activeProducts().slice(10, 15).map((product) => (
           <ProductCardPreview key={product.id} product={product} />
         ))}
       </div>
@@ -199,7 +202,7 @@ export const ProductSimilarPreview: React.FC = () => (
     <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
       <h2 className="mb-6 text-xl font-bold text-[#061748]">Produtos similares</h2>
       <div className="flex gap-4 overflow-hidden">
-        {CATALOG_PRODUCTS.slice(0, 4).map((product) => (
+        {activeProducts().slice(0, 4).map((product) => (
           <ProductCardPreview key={product.id} product={product} />
         ))}
       </div>

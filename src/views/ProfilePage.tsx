@@ -46,7 +46,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [saving, setSaving] = useState(false);
 
   const favorites = ids
-    .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id))
+    .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
     .filter((p): p is NonNullable<typeof p> => !!p);
 
   const initials = customer.name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';

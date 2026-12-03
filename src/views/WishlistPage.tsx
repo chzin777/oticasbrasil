@@ -10,7 +10,7 @@ export const WishlistPage: React.FC = () => {
   const { ids, remove, clear } = useWishlist();
   const [query, setQuery] = useState('');
   const saved = ids
-    .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id))
+    .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
     .filter((p): p is NonNullable<typeof p> => !!p);
   const q = query.trim().toLowerCase();
   const products = q

@@ -155,7 +155,7 @@ export const TaxasAsaasPage: React.FC = () => {
   // Simulador — single mode
   const [mode, setMode] = useState<'value' | 'product' | 'multi'>('value');
   const [customAmount, setCustomAmount] = useState<string>('890,00');
-  const [selectedProductId, setSelectedProductId] = useState<string>(CATALOG_PRODUCTS[0]?.id ?? '');
+  const [selectedProductId, setSelectedProductId] = useState<string>(CATALOG_PRODUCTS.find((product) => product.active === true)?.id ?? '');
   const [quantity, setQuantity] = useState<number>(1);
   const [method, setMethod] = useState<PaymentMethodKey>('pix');
   const [installments, setInstallments] = useState<number>(1);
@@ -168,7 +168,7 @@ export const TaxasAsaasPage: React.FC = () => {
   ]);
 
   const selectedProduct = useMemo<EyewearProduct | undefined>(
-    () => CATALOG_PRODUCTS.find((p) => p.id === selectedProductId),
+    () => CATALOG_PRODUCTS.find((p) => p.id === selectedProductId && p.active === true),
     [selectedProductId]
   );
 
@@ -377,7 +377,7 @@ export const TaxasAsaasPage: React.FC = () => {
                   value={selectedProductId}
                   onChange={setSelectedProductId}
                   className="mt-1 w-full rounded-lg border border-[#dfe3ea] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#061748] focus:ring-2 focus:ring-[#061748]/10"
-                  options={CATALOG_PRODUCTS.map((product) => ({
+                  options={CATALOG_PRODUCTS.filter((product) => product.active === true).map((product) => ({
                     value: product.id,
                     label: `${product.name} — ${brl(product.price)}`,
                   }))}
