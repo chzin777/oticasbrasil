@@ -62,7 +62,7 @@ const MemberForm: React.FC<{
         {member && (
           <Toggle label="Usuário ativo" description="Usuários inativos não conseguem entrar no painel." checked={active} onChange={setActive} disabled={isSelf} />
         )}
-        <Field label={member ? 'Redefinir senha' : 'Senha inicial'} required={!member} hint={member ? 'Deixe em branco para manter a senha atual.' : 'Mínimo de 12 caracteres. Compartilhe com o usuário por um canal seguro.'}>
+        <Field label={member ? 'Redefinir senha' : 'Senha inicial'} required={!member} hint={member ? 'Deixe em branco para manter a senha atual. Se redefinir, o usuário criará uma nova no próximo acesso.' : 'Senha provisória, mínimo de 12 caracteres. O usuário criará a própria senha no primeiro acesso.'}>
           <div className="flex gap-2">
             <input
               type={showPassword ? 'text' : 'password'}

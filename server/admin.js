@@ -30,6 +30,7 @@ const publicUser = (user) => ({
   email: user.email,
   role: user.role,
   permissions: ROLES[user.role]?.permissions ?? [],
+  mustChangePassword: user.must_change_password === true,
 });
 
 export const loadPoliciesWithProducts = async (queryable) => {
@@ -101,17 +102,21 @@ export const registerAdminRoutes = (app, deps) => {
   const findActiveAdmin = async (id) => {
     if (!UUID.test(String(id))) return null;
     const { rows } = await pool.query(
-      'SELECT id, name, email, role, active FROM admin_users WHERE id = $1',
+      'SELECT id, name, email, role, active, must_change_password FROM admin_users WHERE id = $1',
       [id],
     );
     return rows[0]?.active && ROLES[rows[0].role] ? rows[0] : null;
   };
 
-  const requireAdmin = (permission) => async (req, res, next) => {
+  /* Quem ainda está com a senha provisória só pode trocá-la */
+  const requireAdmin = (permission, { allowPendingPassword = false } = {}) => async (req, res, next) => {
     try {
       const session = await getSession(req);
       const admin = session?.role === 'admin' ? await findActiveAdmin(session.id) : null;
       if (!admin) return jsonError(res, 401, 'Acesso administrativo necessário.');
+      if (admin.must_change_password && !allowPendingPassword) {
+        return jsonError(res, 403, 'Crie uma nova senha para continuar.');
+      }
       if (permission && !ROLES[admin.role].permissions.includes(permission)) {
         return jsonError(res, 403, 'Você não tem permissão para esta ação.');
       }
@@ -157,7 +162,7 @@ export const registerAdminRoutes = (app, deps) => {
       const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const { rows } = await pool.query(
-        'SELECT id, name, email, role, active, password_hash FROM admin_users WHERE email = $1',
+        'SELECT id, name, email, role, active, must_change_password, password_hash FROM admin_users WHERE email = $1',
         [email],
       );
       const user = rows[0];
@@ -199,7 +204,7 @@ export const registerAdminRoutes = (app, deps) => {
     }
   });
 
-  app.put('/api/admin/password', requireSameOrigin, requireAdmin(), async (req, res, next) => {
+  app.put('/api/admin/password', requireSameOrigin, requireAdmin(undefined, { allowPendingPassword: true }), async (req, res, next) => {
     try {
       const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
       const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
@@ -210,12 +215,15 @@ export const registerAdminRoutes = (app, deps) => {
       if (newPassword.length < 12 || newPassword.length > 256) {
         return jsonError(res, 400, 'A nova senha deve ter pelo menos 12 caracteres.');
       }
+      if (newPassword === currentPassword) {
+        return jsonError(res, 400, 'A nova senha precisa ser diferente da atual.');
+      }
       await pool.query(
-        'UPDATE admin_users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE admin_users SET password_hash = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2',
         [await hashPassword(newPassword), req.admin.id],
       );
       await audit(req.admin, 'account.password_changed', 'admin_user', req.admin.id);
-      res.json({ changed: true });
+      res.json({ changed: true, user: publicUser({ ...req.admin, must_change_password: false }) });
     } catch (error) {
       next(error);
     }
@@ -327,8 +335,8 @@ export const registerAdminRoutes = (app, deps) => {
         return jsonError(res, 400, 'A senha deve ter pelo menos 12 caracteres.');
       }
       const { rows } = await pool.query(
-        `INSERT INTO admin_users (name, email, password_hash, role)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO admin_users (name, email, password_hash, role, must_change_password)
+         VALUES ($1, $2, $3, $4, TRUE)
          RETURNING id, name, email, role, active, last_login_at, created_at`,
         [name, email, await hashPassword(password), role],
       );
@@ -395,6 +403,8 @@ export const registerAdminRoutes = (app, deps) => {
           return jsonError(res, 400, 'A senha deve ter pelo menos 12 caracteres.');
         }
         push('password_hash', await hashPassword(body.password));
+        /* Senha definida por outra pessoa vira provisória */
+        if (id !== req.admin.id) push('must_change_password', true);
       }
       if (!updates.length) return jsonError(res, 400, 'Nenhuma alteração informada.');
       if (id === req.admin.id && (body.role !== undefined || body.active !== undefined)) {

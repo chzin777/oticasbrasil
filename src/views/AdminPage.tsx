@@ -4,6 +4,7 @@ import { useToast } from '../components/ToastContext';
 import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib/siteStore';
 import { AdminPermission, AdminUser, ROLE_LABELS } from '../lib/adminApi';
 import { AdminLogin } from './admin/AdminLogin';
+import { FirstAccessPassword } from './admin/FirstAccessPassword';
 import { CustomersTab } from './admin/CustomersTab';
 import { SettingsTab } from './admin/SettingsTab';
 import { ProductsTab } from './admin/ProductsTab';
@@ -64,6 +65,8 @@ const AdminPage: React.FC = () => {
   const toast = useToast();
   const [logged, setLogged] = useState<boolean | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
+  /* Senha provisória digitada no login, para não pedir de novo na troca */
+  const [provisionalPassword, setProvisionalPassword] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState(() => readAdminTabs().tab);
   const [openTabs, setOpenTabs] = useState<string[]>(() => readAdminTabs().openTabs);
   const [draggingTab, setDraggingTab] = useState<string | null>(null);
@@ -173,6 +176,7 @@ const AdminPage: React.FC = () => {
           if (!(await adminLogin(email, password))) {
             throw new Error('E-mail ou senha inválidos. Confira seus dados e tente novamente.');
           }
+          setProvisionalPassword(getAdminUser()?.mustChangePassword ? password : undefined);
           setUser(getAdminUser());
           setLogged(true);
         }}
@@ -197,6 +201,7 @@ const AdminPage: React.FC = () => {
       .then(() => {
         setLogged(false);
         setUser(null);
+        setProvisionalPassword(undefined);
       })
       .catch((reason: unknown) => {
         toast.error(
@@ -205,6 +210,21 @@ const AdminPage: React.FC = () => {
         );
       });
   };
+
+  if (user.mustChangePassword) {
+    return (
+      <FirstAccessPassword
+        userName={user.name}
+        provisionalPassword={provisionalPassword}
+        onDone={() => {
+          setProvisionalPassword(undefined);
+          setUser(getAdminUser());
+          toast.success('Senha criada', 'Bem-vindo ao painel.');
+        }}
+        onLogout={logout}
+      />
+    );
+  }
 
   const sidebar = (
     <div className="flex h-full flex-col text-[#47536a]">

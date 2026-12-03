@@ -1184,7 +1184,7 @@ export const checkAdminSession = async (): Promise<boolean> => {
   const result = await response.json() as { authenticated: boolean; user?: AdminUser };
   remoteAdminAuthenticated = result.authenticated;
   currentAdmin = result.authenticated ? result.user ?? null : null;
-  if (remoteAdminAuthenticated) await loadAdminStoreState();
+  if (remoteAdminAuthenticated && !currentAdmin?.mustChangePassword) await loadAdminStoreState();
   return remoteAdminAuthenticated;
 };
 
@@ -1200,6 +1200,8 @@ export const adminLogin = async (email: string, password: string): Promise<boole
   const result = await response.json() as { user?: AdminUser };
   remoteAdminAuthenticated = true;
   currentAdmin = result.user ?? null;
+  /* Primeiro acesso: os dados do painel só carregam depois da senha nova */
+  if (currentAdmin?.mustChangePassword) return true;
   try {
     await loadAdminStoreState();
     return true;
@@ -1228,8 +1230,11 @@ export const changeAdminPassword = async (currentPassword: string, next: string)
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword: next }),
   });
-  const result = await response.json().catch(() => ({})) as { error?: string };
+  const result = await response.json().catch(() => ({})) as { error?: string; user?: AdminUser };
   if (!response.ok) throw new Error(result.error || 'Não foi possível alterar a senha.');
+  const wasPending = currentAdmin?.mustChangePassword === true;
+  if (result.user) currentAdmin = result.user;
+  if (wasPending) await loadAdminStoreState();
 };
 
 /* ---------- Imagens ---------- */

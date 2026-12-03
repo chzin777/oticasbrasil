@@ -8,6 +8,8 @@ export interface AdminUser {
   email: string;
   role: AdminRole;
   permissions: AdminPermission[];
+  /* Senha provisória: precisa criar uma nova antes de usar o painel */
+  mustChangePassword?: boolean;
 }
 
 export const ROLE_LABELS: Record<AdminRole, string> = {

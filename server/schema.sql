@@ -112,6 +112,11 @@ CREATE TABLE IF NOT EXISTS admin_users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Senha provisória: obriga criar uma nova no primeiro acesso
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE admin_users SET must_change_password = TRUE
+WHERE last_login_at IS NULL AND must_change_password = FALSE;
+
 -- Migra o acesso único anterior para o primeiro proprietário
 INSERT INTO admin_users (name, email, password_hash, role)
 SELECT 'Administrador', email, password_hash, 'owner'
