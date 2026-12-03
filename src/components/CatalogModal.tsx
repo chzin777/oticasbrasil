@@ -103,7 +103,15 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
 
         {/* Content Body */}
         <div className="p-3 sm:p-6 overflow-y-auto flex-1">
-          {!selectedProduct ? (
+          {!selectedProduct && filteredProducts.length === 0 ? (
+            <div className="py-14 text-center">
+              <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#061748] text-[#C4D600]">
+                <span className="material-symbols-outlined text-[28px]">eyeglasses</span>
+              </span>
+              <h3 className="text-lg font-bold text-[#061748]">Nenhum modelo disponível nesta categoria</h3>
+              <p className="mt-2 text-sm text-[#45464f]">Novos modelos chegam em breve. Confira as outras categorias acima.</p>
+            </div>
+          ) : !selectedProduct ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredProducts.map((prod) => (
                 <div

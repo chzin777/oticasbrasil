@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { CATALOG_PRODUCTS as ALL_CATALOG_PRODUCTS, isProductActive } from '../lib/siteStore';
+import { useCatalogProducts } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
 import CustomBannerHero from '../components/CustomBannerHero';
@@ -30,7 +30,75 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   useSiteData();
   /* Vitrine mostra apenas produtos ativados no painel */
-  const CATALOG_PRODUCTS = ALL_CATALOG_PRODUCTS.filter(isProductActive);
+  const { products: CATALOG_PRODUCTS, loading: catalogLoading, error: catalogError } = useCatalogProducts();
+  const hasProducts = CATALOG_PRODUCTS.length > 0;
+  /* Linhas sem produto somem; seção inteira vazia mostra aviso no lugar */
+  const rowEmpty = {
+    row1: CATALOG_PRODUCTS.slice(0, 20).length === 0,
+    row2: CATALOG_PRODUCTS.length === 0,
+    exclusive: CATALOG_PRODUCTS.slice(5, 15).length === 0,
+    np1: CATALOG_PRODUCTS.slice(5, 25).length === 0,
+    np2: CATALOG_PRODUCTS.slice(10, 30).length === 0,
+    np3: CATALOG_PRODUCTS.slice(15, 35).length === 0,
+    np4: CATALOG_PRODUCTS.slice(20, 40).length === 0,
+  };
+
+  const renderShowcaseState = () => {
+    if (catalogLoading && !hasProducts) {
+      return (
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10" aria-busy="true" aria-label="Carregando produtos">
+          <div className="flex gap-4 overflow-hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={`skeleton-${i}`} className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] rounded-2xl border border-[#eceef0] overflow-hidden animate-pulse">
+                <div className="aspect-[4/3] bg-[#eceef0]" />
+                <div className="p-4 space-y-3">
+                  <div className="h-3 w-1/3 rounded bg-[#eceef0]" />
+                  <div className="h-4 w-3/4 rounded bg-[#eceef0]" />
+                  <div className="h-5 w-1/2 rounded bg-[#eceef0]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10">
+        <div className="mx-auto max-w-xl rounded-3xl border border-dashed border-[#c5c6d0] bg-[#f7f9fb] px-6 py-12 sm:py-14 text-center">
+          <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#061748] text-[#C4D600]">
+            <span className="material-symbols-outlined text-[28px]">{catalogError ? 'cloud_off' : 'eyeglasses'}</span>
+          </span>
+          <h3 className="text-lg font-bold text-[#061748]">
+            {catalogError ? 'Não conseguimos carregar os produtos' : 'Nossa vitrine está sendo renovada'}
+          </h3>
+          <p className="mt-2 text-sm text-[#45464f]">
+            {catalogError
+              ? 'Tente recarregar a página em instantes. Se preferir, fale com uma de nossas lojas.'
+              : 'Novos modelos chegam em breve por aqui. Enquanto isso, visite uma de nossas lojas e experimente pessoalmente.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {catalogError && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-full border border-[#061748] px-5 py-2.5 text-sm font-bold text-[#061748] hover:bg-[#061748] hover:text-white transition-all cursor-pointer"
+              >
+                Recarregar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenStores}
+              className="inline-flex items-center gap-2 rounded-full bg-[#C4D600] px-5 py-2.5 text-sm font-bold text-[#061748] hover:brightness-95 transition-all cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">storefront</span>
+              Encontrar uma loja
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
   const storeSettings = useStoreSettings();
   const pageEditor = getPageEditorConfig();
   const pageLayout = getNativeSectionLayout(pageEditor.puck.home, 'home');
@@ -306,8 +374,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
+        {!hasProducts && renderShowcaseState()}
+
         {/* Row 1 — Armações */}
-        <div className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
+        <div hidden={rowEmpty.row1} className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Armações em Destaque</h3>
             <div className="flex items-center gap-3">
@@ -426,7 +496,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
         {/* Row 2 — Óculos de Sol */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
+        <div hidden={rowEmpty.row2} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Óculos de Sol</h3>
             <div className="flex items-center gap-3">
@@ -614,7 +684,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* 4. CONHEÇA A LINHA EXCLUSIVA */}
-      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive')} className="bg-white py-16 sm:py-20 relative">
+      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || (hasProducts && rowEmpty.exclusive)} className="bg-white py-16 sm:py-20 relative">
         <SectionShapes variant="circles" bg="white" />
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 relative z-10">
           <div className="text-center max-w-2xl mx-auto">
@@ -627,7 +697,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
+        {!hasProducts && renderShowcaseState()}
+
+        <div hidden={rowEmpty.exclusive} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Linha Exclusiva</h3>
             <div className="flex items-center gap-3">
@@ -783,7 +855,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* 6. MAIS PRODUTOS — Nova seção após newsletter */}
-      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection')} className="bg-white py-16 sm:py-20 relative">
+      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection') || (hasProducts && rowEmpty.np1)} className="bg-white py-16 sm:py-20 relative">
         <SectionShapes variant="mixed" bg="white" />
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 relative z-10">
           <div className="text-center max-w-2xl mx-auto">
@@ -796,7 +868,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-      <div className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
+      {!hasProducts && renderShowcaseState()}
+
+      <div hidden={rowEmpty.np1} className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Novidades da Semana</h3>
           <div className="flex items-center gap-3">
@@ -924,7 +998,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* Lista 2 — Mais Vendidos */}
-      <div className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
+      <div hidden={rowEmpty.np2} className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Mais Vendidos</h3>
           <div className="flex items-center gap-3">
@@ -976,7 +1050,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* Lista 3 — Lançamentos */}
-      <div className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
+      <div hidden={rowEmpty.np3} className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Lançamentos</h3>
           <div className="flex items-center gap-3">
@@ -1028,7 +1102,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* Lista 4 — Ofertas Especiais */}
-      <div className="mb-4 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
+      <div hidden={rowEmpty.np4} className="mb-4 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row z-10">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Ofertas Especiais</h3>
           <div className="flex items-center gap-3">
