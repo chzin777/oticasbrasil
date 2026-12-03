@@ -104,7 +104,7 @@ const AdminPage: React.FC = () => {
   const [draggingTab, setDraggingTab] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<string[]>(['sales', 'catalog', 'marketing']);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
