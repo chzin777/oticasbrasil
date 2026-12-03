@@ -13,11 +13,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
 
   if (!isOpen) return null;
 
-  const filtered = CATALOG_PRODUCTS.filter((p) =>
+  const filtered = CATALOG_PRODUCTS.filter((p) => p.active === true && (
     p.name.toLowerCase().includes(query.toLowerCase()) ||
     p.material.toLowerCase().includes(query.toLowerCase()) ||
     p.shape.toLowerCase().includes(query.toLowerCase())
-  );
+  ));
 
   return (
     <div

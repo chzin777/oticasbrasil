@@ -173,7 +173,8 @@ const readSeed = async () => {
 
 let seed;
 let seedProducts;
-let seedCoupons;
+// Sem cupons de exemplo: só valem os cupons cadastrados no painel ou enviados pelo CRM
+const seedCoupons = {};
 
 const loadStoreState = async () => {
   const { rows } = await pool.query('SELECT data FROM store_state WHERE id = 1');
@@ -194,6 +195,25 @@ const currentProducts = (state) => {
 };
 
 const normalizeCouponCode = (value) => String(value || '').trim().toUpperCase().slice(0, 40);
+
+/* Confere o cupom salvo no painel e devolve o desconto ou o motivo da recusa */
+const evaluateCoupon = (state, code, subtotal) => {
+  const coupons = state?.coupons && typeof state.coupons === 'object' ? state.coupons : {};
+  const coupon = coupons[code];
+  if (!coupon || coupon.active === false) return { error: 'Cupom inválido ou inativo.' };
+  const expiration = coupon.expiresAt
+    ? new Date(`${String(coupon.expiresAt).slice(0, 10)}T23:59:59`).getTime()
+    : null;
+  if (expiration !== null && expiration < Date.now()) return { error: 'Este cupom expirou.' };
+  const minSubtotal = Number(coupon.minSubtotal || 0);
+  if (minSubtotal > 0 && subtotal < minSubtotal) {
+    return { error: `Cupom válido para compras a partir de R$ ${minSubtotal.toFixed(2).replace('.', ',')}.` };
+  }
+  const value = coupon.discountPercent
+    ? subtotal * Number(coupon.discountPercent) / 100
+    : Number(coupon.discountAmount || 0);
+  return { coupon, discount: Math.min(subtotal, Math.max(0, value)) };
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validDate = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
@@ -274,7 +294,30 @@ app.get('/api/health', async (_req, res, next) => {
 
 app.get('/api/store/state', async (_req, res, next) => {
   try {
-    res.json({ state: await loadStoreState() });
+    const state = await loadStoreState();
+    // Os códigos de cupom não vão para o navegador: são conferidos só pelo servidor
+    res.json({ state: state ? { ...state, coupons: null } : null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next) => {
+  try {
+    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const key = `coupon-attempts:${address}`;
+    const attempts = await redis.incr(key);
+    if (attempts === 1) await redis.expire(key, 900);
+    if (attempts > 20) return jsonError(res, 429, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.');
+
+    const code = normalizeCouponCode(req.body?.code);
+    const subtotal = Number(req.body?.subtotal);
+    if (!code || !Number.isFinite(subtotal) || subtotal < 0) {
+      return jsonError(res, 400, 'Informe um cupom válido.');
+    }
+    const result = evaluateCoupon(await loadStoreState(), code, subtotal);
+    if (result.error) return jsonError(res, 400, result.error);
+    res.json({ code, desc: String(result.coupon.desc || ''), discount: Math.round(result.discount * 100) / 100 });
   } catch (error) {
     next(error);
   }
@@ -1242,7 +1285,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     const orderItems = [];
     for (const item of items) {
       const product = products.get(item?.productId);
-      if (!product || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+      if (!product || product.active !== true || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
         return jsonError(res, 400, 'Um produto do pedido está indisponível ou inválido.');
       }
       const price = Number(product.price);
@@ -1323,22 +1366,11 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
 
     const normalizedCode = normalizeCouponCode(couponCode);
     if (normalizedCode) {
-      const coupons = state?.coupons || seedCoupons;
-      const coupon = coupons[normalizedCode];
-      const isActive = coupon && coupon.active !== false;
-      const expiration = coupon?.expiresAt
-        ? new Date(`${String(coupon.expiresAt).slice(0, 10)}T23:59:59`).getTime()
-        : null;
-      const hasExpired = expiration !== null && expiration < Date.now();
-      const meetsMinimum = !coupon?.minSubtotal || subtotal >= Number(coupon.minSubtotal);
-      if (isActive && !hasExpired && meetsMinimum) {
-        const couponDiscount = coupon.discountPercent
-          ? subtotal * Number(coupon.discountPercent) / 100
-          : Number(coupon.discountAmount || 0);
-        discount += Math.min(subtotal - appliedPolicyDiscount, Math.max(0, couponDiscount));
-      } else {
-        return jsonError(res, 400, 'O cupom informado não é válido para este pedido.');
+      const result = evaluateCoupon(state, normalizedCode, subtotal);
+      if (result.error) {
+        return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${result.error}`);
       }
+      discount += Math.min(subtotal - appliedPolicyDiscount, result.discount);
     }
     if (paymentMethod === 'pix') discount += (subtotal - discount) * settings.payment.pix.discountPercent / 100;
     discount = Math.round(discount * 100) / 100;
@@ -1462,7 +1494,6 @@ app.use((error, _req, res, _next) => {
 const start = async () => {
   seed = await readSeed();
   seedProducts = seed.products;
-  seedCoupons = seed.coupons;
   await Promise.all([nextApp.prepare(), redis.connect(), migrationPool.connect().then((client) => client.release())]);
   const schema = await readFile(path.join(root, 'server', 'schema.sql'), 'utf8');
   await migrationPool.query(schema);

@@ -704,8 +704,5 @@ export interface Coupon {
   expiresAt?: string;
 }
 
-export const AVAILABLE_COUPONS: Record<string, Coupon> = {
-  'BRASIL10': { discountPercent: 10, desc: '10% OFF em toda a compra' },
-  'BEMVINDO': { discountAmount: 50, desc: 'R$ 50,00 OFF de Boas-Vindas' },
-  'OPTICA5': { discountPercent: 5, desc: '5% OFF Especial' }
-};
+/* Sem cupons de exemplo: a lista é preenchida pelo painel administrativo */
+export const AVAILABLE_COUPONS: Record<string, Coupon> = {};

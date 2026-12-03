@@ -74,7 +74,7 @@ const blankProduct = (): EyewearProduct => ({
 
 const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
   useSiteData();
-  const { products: catalogProducts } = useCatalogProducts();
+  const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();
   const [p, setP] = useState<EyewearProduct>(initial);
   const [priceInput, setPriceInput] = useState(() => initial.price > 0 ? formatPriceInput(initial.price) : '0,00');
@@ -439,14 +439,14 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 <input
                   type="checkbox"
                   className="peer sr-only"
-                  checked={p.active !== false}
+                  checked={p.active === true}
                   onChange={(e) => set('active', e.target.checked)}
                 />
                 <div className="relative h-6 w-11 rounded-full bg-slate-200 transition peer-checked:bg-emerald-500 peer-focus:ring-2 peer-focus:ring-emerald-300">
-                  <div className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${p.active !== false ? 'translate-x-5' : 'translate-x-0'}`} />
+                  <div className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${p.active === true ? 'translate-x-5' : 'translate-x-0'}`} />
                 </div>
-                <span className={`text-sm font-bold ${p.active !== false ? 'text-emerald-700' : 'text-slate-500'}`}>
-                  {p.active !== false ? 'Produto ativo na loja' : 'Produto inativo'}
+                <span className={`text-sm font-bold ${p.active === true ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  {p.active === true ? 'Produto ativo na loja' : 'Produto inativo'}
                 </span>
               </label>
             </div>
@@ -649,13 +649,13 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             <button
               type="button"
               onClick={() => {
-                const nextActive = p.active === false;
+                const nextActive = p.active !== true;
                 set('active', nextActive);
               }}
-              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer sm:mr-auto ${p.active !== false ? 'text-amber-700 border-amber-200 hover:bg-amber-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer sm:mr-auto ${p.active === true ? 'text-amber-700 border-amber-200 hover:bg-amber-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
             >
-              <span className="material-symbols-outlined text-[18px]">{p.active !== false ? 'visibility_off' : 'visibility'}</span>
-              {p.active !== false ? 'Inativar produto' : 'Ativar produto'}
+              <span className="material-symbols-outlined text-[18px]">{p.active === true ? 'visibility_off' : 'visibility'}</span>
+              {p.active === true ? 'Inativar produto' : 'Ativar produto'}
             </button>
           )}
           <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
@@ -682,7 +682,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
 
 export const ProductsTab: React.FC = () => {
   useSiteData();
-  const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts();
+  const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -938,12 +938,12 @@ export const ProductsTab: React.FC = () => {
                     <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => saveProduct({ ...p, active: p.active === false }, [])}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${p.active !== false ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                        title={p.active !== false ? 'Clique para inativar' : 'Clique para ativar'}
+                        onClick={() => saveProduct({ ...p, active: p.active !== true }, [])}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${p.active === true ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                        title={p.active === true ? 'Clique para inativar' : 'Clique para ativar'}
                       >
-                        <span className="material-symbols-outlined text-[14px]">{p.active !== false ? 'check_circle' : 'cancel'}</span>
-                        {p.active !== false ? 'Ativo' : 'Inativo'}
+                        <span className="material-symbols-outlined text-[14px]">{p.active === true ? 'check_circle' : 'cancel'}</span>
+                        {p.active === true ? 'Ativo' : 'Inativo'}
                       </button>
                     </td>
                     <td className="px-2 py-3">

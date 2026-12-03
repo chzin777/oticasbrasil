@@ -240,14 +240,18 @@ export const registerAdminRoutes = (app, deps) => {
       }
       await client.query('BEGIN');
       const { rows: previousRows } = await client.query('SELECT data FROM store_state WHERE id = 1 FOR UPDATE');
+      // Um navegador sem a lista de cupons (carregada da vitrine) nunca apaga os cupons já salvos
+      const nextState = req.body.coupons && typeof req.body.coupons === 'object'
+        ? req.body
+        : { ...req.body, coupons: previousRows[0]?.data?.coupons ?? null };
       await client.query(
         `INSERT INTO store_state (id, data, updated_at)
          VALUES (1, $1::jsonb, NOW())
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [JSON.stringify(req.body)],
+        [JSON.stringify(nextState)],
       );
       const previousPromotions = getStorePromotions(previousRows[0]?.data);
-      const nextPromotions = getStorePromotions(req.body);
+      const nextPromotions = getStorePromotions(nextState);
       if (JSON.stringify(previousPromotions) !== JSON.stringify(nextPromotions)) {
         await enqueueIntegrationEvent(client, 'promotions.snapshot', nextPromotions);
       }

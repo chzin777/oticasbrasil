@@ -85,7 +85,8 @@ function mapOracleToEyewear(item: OracleProduct): EyewearProduct {
     originalPrice: undefined,
     rating: 0,
     reviewCount: 0,
-    active: true,
+    // Todo produto do ERP chega inativo; só aparece na loja depois de ativado no painel
+    active: false,
     image: imageUrl,
     gallery: [imageUrl],
     colorName: colorInfo.name,

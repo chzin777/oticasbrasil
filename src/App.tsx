@@ -95,7 +95,7 @@ function ProductPageRoute({
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
 }) {
   const { slug } = useParams<{ slug: string }>();
-  const product = CATALOG_PRODUCTS.find(p => p.id === slug);
+  const product = CATALOG_PRODUCTS.find(p => p.id === slug && p.active === true);
 
   if (!product) {
     return <div className="pt-40 text-center text-xl">Produto não encontrado.</div>;

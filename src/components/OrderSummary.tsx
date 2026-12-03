@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
-import { AVAILABLE_COUPONS } from '../data/mockData';
+import { validateCoupon } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
 
 interface OrderSummaryProps {
@@ -30,6 +30,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
 }) => {
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const totalAutomaticDiscount = couponDiscount + policyDiscount;
@@ -41,34 +42,21 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const finalTotal = baseSubtotalAfterDiscounts - pixDiscount;
   const totalRegular = baseSubtotalAfterDiscounts;
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError(null);
     const code = couponCodeInput.trim().toUpperCase();
-    if (!code) return;
+    if (!code || validatingCoupon) return;
 
-    const info = AVAILABLE_COUPONS[code];
-    if (!info || info.active === false) {
-      setCouponError('Cupom inválido ou inativo.');
-      return;
-    }
-    if (info.expiresAt && new Date(`${info.expiresAt}T23:59:59`) < new Date()) {
-      setCouponError('Este cupom expirou.');
-      return;
-    }
-    if (info.minSubtotal && subtotal < info.minSubtotal) {
-      setCouponError(`Cupom válido para compras a partir de R$ ${info.minSubtotal.toFixed(2).replace('.', ',')}.`);
-      return;
-    }
-    {
-      let discountVal = 0;
-      if (info.discountPercent) {
-        discountVal = (subtotal * info.discountPercent) / 100;
-      } else if (info.discountAmount) {
-        discountVal = info.discountAmount;
-      }
-      onApplyCoupon(code, Math.min(discountVal, subtotal));
+    setValidatingCoupon(true);
+    try {
+      const result = await validateCoupon(code, subtotal);
+      onApplyCoupon(result.code, Math.min(result.discount, subtotal));
       setCouponCodeInput('');
+    } catch (error) {
+      setCouponError(error instanceof Error ? error.message : 'Não foi possível validar o cupom.');
+    } finally {
+      setValidatingCoupon(false);
     }
   };
 
@@ -150,9 +138,10 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             />
             <button
               type="submit"
-              className="bg-[#061748] text-white text-xs px-4 py-2 rounded-full font-semibold hover:brightness-125 transition-all cursor-pointer shadow-xs active:scale-95"
+              disabled={validatingCoupon}
+              className="bg-[#061748] text-white text-xs px-4 py-2 rounded-full font-semibold hover:brightness-125 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-60 disabled:cursor-wait"
             >
-              Aplicar
+              {validatingCoupon ? 'Validando...' : 'Aplicar'}
             </button>
           </div>
 

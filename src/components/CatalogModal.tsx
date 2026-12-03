@@ -23,7 +23,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
   if (!isOpen) return null;
 
   const filteredProducts = CATALOG_PRODUCTS.filter(
-    (p) => selectedCategory === 'lentes-de-grau' || p.category === selectedCategory
+    (p) => p.active === true && (selectedCategory === 'lentes-de-grau' || p.category === selectedCategory)
   );
 
   const handleChooseProduct = (prod: EyewearProduct) => {

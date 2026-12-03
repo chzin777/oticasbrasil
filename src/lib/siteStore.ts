@@ -546,8 +546,9 @@ const hydratePublicStoreState = async () => {
   try {
     const response = await fetch('/api/store/state');
     if (!response.ok) throw new Error(`Falha HTTP ${response.status}`);
-    const result = await response.json() as { state: unknown | null };
-    if (result.state) setStoreData(result.state);
+    const result = await response.json() as { state: Record<string, unknown> | null };
+    // A vitrine não recebe os cupons: mantém a lista que o painel já tiver carregado
+    if (result.state) setStoreData({ ...result.state, coupons: data.coupons });
   } catch (error) {
     console.error('Não foi possível carregar os dados públicos persistidos da loja.', error);
   }
@@ -1062,6 +1063,22 @@ export const clearBulkDiscount = (ids: string[]): boolean => {
 
 /* ---------- Cupons ---------- */
 
+/* Confere o cupom no servidor: os códigos não ficam expostos no navegador */
+export const validateCoupon = async (
+  code: string,
+  subtotal: number,
+): Promise<{ code: string; desc: string; discount: number }> => {
+  const response = await fetch('/api/store/coupons/validate', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, subtotal }),
+  });
+  const result = await response.json().catch(() => ({})) as { code?: string; desc?: string; discount?: number; error?: string };
+  if (!response.ok) throw new Error(result.error || 'Não foi possível validar o cupom.');
+  return { code: result.code ?? code, desc: result.desc ?? '', discount: Number(result.discount) || 0 };
+};
+
 export const saveCoupon = (code: string, coupon: Coupon, previousCode?: string): boolean => {
   const next = { ...clone(data.coupons ?? ORIGINAL_COUPONS) };
   if (previousCode && previousCode !== code) delete next[previousCode];
@@ -1281,10 +1298,27 @@ const hydrateCatalogFromApi = async (): Promise<void> => {
 
 void hydrateCatalogFromApi();
 
-export const useCatalogProducts = (): { products: EyewearProduct[]; loading: boolean; error: boolean } => {
+/* Produto só aparece na loja quando foi ativado explicitamente no painel */
+export const isProductActive = (product: EyewearProduct): boolean => product.active === true;
+
+/* Catálogo da API com as edições do painel aplicadas */
+const mergedCatalog = (): EyewearProduct[] => {
+  const products = catalogCache ?? [];
+  const apiIds = new Set(products.map((p) => p.id));
+  return [
+    ...products.filter((p) => !data.removed.includes(p.id)).map((p) => data.overrides[p.id] ?? p),
+    ...data.custom.filter((c) => !apiIds.has(c.id)),
+  ];
+};
+
+export const useCatalogProducts = (
+  options: { includeInactive?: boolean } = {},
+): { products: EyewearProduct[]; loading: boolean; error: boolean } => {
   useSiteData();
+  const includeInactive = options.includeInactive === true;
+  const visibleProducts = () => (includeInactive ? mergedCatalog() : mergedCatalog().filter(isProductActive));
   const [state, setState] = useState<{ products: EyewearProduct[]; loading: boolean; error: boolean }>({
-    products: (catalogCache ?? []).filter((p) => p.active !== false),
+    products: visibleProducts(),
     loading: catalogLoading,
     error: catalogError,
   });
@@ -1292,7 +1326,7 @@ export const useCatalogProducts = (): { products: EyewearProduct[]; loading: boo
   useEffect(() => {
     const syncState = () => {
       setState({
-        products: (catalogCache ?? []).filter((p) => p.active !== false),
+        products: visibleProducts(),
         loading: catalogLoading,
         error: catalogError,
       });
