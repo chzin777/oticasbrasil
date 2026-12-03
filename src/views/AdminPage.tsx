@@ -5,17 +5,41 @@ import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib
 import { AdminPermission, AdminUser, ROLE_LABELS } from '../lib/adminApi';
 import { AdminLogin } from './admin/AdminLogin';
 import { FirstAccessPassword } from './admin/FirstAccessPassword';
-import { CustomersTab } from './admin/CustomersTab';
-import { SettingsTab } from './admin/SettingsTab';
-import { ProductsTab } from './admin/ProductsTab';
-import { BannersTab, CouponsTab, DiscountsTab } from './admin/OtherTabs';
-import { DashboardTab } from './admin/DashboardTab';
-import TagsTab from './admin/TagsTab';
-import { OrdersTab } from './admin/OrdersTab';
 
+/* Cada tela só baixa o próprio código quando é aberta pela primeira vez */
+const DashboardTab = React.lazy(() => import('./admin/DashboardTab').then((m) => ({ default: m.DashboardTab })));
+const OrdersTab = React.lazy(() => import('./admin/OrdersTab').then((m) => ({ default: m.OrdersTab })));
+const CustomersTab = React.lazy(() => import('./admin/CustomersTab').then((m) => ({ default: m.CustomersTab })));
+const ProductsTab = React.lazy(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
+const TagsTab = React.lazy(() => import('./admin/TagsTab'));
+const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
+const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
+const BannersTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
+const SettingsTab = React.lazy(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
 const PageEditorTab = React.lazy(() =>
   import('./admin/PageEditorTab').then(({ PageEditorTab: Component }) => ({ default: Component })),
 );
+
+/* Endereço de cada tela: /admin/<caminho> */
+const TAB_PATHS: Record<string, string> = {
+  dashboard: 'resumo',
+  orders: 'pedidos',
+  customers: 'clientes',
+  products: 'produtos',
+  tags: 'tags',
+  discounts: 'descontos',
+  coupons: 'cupons',
+  banners: 'banners',
+  'page-editor': 'editor-de-paginas',
+  settings: 'configuracoes',
+};
+
+const tabFromPath = (pathname: string): string | null => {
+  const slug = pathname.replace(/^\/admin\/?/, '').split('/')[0];
+  return Object.keys(TAB_PATHS).find((id) => TAB_PATHS[id] === slug) ?? null;
+};
+
+const pathForTab = (id: string) => (TAB_PATHS[id] ? `/admin/${TAB_PATHS[id]}` : '/admin');
 
 interface TabDef {
   id: string;
@@ -47,7 +71,15 @@ const NAV_GROUPS = [
 
 const ADMIN_TABS_KEY = 'oticas_admin_tabs';
 
+/* Abas salvas na sessão; a tela do endereço (/admin/pedidos) tem prioridade */
 const readAdminTabs = (): { tab: string; openTabs: string[] } => {
+  const saved = readSavedAdminTabs();
+  const fromUrl = typeof window === 'undefined' ? null : tabFromPath(window.location.pathname);
+  if (!fromUrl) return saved;
+  return { tab: fromUrl, openTabs: saved.openTabs.includes(fromUrl) ? saved.openTabs : [...saved.openTabs, fromUrl] };
+};
+
+const readSavedAdminTabs = (): { tab: string; openTabs: string[] } => {
   const fallback = { tab: 'dashboard', openTabs: ['dashboard'] };
   try {
     const saved = JSON.parse(sessionStorage.getItem(ADMIN_TABS_KEY) ?? 'null') as { tab?: unknown; openTabs?: unknown } | null;
@@ -104,6 +136,28 @@ const AdminPage: React.FC = () => {
       /* sem ação */
     }
   }, [tab, openTabs]);
+
+  /* Mantém o endereço do navegador igual à aba aberta (link direto e botão voltar) */
+  const firstUrlSync = useRef(true);
+  useEffect(() => {
+    const target = pathForTab(tab);
+    if (window.location.pathname !== target) {
+      if (firstUrlSync.current) window.history.replaceState(null, '', target);
+      else window.history.pushState(null, '', target);
+    }
+    firstUrlSync.current = false;
+  }, [tab]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const id = tabFromPath(window.location.pathname);
+      if (!id) return;
+      setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setTab(id);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     const onSyncError = (event: Event) => {
@@ -189,11 +243,20 @@ const AdminPage: React.FC = () => {
   const current = visibleOpenTabs.includes(tab) ? allowedTabs.find((item) => item.id === tab) ?? null : null;
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AD';
   const renderTab = (item: TabDef) => (
-    item.id === 'settings'
-      ? <SettingsTab user={user} onUserChange={setUser} />
-      : item.id === 'page-editor'
-        ? <React.Suspense fallback={<p className="py-8 text-center text-sm text-[#68748a]">Carregando o editor visual…</p>}><PageEditorTab /></React.Suspense>
-        : item.el
+    <React.Suspense
+      fallback={
+        <div className="flex items-center justify-center gap-2 py-16 text-sm text-[#68748a]" aria-busy="true">
+          <span aria-hidden="true" className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+          {item.id === 'page-editor' ? 'Carregando o editor visual…' : `Carregando ${item.label.toLowerCase()}…`}
+        </div>
+      }
+    >
+      {item.id === 'settings'
+        ? <SettingsTab user={user} onUserChange={setUser} />
+        : item.id === 'page-editor'
+          ? <PageEditorTab />
+          : item.el}
+    </React.Suspense>
   );
 
   const logout = () => {
