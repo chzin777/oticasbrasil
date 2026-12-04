@@ -923,8 +923,8 @@
 }
 
 .hc-theme-christmas .hc-christmas-background .hc-parallax-layer {
-  inset: -8% 0;
-  background-position: 64% center;
+  inset: -2% 0 -14% 0;
+  background-position: 64% top;
   background-size: cover;
   transform: scale(1.02);
 }
