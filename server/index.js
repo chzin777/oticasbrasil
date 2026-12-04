@@ -536,6 +536,24 @@ async function fetchCatalogPage(url, attempts = 2) {
 }
 
 async function fetchAllProductsFromIntegration() {
+    // Catálogo completo pronto na API de integração (todas as lojas, lido de uma vez do ERP)
+    try {
+      const response = await fetch(new URL('/v1/products/all', INTEGRATION_API_URL).toString(), {
+        headers: { 'x-api-key': INTEGRATION_API_KEY },
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const json = await response.json();
+      if (!Array.isArray(json?.data) || json.data.length === 0) throw new Error('catálogo vazio');
+      const full = { data: json.data, total: json.data.length };
+      const serialized = JSON.stringify(full);
+      await redis.set(ALL_PRODUCTS_CACHE_KEY, serialized, { EX: ALL_PRODUCTS_CACHE_TTL }).catch(() => undefined);
+      await redis.set(ALL_PRODUCTS_BACKUP_KEY, serialized).catch(() => undefined);
+      return full;
+    } catch (error) {
+      console.warn('[products-all] Catálogo completo indisponível, usando páginas:', error.message);
+    }
+
     // Cache miss: busca primeira página para validar conectividade, depois lotes paralelos controlados
     const allItems = [];
     let failedPages = 0;
