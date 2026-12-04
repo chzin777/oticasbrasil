@@ -123,7 +123,31 @@ export async function fetchProducts(): Promise<EyewearProduct[]> {
     const items = json.data ?? [];
     if (items.length === 0) return [];
 
-    return items.map(mapOracleToEyewear);
+    // O ERP devolve uma linha por SKU em cada loja: agrupa por SKU somando o estoque e guardando o de cada loja
+    const bySku = new Map<string, EyewearProduct>();
+    for (const item of items) {
+      const sku = item.SKU.trim();
+      const storeStock = {
+        store: String(item.LOJA ?? '').trim(),
+        storeName: String(item.UNEM_NOME ?? '').trim(),
+        stock: Number(item.QTDE_EST_DISP) || 0,
+      };
+      const existing = bySku.get(sku);
+      if (!existing) {
+        bySku.set(sku, { ...mapOracleToEyewear(item), stockByStore: [storeStock] });
+        continue;
+      }
+      const stores = existing.stockByStore ?? [];
+      const sameStore = stores.find((s) => s.store === storeStock.store);
+      if (sameStore) sameStore.stock += storeStock.stock;
+      else stores.push(storeStock);
+      existing.stockByStore = stores;
+      existing.stock = stores.reduce((sum, s) => sum + s.stock, 0);
+    }
+    for (const product of bySku.values()) {
+      product.stockByStore?.sort((a, b) => Number(a.store) - Number(b.store) || a.store.localeCompare(b.store));
+    }
+    return [...bySku.values()];
   } catch (error) {
     console.error('[integrationApi] Falha ao buscar produtos da API:', error);
     return [];

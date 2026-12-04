@@ -614,12 +614,20 @@ const load = (): StoredData => {
   }
 };
 
+/* Produto da API com a edição do painel aplicada; o estoque (total e por loja) sempre vem atualizado do ERP */
+const withOverride = (p: EyewearProduct): EyewearProduct => {
+  const override = data.overrides[p.id];
+  if (!override) return p;
+  if (p.stockByStore === undefined) return override;
+  return { ...override, stock: p.stock, stockByStore: p.stockByStore };
+};
+
 /* Aplica os dados salvos — sem fallback para mocks; catálogo vazio até API responder */
 const apply = () => {
   if (!catalogCache || catalogCache.length === 0) return;
   const apiIds = new Set(catalogCache.map((p) => p.id));
   const list = [
-    ...catalogCache.filter((p) => !data.removed.includes(p.id)).map((p) => data.overrides[p.id] ?? p),
+    ...catalogCache.filter((p) => !data.removed.includes(p.id)).map(withOverride),
     ...data.custom.filter((c) => !apiIds.has(c.id)),
   ];
   CATALOG_PRODUCTS.splice(0, CATALOG_PRODUCTS.length, ...clone(list));
@@ -1046,6 +1054,21 @@ export const applyBulkDiscount = (ids: string[], percent: number): boolean => {
   return commit();
 };
 
+export const setProductsActive = (ids: string[], active: boolean): boolean => {
+  const byId = new Map(mergedCatalog().map((p) => [p.id, p]));
+  ids.forEach((id) => {
+    const current = byId.get(id);
+    if (!current || (current.active === true) === active) return;
+    const next: EyewearProduct = { ...clone(current), active };
+    if (isCustomProduct(id)) {
+      data.custom = data.custom.map((p) => (p.id === id ? next : p));
+    } else {
+      data.overrides[id] = next;
+    }
+  });
+  return commit();
+};
+
 export const clearBulkDiscount = (ids: string[]): boolean => {
   ids.forEach((id) => {
     const current = (catalogCache ?? []).find((p) => p.id === id);
@@ -1276,7 +1299,7 @@ const hydrateCatalogFromApi = async (): Promise<void> => {
       // Produtos da API são exibidos integralmente; overrides/custom só aplicam se coincidirem com SKU real
       const apiIds = new Set(products.map((p) => p.id));
       const merged = [
-        ...products.map((p) => data.overrides[p.id] ?? p),
+        ...products.map(withOverride),
         ...data.custom.filter((c) => !apiIds.has(c.id)),
       ];
       CATALOG_PRODUCTS.splice(0, CATALOG_PRODUCTS.length, ...clone(merged));
@@ -1311,7 +1334,7 @@ const mergedCatalog = (): EyewearProduct[] => {
   const products = catalogCache ?? [];
   const apiIds = new Set(products.map((p) => p.id));
   return [
-    ...products.filter((p) => !data.removed.includes(p.id)).map((p) => data.overrides[p.id] ?? p),
+    ...products.filter((p) => !data.removed.includes(p.id)).map(withOverride),
     ...data.custom.filter((c) => !apiIds.has(c.id)),
   ];
 };

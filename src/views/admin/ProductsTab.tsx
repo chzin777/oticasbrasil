@@ -11,6 +11,7 @@ import {
   isCustomProduct,
   restoreProduct,
   saveProduct,
+  setProductsActive,
   useCatalogProducts,
   useSiteData,
 } from '../../lib/siteStore';
@@ -71,6 +72,43 @@ const blankProduct = (): EyewearProduct => ({
   seoDescription: '',
   specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '' },
 });
+
+const storeLabel = (store: string) => (/^\d+$/.test(store) ? `Loja ${store.padStart(2, '0')}` : store || 'Loja');
+
+/* Lista do estoque disponível em cada loja (dados do ERP) */
+const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
+  const stores = product.stockByStore ?? [];
+  if (!stores.length) {
+    return <p className="text-sm text-[#767680]">Sem estoque por loja informado pelo ERP para este produto.</p>;
+  }
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#e8ebf1]">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="bg-[#fafbfc] text-left text-[11px] uppercase tracking-wider text-[#767680]">
+            <th className="px-3 py-2 font-bold">Loja</th>
+            <th className="px-3 py-2 text-right font-bold">Disponível</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stores.map((s) => (
+            <tr key={s.store} className="border-t border-[#eceef0]">
+              <td className="px-3 py-2.5">
+                <p className="font-semibold text-[#24324b]">{storeLabel(s.store)}</p>
+                {s.storeName && <p className="truncate text-[11px] text-[#8992a4]">{s.storeName}</p>}
+              </td>
+              <td className={`px-3 py-2.5 text-right font-bold ${s.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{s.stock}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-[#e1e5ec] bg-[#fafbfc]">
+            <td className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-[#566176]">Total</td>
+            <td className="px-3 py-2.5 text-right font-bold text-[#142344]">{stores.reduce((sum, s) => sum + s.stock, 0)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
   useSiteData();
@@ -416,6 +454,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             <Field label="Estoque" className="col-span-1 md:col-span-2">
               <input type="number" min={0} step="1" className={inputCls} placeholder="Qtd. disponível" value={p.stock ?? ''} onChange={(e) => set('stock', e.target.value === '' ? undefined : num(e.target.value))} />
             </Field>
+            {(p.stockByStore?.length ?? 0) > 0 && (
+              <Field label="Estoque por loja (ERP)" className="col-span-2 md:col-span-12 md:order-last">
+                <StoreStockList product={p} />
+              </Field>
+            )}
             <Field label="Preço original (R$)" className="col-span-1 md:col-span-3">
               <input type="number" min={0} step="0.01" className={inputCls} placeholder="Opcional" value={p.originalPrice ?? ''} onChange={(e) => set('originalPrice', e.target.value === '' ? undefined : num(e.target.value))} />
             </Field>
@@ -693,6 +736,60 @@ export const ProductsTab: React.FC = () => {
   const [confirmDelete, setConfirmDelete] = useState<EyewearProduct | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [subcategory, setSubcategory] = useState('all');
+  const [brand, setBrand] = useState('all');
+  const [stockFilter, setStockFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [costMin, setCostMin] = useState('');
+  const [costMax, setCostMax] = useState('');
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [storeFilter, setStoreFilter] = useState('all');
+  const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
+  const storeOptions = useMemo(() => {
+    const stores = new Map<string, string>();
+    catalogProducts.forEach((p) => p.stockByStore?.forEach((s) => {
+      if (!stores.has(s.store)) stores.set(s.store, s.storeName);
+    }));
+    return [...stores].sort((a, b) => Number(a[0]) - Number(b[0]) || a[0].localeCompare(b[0]));
+  }, [catalogProducts]);
+  /* Estoque considerado nos filtros e na tabela: total ou só da loja escolhida */
+  const stockOf = (p: EyewearProduct) =>
+    storeFilter === 'all' ? (p.stock ?? 0) : (p.stockByStore?.find((s) => s.store === storeFilter)?.stock ?? 0);
+
+  const subcategoryOptions = useMemo(
+    () => [...new Set(catalogProducts.map((p) => p.subcategory?.trim()).filter((s): s is string => Boolean(s)))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [catalogProducts],
+  );
+  const brandOptions = useMemo(
+    () => [...new Set(catalogProducts.map((p) => p.brand?.trim()).filter((s): s is string => Boolean(s)))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [catalogProducts],
+  );
+  const toNumber = (v: string) => {
+    const n = Number(v.replace(',', '.'));
+    return v.trim() !== '' && Number.isFinite(n) ? n : null;
+  };
+  const costMinN = toNumber(costMin);
+  const costMaxN = toNumber(costMax);
+  const priceMinN = toNumber(priceMin);
+  const priceMaxN = toNumber(priceMax);
+  const advancedFilterCount = [
+    subcategory !== 'all', brand !== 'all', storeFilter !== 'all', stockFilter !== 'all', statusFilter !== 'all',
+    costMinN != null, costMaxN != null, priceMinN != null, priceMaxN != null,
+  ].filter(Boolean).length;
+  const clearAdvancedFilters = () => {
+    setSubcategory('all');
+    setBrand('all');
+    setStoreFilter('all');
+    setStockFilter('all');
+    setStatusFilter('all');
+    setCostMin('');
+    setCostMax('');
+    setPriceMin('');
+    setPriceMax('');
+    setPage(1);
+  };
 
   const q = query.trim().toLowerCase();
   const kpis = [
@@ -713,11 +810,51 @@ export const ProductsTab: React.FC = () => {
         (quickFilter === 'discounted'
           ? Boolean(p.originalPrice && p.originalPrice > p.price)
           : p.category === quickFilter)) &&
-      (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.includes(q))
+      (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.includes(q)) &&
+      (subcategory === 'all' || (p.subcategory?.trim() ?? '') === subcategory) &&
+      (brand === 'all' || (p.brand?.trim() ?? '') === brand) &&
+      (stockFilter === 'all' || (stockFilter === 'in' ? stockOf(p) > 0 : stockOf(p) <= 0)) &&
+      (statusFilter === 'all' || (statusFilter === 'active' ? p.active === true : p.active !== true)) &&
+      (costMinN == null || (p.cost ?? 0) >= costMinN) &&
+      (costMaxN == null || (p.cost ?? 0) <= costMaxN) &&
+      (priceMinN == null || p.price >= priceMinN) &&
+      (priceMaxN == null || p.price <= priceMaxN)
   );
   const pageCount = Math.max(1, Math.ceil(products.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleProducts = products.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const filteredIds = products.map((p) => p.id);
+  const selectedFilteredIds = filteredIds.filter((id) => selectedIds.has(id));
+  const allVisibleSelected = visibleProducts.length > 0 && visibleProducts.every((p) => selectedIds.has(p.id));
+  const someVisibleSelected = visibleProducts.some((p) => selectedIds.has(p.id));
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleVisibleSelected = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) visibleProducts.forEach((p) => next.delete(p.id));
+      else visibleProducts.forEach((p) => next.add(p.id));
+      return next;
+    });
+  };
+  const bulkSetActive = (active: boolean) => {
+    if (!selectedFilteredIds.length) return;
+    if (!setProductsActive(selectedFilteredIds, active)) {
+      toast.error(active ? 'Não foi possível ativar os produtos' : 'Não foi possível inativar os produtos', STORAGE_FULL_MSG);
+      return;
+    }
+    toast.success(
+      active ? 'Produtos ativados' : 'Produtos inativados',
+      `${selectedFilteredIds.length} ${selectedFilteredIds.length === 1 ? 'produto atualizado' : 'produtos atualizados'}.`,
+    );
+    setSelectedIds(new Set());
+  };
   const removed = useMemo(() => getRemovedProducts(), [products.length, catalogProducts.length]);
 
   const remove = () => {
@@ -876,6 +1013,109 @@ export const ProductsTab: React.FC = () => {
           />
         </div>
 
+        <div className="mb-5 rounded-xl border border-[#e8ebf1] bg-[#fafbfc] p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#566176]">
+              <span className="material-symbols-outlined text-[17px]">filter_list</span>
+              Filtros{advancedFilterCount > 0 && <span className="rounded-full bg-[#4156b8] px-2 py-0.5 text-[10px] text-white">{advancedFilterCount}</span>}
+            </p>
+            {advancedFilterCount > 0 && (
+              <button type="button" onClick={clearAdvancedFilters} className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">
+                Limpar filtros
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Field label="Subcategoria">
+              <CustomSelect
+                className={inputCls}
+                value={subcategory}
+                onChange={(value) => { setSubcategory(value); setPage(1); }}
+                options={[{ value: 'all', label: 'Todas' }, ...subcategoryOptions.map((s) => ({ value: s, label: s }))]}
+              />
+            </Field>
+            <Field label="Marca">
+              <CustomSelect
+                className={inputCls}
+                value={brand}
+                onChange={(value) => { setBrand(value); setPage(1); }}
+                options={[{ value: 'all', label: 'Todas' }, ...brandOptions.map((b) => ({ value: b, label: b }))]}
+              />
+            </Field>
+            <Field label="Loja (estoque)">
+              <CustomSelect
+                className={inputCls}
+                value={storeFilter}
+                onChange={(value) => { setStoreFilter(value); setPage(1); }}
+                options={[{ value: 'all', label: 'Todas as lojas' }, ...storeOptions.map(([store]) => ({ value: store, label: storeLabel(store) }))]}
+              />
+            </Field>
+            <Field label="Estoque">
+              <CustomSelect
+                className={inputCls}
+                value={stockFilter}
+                onChange={(value) => { setStockFilter(value); setPage(1); }}
+                options={[
+                  { value: 'all', label: 'Todos' },
+                  { value: 'in', label: 'Com estoque' },
+                  { value: 'out', label: 'Sem estoque' },
+                ]}
+              />
+            </Field>
+            <Field label="Status">
+              <CustomSelect
+                className={inputCls}
+                value={statusFilter}
+                onChange={(value) => { setStatusFilter(value); setPage(1); }}
+                options={[
+                  { value: 'all', label: 'Todos' },
+                  { value: 'active', label: 'Ativos' },
+                  { value: 'inactive', label: 'Inativos' },
+                ]}
+              />
+            </Field>
+            <div className="hidden xl:block" />
+            <Field label="Custo mín. (R$)">
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="0,00" value={costMin} onChange={(e) => { setCostMin(e.target.value); setPage(1); }} />
+            </Field>
+            <Field label="Custo máx. (R$)">
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="Sem limite" value={costMax} onChange={(e) => { setCostMax(e.target.value); setPage(1); }} />
+            </Field>
+            <Field label="Preço mín. (R$)">
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="0,00" value={priceMin} onChange={(e) => { setPriceMin(e.target.value); setPage(1); }} />
+            </Field>
+            <Field label="Preço máx. (R$)">
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="Sem limite" value={priceMax} onChange={(e) => { setPriceMax(e.target.value); setPage(1); }} />
+            </Field>
+          </div>
+        </div>
+
+        {selectedFilteredIds.length > 0 && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd3e5] bg-[#f4f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm text-[#24324b]">
+              <span className="font-bold">{selectedFilteredIds.length}</span> {selectedFilteredIds.length === 1 ? 'produto selecionado' : 'produtos selecionados'}
+              {selectedFilteredIds.length < products.length && (
+                <button type="button" onClick={() => setSelectedIds(new Set(filteredIds))} className="ml-3 text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">
+                  Selecionar todos os {products.length} filtrados
+                </button>
+              )}
+              <button type="button" onClick={() => setSelectedIds(new Set())} className="ml-3 text-xs font-bold text-[#767680] hover:underline cursor-pointer">
+                Limpar seleção
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => bulkSetActive(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                Ativar
+              </button>
+              <button type="button" onClick={() => bulkSetActive(false)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#b45309] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#92400e] cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">visibility_off</span>
+                Inativar
+              </button>
+            </div>
+          </div>
+        )}
+
         {catalogLoading ? (
           <div className="rounded-2xl border border-[#e7ebf1] bg-white p-8 text-center text-sm text-[#7b8495]">
             <span className="material-symbols-outlined animate-spin text-3xl text-[#4156b8] mb-2 block">progress_activity</span>
@@ -886,13 +1126,23 @@ export const ProductsTab: React.FC = () => {
           <table className="w-full text-sm min-w-[640px]">
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wider text-[#767680]">
+                <th className="w-8 px-2 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Selecionar produtos da página"
+                    className="h-4 w-4 cursor-pointer accent-[#4156b8]"
+                    checked={allVisibleSelected}
+                    ref={(el) => { if (el) el.indeterminate = !allVisibleSelected && someVisibleSelected; }}
+                    onChange={toggleVisibleSelected}
+                  />
+                </th>
                 <th className="px-2 py-2 font-bold">Produto</th>
                 <th className="px-2 py-2 font-bold">SKU</th>
                 <th className="px-2 py-2 font-bold">Categoria</th>
                 <th className="px-2 py-2 font-bold">Subcategoria</th>
                 <th className="px-2 py-2 font-bold">Marca</th>
                 <th className="px-2 py-2 font-bold">Custo</th>
-                <th className="px-2 py-2 font-bold">Estoque</th>
+                <th className="px-2 py-2 font-bold">{storeFilter === 'all' ? 'Estoque' : `Estoque ${storeLabel(storeFilter)}`}</th>
                 <th className="px-2 py-2 font-bold">Status</th>
                 <th className="px-2 py-2 font-bold">Preço</th>
               </tr>
@@ -904,8 +1154,17 @@ export const ProductsTab: React.FC = () => {
                   <tr
                     key={p.id}
                     onClick={() => setEditing({ product: p, isNew: false })}
-                    className="border-t border-[#eceef0] hover:bg-[#f2f5ff] transition-colors cursor-pointer"
+                    className={`border-t border-[#eceef0] hover:bg-[#f2f5ff] transition-colors cursor-pointer ${selectedIds.has(p.id) ? 'bg-[#f4f6ff]' : ''}`}
                   >
+                    <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${p.name}`}
+                        className="h-4 w-4 cursor-pointer accent-[#4156b8]"
+                        checked={selectedIds.has(p.id)}
+                        onChange={() => toggleSelected(p.id)}
+                      />
+                    </td>
                     <td className="px-2 py-3">
                       <div className="flex items-center gap-3">
                         <img src={p.image} alt="" className="w-20 h-14 rounded-xl object-cover bg-[#eceef0] border border-[#eceef0]" />
@@ -930,10 +1189,18 @@ export const ProductsTab: React.FC = () => {
                     <td className="px-2 py-3">
                       <span className="text-[11px] text-[#767680]">{p.cost != null ? fmtBRL(p.cost) : '—'}</span>
                     </td>
-                    <td className="px-2 py-3">
-                      <span className={`text-[11px] font-bold ${p.stock != null && p.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {p.stock ?? 0}
-                      </span>
+                    <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setStockDetail(p)}
+                        title="Ver estoque por loja"
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold transition hover:bg-[#eef1fb] cursor-pointer ${stockOf(p) > 0 ? 'text-emerald-600' : 'text-red-500'}`}
+                      >
+                        {stockOf(p)}
+                        {(p.stockByStore?.length ?? 0) > 0 && (
+                          <span className="material-symbols-outlined text-[14px] text-[#8992a4]">store</span>
+                        )}
+                      </button>
                     </td>
                     <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
                       <button
@@ -971,6 +1238,18 @@ export const ProductsTab: React.FC = () => {
           }}
         />
       </Card>
+
+      {stockDetail && (
+        <Modal title="Estoque por loja" onClose={() => setStockDetail(null)}>
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#e8ebf1] bg-[#fafbfc] px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8992a4]">{stockDetail.sku || stockDetail.id}</p>
+              <p className="mt-1 truncate text-sm font-semibold text-[#24324b]">{stockDetail.name}</p>
+            </div>
+            <StoreStockList product={stockDetail} />
+          </div>
+        </Modal>
+      )}
 
       {removed.length > 0 && (
         <Card title="Produtos excluídos" subtitle="Restaure se excluiu por engano.">

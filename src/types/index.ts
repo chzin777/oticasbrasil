@@ -48,6 +48,14 @@ export interface OrderItem {
   quantity: number;
 }
 
+export interface ProductStoreStock {
+  /** Código da loja no ERP (ex.: "34") */
+  store: string;
+  /** Nome da unidade empresarial no ERP */
+  storeName: string;
+  stock: number;
+}
+
 export interface ProductColorOption {
   name: string;
   hex: string;
@@ -63,6 +71,8 @@ export interface EyewearProduct {
   price: number;
   cost?: number;
   stock?: number;
+  /** Estoque disponível em cada loja (vindo do ERP). `stock` é a soma de todas. */
+  stockByStore?: ProductStoreStock[];
   originalPrice?: number;
   rating: number;
   reviewCount: number;
