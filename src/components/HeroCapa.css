@@ -959,7 +959,7 @@
 .hc-christmas-title {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.15rem;
   margin: 0 0 1.4rem;
   color: #fffaf0;
   text-shadow: 0 4px 30px #071b2566;
@@ -971,6 +971,7 @@
   font-size: clamp(1.35rem, 2.7vw, 2.2rem);
   font-weight: 400;
   letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
 /* "um novo olhar." sempre numa linha só: o tamanho acompanha a largura da tela para caber */
@@ -1078,7 +1079,7 @@
   }
 
   .hc-christmas-title {
-    gap: 0.48rem;
+    gap: 0.1rem;
     margin-bottom: 1rem;
   }
 
