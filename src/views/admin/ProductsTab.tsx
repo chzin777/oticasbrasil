@@ -74,6 +74,8 @@ const blankProduct = (): EyewearProduct => ({
   specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '' },
 });
 
+type SortKey = 'sku' | 'cost' | 'stock' | 'price';
+
 /* Nome da loja no padrão do CRM ("Loja 18 · Setor Bueno"), a partir do código da unidade no ERP */
 const useStoreLabel = () => {
   const { stores } = useStores();
@@ -745,6 +747,35 @@ export const ProductsTab: React.FC = () => {
   const [storeFilter, setStoreFilter] = useState('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
   const storeLabel = useStoreLabel();
+  /* Ordenação pelo título da coluna: números começam do maior pro menor, SKU em ordem crescente; 3º clique desliga */
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const toggleSort = (key: SortKey) => {
+    const firstDir = key === 'sku' ? 'asc' : 'desc';
+    setSort((current) => {
+      if (!current || current.key !== key) return { key, dir: firstDir };
+      if (current.dir === firstDir) return { key, dir: firstDir === 'asc' ? 'desc' : 'asc' };
+      return null;
+    });
+    setPage(1);
+  };
+  const sortHeader = (key: SortKey, label: string) => {
+    const active = sort?.key === key;
+    return (
+      <th className="px-2 py-2 font-bold" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          title={active ? (sort.dir === 'desc' ? 'Maior para o menor' : 'Menor para o maior') : 'Ordenar'}
+          className={`inline-flex items-center gap-0.5 uppercase tracking-wider transition-colors cursor-pointer ${active ? 'text-[#344da8]' : 'hover:text-[#344da8]'}`}
+        >
+          {label}
+          <span className={`material-symbols-outlined text-[15px] ${active ? '' : 'opacity-40'}`}>
+            {active ? (sort.dir === 'desc' ? 'arrow_downward' : 'arrow_upward') : 'swap_vert'}
+          </span>
+        </button>
+      </th>
+    );
+  };
   const storeOptions = useMemo(() => {
     const stores = new Map<string, string>();
     catalogProducts.forEach((p) => p.stockByStore?.forEach((s) => {
@@ -831,6 +862,15 @@ export const ProductsTab: React.FC = () => {
       (priceMinN == null || p.price >= priceMinN) &&
       (priceMaxN == null || p.price <= priceMaxN)
   );
+  if (sort) {
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    const skuOf = (p: EyewearProduct) => p.sku || p.id;
+    products.sort((a, b) => {
+      if (sort.key === 'sku') return dir * skuOf(a).localeCompare(skuOf(b), 'pt-BR', { numeric: true, sensitivity: 'base' });
+      const value = (p: EyewearProduct) => (sort.key === 'cost' ? p.cost ?? 0 : sort.key === 'stock' ? stockOf(p) : p.price);
+      return dir * (value(a) - value(b));
+    });
+  }
   const pageCount = Math.max(1, Math.ceil(products.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleProducts = products.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -1204,14 +1244,14 @@ export const ProductsTab: React.FC = () => {
                   />
                 </th>
                 <th className="px-2 py-2 font-bold">Produto</th>
-                <th className="px-2 py-2 font-bold">SKU</th>
+                {sortHeader('sku', 'SKU')}
                 <th className="px-2 py-2 font-bold">Categoria</th>
                 <th className="px-2 py-2 font-bold">Subcategoria</th>
                 <th className="px-2 py-2 font-bold">Marca</th>
-                <th className="px-2 py-2 font-bold">Custo</th>
-                <th className="px-2 py-2 font-bold">{storeFilter === 'all' ? 'Estoque' : `Estoque Loja ${storeFilter.replace(/^0+(?=\d)/, '')}`}</th>
+                {sortHeader('cost', 'Custo')}
+                {sortHeader('stock', storeFilter === 'all' ? 'Estoque' : `Estoque Loja ${storeFilter.replace(/^0+(?=\d)/, '')}`)}
                 <th className="px-2 py-2 font-bold">Status</th>
-                <th className="px-2 py-2 font-bold">Preço</th>
+                {sortHeader('price', 'Preço')}
               </tr>
             </thead>
             <tbody>
