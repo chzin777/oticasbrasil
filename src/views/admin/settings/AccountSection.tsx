@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../../components/ToastContext';
-import { AdminUser, adminRequest, errorMessage, ROLE_LABELS } from '../../../lib/adminApi';
+import { AdminUser, adminRequest, errorMessage, roleNameOf } from '../../../lib/adminApi';
 import { changeAdminPassword, setAdminUserName } from '../../../lib/siteStore';
 import { Card, Field, inputCls, primaryBtn } from '../ui';
 
@@ -54,7 +54,7 @@ export const AccountSection: React.FC<{ user: AdminUser; onUserChange: (user: Ad
         <div className="space-y-4">
           <Field label="Nome"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Field>
           <Field label="E-mail de acesso"><input className={inputCls} value={user.email} disabled /></Field>
-          <Field label="Perfil de acesso"><input className={inputCls} value={ROLE_LABELS[user.role]} disabled /></Field>
+          <Field label="Cargo"><input className={inputCls} value={roleNameOf(user)} disabled /></Field>
           <div className="flex justify-end">
             <button type="button" className={primaryBtn} disabled={busy || name.trim() === user.name} onClick={() => void saveName()}>Salvar perfil</button>
           </div>

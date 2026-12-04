@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomSelect } from '../../../components/CustomSelect';
 import { useToast } from '../../../components/ToastContext';
-import { AdminRole, AdminUser, adminRequest, errorMessage, ROLE_DESCRIPTIONS, ROLE_LABELS } from '../../../lib/adminApi';
-import { Card, Field, ghostBtn, inputCls, Modal, primaryBtn } from '../ui';
-import { ConfirmDialog, Toggle } from '../controls';
+import { AdminRole, AdminRoleRecord, AdminUser, adminRequest, errorMessage } from '../../../lib/adminApi';
+import { Card, Field, ghostBtn, inputCls, Modal, Pagination, primaryBtn } from '../ui';
+import { ConfirmDialog } from '../controls';
+
+/* Usuários do painel no mesmo formato de /usuarios do CRM: lista com busca e ordenação, clique na linha abre o cadastro */
 
 interface TeamMember {
   id: string;
@@ -15,7 +17,8 @@ interface TeamMember {
   created_at: string;
 }
 
-const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as AdminRole[]).map((role) => ({ value: role, label: ROLE_LABELS[role] }));
+type MemberValues = { name: string; email: string; role: AdminRole; active: boolean; password: string };
+type SortField = 'name' | 'email' | 'role' | 'last_login_at';
 
 const generatePassword = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$%';
@@ -28,41 +31,41 @@ const formatDate = (value: string | null) =>
 
 const MemberForm: React.FC<{
   member: TeamMember | null;
+  roles: AdminRoleRecord[];
   isSelf: boolean;
   saving: boolean;
   onClose: () => void;
-  onSubmit: (values: { name: string; email: string; role: AdminRole; active: boolean; password: string }) => void;
-}> = ({ member, isSelf, saving, onClose, onSubmit }) => {
-  const toast = useToast();
+  onSubmit: (values: MemberValues) => void;
+  onDelete?: () => void;
+}> = ({ member, roles, isSelf, saving, onClose, onSubmit, onDelete }) => {
   const [name, setName] = useState(member?.name ?? '');
   const [email, setEmail] = useState(member?.email ?? '');
-  const [role, setRole] = useState<AdminRole>(member?.role ?? 'support');
+  const [role, setRole] = useState<AdminRole>(member?.role ?? roles.find((item) => item.id === 'support')?.id ?? roles[0]?.id ?? '');
   const [active, setActive] = useState(member?.active ?? true);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState('');
+  const selectedRole = roles.find((item) => item.id === role);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (name.trim().length < 2) return toast.error('Informe o nome', 'Use pelo menos 2 caracteres.');
-    if (!member && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return toast.error('Informe um e-mail válido', 'Ele será usado para entrar no painel.');
-    if ((!member || password) && password.length < 12) return toast.error('Senha muito curta', 'Use pelo menos 12 caracteres.');
+    if (name.trim().length < 2) return setFormError('Informe o nome do usuário (pelo menos 2 caracteres).');
+    if (!member && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setFormError('Informe um e-mail válido. Ele será usado para entrar no painel.');
+    if (!role) return setFormError('Escolha um cargo.');
+    if ((!member || password) && password.length < 12) return setFormError('A senha deve ter pelo menos 12 caracteres.');
+    setFormError('');
     onSubmit({ name: name.trim(), email: email.trim(), role, active, password });
   };
 
   return (
-    <Modal title={member ? 'Editar usuário' : 'Novo usuário'} onClose={onClose}>
+    <Modal title={member ? `Editar: ${member.name}` : 'Novo usuário'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Nome" required><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus /></Field>
+        <p className="-mt-2 text-xs text-[#7b8497]">Defina os dados e o cargo do usuário.</p>
+        <Field label="Nome" required><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Nome completo" autoFocus /></Field>
         <Field label="E-mail" required hint={member ? 'O e-mail de acesso não pode ser alterado.' : undefined}>
-          <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} disabled={Boolean(member)} maxLength={254} autoComplete="off" />
+          <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} disabled={Boolean(member)} maxLength={254} autoComplete="off" placeholder="email@exemplo.com" />
         </Field>
-        <Field label="Perfil de acesso" hint={ROLE_DESCRIPTIONS[role]}>
-          <CustomSelect value={role} options={ROLE_OPTIONS} onChange={setRole} disabled={isSelf} aria-label="Perfil de acesso" />
-        </Field>
-        {member && (
-          <Toggle label="Usuário ativo" description="Usuários inativos não conseguem entrar no painel." checked={active} onChange={setActive} disabled={isSelf} />
-        )}
-        <Field label={member ? 'Redefinir senha' : 'Senha inicial'} required={!member} hint={member ? 'Deixe em branco para manter a senha atual. Se redefinir, o usuário criará uma nova no próximo acesso.' : 'Senha provisória, mínimo de 12 caracteres. O usuário criará a própria senha no primeiro acesso.'}>
+        <Field label={member ? 'Nova senha (opcional)' : 'Senha inicial'} required={!member} hint={member ? 'Deixe em branco para manter a senha atual. Se redefinir, o usuário criará uma nova no próximo acesso.' : 'Senha provisória, mínimo de 12 caracteres. O usuário criará a própria senha no primeiro acesso.'}>
           <div className="flex gap-2">
             <input
               type={showPassword ? 'text' : 'password'}
@@ -71,15 +74,54 @@ const MemberForm: React.FC<{
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
               maxLength={256}
+              placeholder="Mínimo de 12 caracteres"
             />
             <button type="button" className={`${ghostBtn} shrink-0`} onClick={() => { setPassword(generatePassword()); setShowPassword(true); }}>
               Gerar
             </button>
           </div>
         </Field>
-        <div className="flex flex-col-reverse gap-2 border-t border-[#edf0f5] pt-4 sm:flex-row sm:justify-end">
-          <button type="button" className={ghostBtn} onClick={onClose}>Cancelar</button>
-          <button type="submit" className={primaryBtn} disabled={saving}>{saving ? 'Salvando...' : member ? 'Salvar usuário' : 'Criar usuário'}</button>
+        <Field label="Cargo" hint={isSelf ? 'Você não pode alterar o próprio cargo.' : selectedRole?.description ?? undefined}>
+          <CustomSelect
+            value={role}
+            options={roles.map((item) => ({ value: item.id, label: item.name }))}
+            onChange={setRole}
+            disabled={isSelf}
+            aria-label="Cargo"
+          />
+        </Field>
+        {member && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!active}
+            disabled={isSelf}
+            onClick={() => setActive((current) => !current)}
+            className="flex w-full items-center justify-between gap-4 rounded-xl border border-[#e8ebf1] px-4 py-3 text-left transition hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span>
+              <span className="block text-sm font-semibold text-[#24324b]">Bloquear acesso</span>
+              <span className="block text-xs text-[#7b8497]">{isSelf ? 'Você não pode bloquear a própria conta.' : 'Usuários bloqueados não conseguem entrar no painel.'}</span>
+            </span>
+            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${!active ? 'bg-red-500' : 'bg-[#cdd3de]'}`}>
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${!active ? 'left-[22px]' : 'left-0.5'}`} />
+            </span>
+          </button>
+        )}
+        {formError && <p role="alert" className="text-xs font-semibold text-red-600">{formError}</p>}
+        <div className="flex flex-col-reverse gap-2 border-t border-[#edf0f5] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            {member && onDelete && !isSelf && (
+              <button type="button" onClick={onDelete} className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 px-4 text-[13px] font-semibold text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:w-auto">
+                <span className="material-symbols-outlined text-[18px]">delete</span>
+                Excluir
+              </button>
+            )}
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <button type="button" className={ghostBtn} onClick={onClose}>Cancelar</button>
+            <button type="submit" className={primaryBtn} disabled={saving}>{saving ? 'Salvando...' : member ? 'Salvar' : 'Criar usuário'}</button>
+          </div>
         </div>
       </form>
     </Modal>
@@ -89,16 +131,22 @@ const MemberForm: React.FC<{
 export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser }) => {
   const toast = useToast();
   const [members, setMembers] = useState<TeamMember[] | null>(null);
+  const [roles, setRoles] = useState<AdminRoleRecord[]>([]);
   const [editing, setEditing] = useState<TeamMember | 'new' | null>(null);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [sort, setSort] = useState<{ field: SortField; order: 'asc' | 'desc' }>({ field: 'name', order: 'asc' });
 
   const load = useCallback(async () => {
     try {
-      const result = await adminRequest<{ users: TeamMember[] }>('/api/admin/users');
+      const result = await adminRequest<{ users: TeamMember[]; roles: AdminRoleRecord[] }>('/api/admin/users');
       setMembers(result.users);
+      setRoles(result.roles ?? []);
     } catch (error) {
-      toast.error('Não foi possível carregar a equipe', errorMessage(error));
+      toast.error('Não foi possível carregar os usuários', errorMessage(error));
     }
   }, [toast]);
 
@@ -106,7 +154,31 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
     void load();
   }, [load]);
 
-  const submit = async (values: { name: string; email: string; role: AdminRole; active: boolean; password: string }) => {
+  const roleName = useCallback((id: string) => roles.find((item) => item.id === id)?.name ?? 'Sem cargo', [roles]);
+
+  const handleSort = (field: SortField) => {
+    setSort((current) => ({ field, order: current.field === field && current.order === 'asc' ? 'desc' : 'asc' }));
+    setPage(1);
+  };
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const list = (members ?? []).filter((member) =>
+      !term ||
+      member.name.toLowerCase().includes(term) ||
+      member.email.toLowerCase().includes(term) ||
+      roleName(member.role).toLowerCase().includes(term));
+    const dir = sort.order === 'asc' ? 1 : -1;
+    const value = (member: TeamMember) =>
+      sort.field === 'role' ? roleName(member.role) : sort.field === 'last_login_at' ? member.last_login_at ?? '' : member[sort.field];
+    return [...list].sort((a, b) => dir * value(a).localeCompare(value(b), 'pt-BR', { sensitivity: 'base' }));
+  }, [members, search, sort, roleName]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const paged = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const submit = async (values: MemberValues) => {
     setBusy(true);
     try {
       if (editing === 'new') {
@@ -140,6 +212,7 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
       await adminRequest(`/api/admin/users/${removing.id}`, { method: 'DELETE' });
       toast.success('Usuário excluído', removing.name);
       setRemoving(null);
+      setEditing(null);
       await load();
     } catch (error) {
       toast.error('Não foi possível excluir o usuário', errorMessage(error));
@@ -148,57 +221,85 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
     }
   };
 
+  const sortHeader = (field: SortField, label: string) => {
+    const active = sort.field === field;
+    return (
+      <th className="px-3 py-2.5" aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" onClick={() => handleSort(field)} className={`inline-flex items-center gap-1 uppercase tracking-[0.08em] transition-colors hover:cursor-pointer ${active ? 'text-[#344da8]' : 'hover:text-[#344da8]'}`}>
+          {label}
+          <span className={`material-symbols-outlined text-[15px] transition-transform ${active ? '' : 'opacity-40'} ${active && sort.order === 'desc' ? 'rotate-180' : ''}`}>
+            {active ? 'expand_less' : 'unfold_more'}
+          </span>
+        </button>
+      </th>
+    );
+  };
+
   return (
     <Card
-      title="Equipe e permissões"
-      subtitle="Cada pessoa acessa o painel com o próprio login e um perfil de acesso."
+      title="Usuários"
+      subtitle="Gerencie os usuários do painel e seus cargos."
       action={<button type="button" className={primaryBtn} onClick={() => setEditing('new')}><span className="material-symbols-outlined text-[18px]">person_add</span>Novo usuário</button>}
     >
+      <div className="relative mb-4 max-w-md">
+        <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#8a8d96]">search</span>
+        <input className={`${inputCls} pl-9`} placeholder="Buscar usuário, e-mail ou cargo..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      </div>
+
       {!members ? (
-        <p className="py-8 text-center text-sm text-[#7b8497]">Carregando equipe...</p>
+        <p className="py-8 text-center text-sm text-[#7b8497]">Carregando usuários...</p>
+      ) : paged.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-[#8992a4]">
+          <span className="material-symbols-outlined mb-2 text-[32px]">manage_accounts</span>
+          <p className="text-sm">Nenhum usuário encontrado.</p>
+        </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl border border-[#e8ebf1]">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
+            <thead className="bg-[#fafbfc]">
               <tr className="border-b border-[#edf0f5] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8992a4]">
-                <th className="py-2 pr-3">Usuário</th>
-                <th className="px-3 py-2">Perfil</th>
-                <th className="px-3 py-2">Situação</th>
-                <th className="px-3 py-2">Último acesso</th>
-                <th className="py-2 pl-3 text-right">Ações</th>
+                {sortHeader('name', 'Nome')}
+                {sortHeader('email', 'E-mail')}
+                {sortHeader('role', 'Cargo')}
+                <th className="px-3 py-2.5">Status</th>
+                {sortHeader('last_login_at', 'Último acesso')}
               </tr>
             </thead>
             <tbody>
-              {members.map((member) => {
+              {paged.map((member) => {
                 const isSelf = member.id === currentUser.id;
                 return (
-                  <tr key={member.id} className="border-b border-[#f1f3f7] last:border-0">
-                    <td className="py-3 pr-3">
+                  <tr
+                    key={member.id}
+                    tabIndex={0}
+                    onClick={() => setEditing(member)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setEditing(member); }}
+                    className="cursor-pointer border-b border-[#f1f3f7] transition-colors last:border-0 hover:bg-[#f7f8fb] focus-visible:outline-2 focus-visible:outline-[#4156b8]"
+                  >
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef1fb] text-xs font-semibold uppercase text-[#4156b8]">{member.name.slice(0, 2)}</span>
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#24324b]">{member.name}{isSelf && <span className="ml-2 rounded-full bg-[#eef1fb] px-2 py-0.5 text-[10px] font-bold text-[#4156b8]">Você</span>}</p>
-                          <p className="truncate text-xs text-[#7b8497]">{member.email}</p>
-                        </div>
+                        <p className="min-w-0 break-words font-semibold text-[#24324b]">
+                          {member.name}
+                          {isSelf && <span className="ml-2 rounded-full bg-[#eef1fb] px-2 py-0.5 text-[10px] font-bold text-[#4156b8]">Você</span>}
+                        </p>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-[#47536a]">{ROLE_LABELS[member.role]}</td>
+                    <td className="px-3 py-3 text-[#7b8497]">{member.email}</td>
                     <td className="px-3 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${member.active ? 'bg-emerald-50 text-emerald-700' : 'bg-[#f1f3f7] text-[#7b8497]'}`}>{member.active ? 'Ativo' : 'Inativo'}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#eef1fb] px-2.5 py-0.5 text-xs font-semibold text-[#344da8]">
+                        <span className="material-symbols-outlined text-[14px]">shield_person</span>
+                        {roleName(member.role)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {member.active ? (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Ativo</span>
+                      ) : (
+                        <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Bloqueado</span>
+                      )}
                     </td>
                     <td className="px-3 py-3 text-xs text-[#7b8497]">{formatDate(member.last_login_at)}</td>
-                    <td className="py-3 pl-3">
-                      <div className="flex justify-end gap-1">
-                        <button type="button" title="Editar" aria-label={`Editar ${member.name}`} onClick={() => setEditing(member)} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#8992a4] hover:cursor-pointer hover:bg-[#f2f4f8] hover:text-[#142344]">
-                          <span className="material-symbols-outlined text-[19px]">edit</span>
-                        </button>
-                        {!isSelf && (
-                          <button type="button" title="Excluir" aria-label={`Excluir ${member.name}`} onClick={() => setRemoving(member)} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#8992a4] hover:cursor-pointer hover:bg-red-50 hover:text-red-600">
-                            <span className="material-symbols-outlined text-[19px]">delete</span>
-                          </button>
-                        )}
-                      </div>
-                    </td>
                   </tr>
                 );
               })}
@@ -206,21 +307,30 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
           </table>
         </div>
       )}
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        {(Object.keys(ROLE_LABELS) as AdminRole[]).map((role) => (
-          <div key={role} className="rounded-xl border border-[#e8ebf1] bg-[#fafbfc] px-4 py-3">
-            <p className="text-xs font-bold text-[#24324b]">{ROLE_LABELS[role]}</p>
-            <p className="mt-0.5 text-xs text-[#7b8497]">{ROLE_DESCRIPTIONS[role]}</p>
-          </div>
-        ))}
-      </div>
+
+      {filtered.length > 0 && (
+        <Pagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={filtered.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
+
       {editing && (
         <MemberForm
+          key={editing === 'new' ? 'new' : editing.id}
           member={editing === 'new' ? null : editing}
+          roles={roles}
           isSelf={editing !== 'new' && editing.id === currentUser.id}
           saving={busy}
           onClose={() => setEditing(null)}
           onSubmit={(values) => void submit(values)}
+          onDelete={editing === 'new' ? undefined : () => setRemoving(editing)}
         />
       )}
       {removing && (

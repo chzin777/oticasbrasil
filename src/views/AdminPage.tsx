@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '../components/ToastContext';
 import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib/siteStore';
-import { AdminPermission, AdminUser, ROLE_LABELS } from '../lib/adminApi';
+import { AdminPermission, AdminUser, roleNameOf } from '../lib/adminApi';
 import { AdminLogin } from './admin/AdminLogin';
 import { FirstAccessPassword } from './admin/FirstAccessPassword';
 
@@ -444,7 +444,7 @@ const AdminPage: React.FC = () => {
             >
               <div className="px-3 py-2">
                 <p className="truncate text-[12px] font-bold text-[#34415e]">{user.name}</p>
-                <p className="truncate text-[11px] text-[#929bad]">{ROLE_LABELS[user.role]}</p>
+                <p className="truncate text-[11px] text-[#929bad]">{roleNameOf(user)}</p>
               </div>
               <div className="my-1 border-t border-[#edf0f5]" />
               <button
@@ -489,7 +489,7 @@ const AdminPage: React.FC = () => {
               <>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12px] font-bold text-[#34415e] leading-tight">{user.name}</span>
-                  <span className="block truncate text-[11px] text-[#929bad]">{ROLE_LABELS[user.role]}</span>
+                  <span className="block truncate text-[11px] text-[#929bad]">{roleNameOf(user)}</span>
                 </span>
                 <span className="material-symbols-outlined text-[16px] text-[#929bad]">more_vert</span>
               </>

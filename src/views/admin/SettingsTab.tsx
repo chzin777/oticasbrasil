@@ -4,17 +4,19 @@ import { AccountSection } from './settings/AccountSection';
 import { AuditSection } from './settings/AuditSection';
 import { DataSection } from './settings/DataSection';
 import { CheckoutSection, MaintenanceSection, SeasonalSection, StoreInfoSection } from './settings/StoreSections';
+import { RolesSection } from './settings/RolesSection';
 import { TeamSection } from './settings/TeamSection';
 import { useRemoteSettings } from './settings/useRemoteSettings';
 
-type SectionId = 'store' | 'checkout' | 'maintenance' | 'seasonal' | 'team' | 'audit' | 'account' | 'data';
+type SectionId = 'store' | 'checkout' | 'maintenance' | 'seasonal' | 'team' | 'roles' | 'audit' | 'account' | 'data';
 
 const SECTIONS: { id: SectionId; label: string; desc: string; icon: string; permission?: AdminPermission }[] = [
   { id: 'store', label: 'Dados da loja', desc: 'Nome, contato e documentos', icon: 'storefront', permission: 'settings' },
   { id: 'checkout', label: 'Pagamento e entrega', desc: 'Formas aceitas no checkout', icon: 'payments', permission: 'settings' },
   { id: 'maintenance', label: 'Manutenção', desc: 'Tirar a loja do ar', icon: 'construction', permission: 'settings' },
   { id: 'seasonal', label: 'Tema de Natal', desc: 'Decoração sazonal da loja', icon: 'park', permission: 'settings' },
-  { id: 'team', label: 'Equipe e permissões', desc: 'Usuários do painel', icon: 'group', permission: 'team' },
+  { id: 'team', label: 'Usuários', desc: 'Pessoas com acesso ao painel', icon: 'group', permission: 'team' },
+  { id: 'roles', label: 'Permissões', desc: 'Cargos e telas liberadas', icon: 'admin_panel_settings', permission: 'team' },
   { id: 'audit', label: 'Atividades', desc: 'Histórico de ações', icon: 'history', permission: 'audit' },
   { id: 'account', label: 'Minha conta', desc: 'Perfil e senha', icon: 'manage_accounts' },
   { id: 'data', label: 'Backup do catálogo', desc: 'Exportar e restaurar', icon: 'database', permission: 'catalog' },
@@ -38,6 +40,7 @@ export const SettingsTab: React.FC<{ user: AdminUser; onUserChange: (user: Admin
       case 'maintenance': return shared && <MaintenanceSection {...shared} />;
       case 'seasonal': return shared && <SeasonalSection {...shared} />;
       case 'team': return <TeamSection currentUser={user} />;
+      case 'roles': return <RolesSection currentUser={user} />;
       case 'audit': return <AuditSection />;
       case 'account': return <AccountSection user={user} onUserChange={onUserChange} />;
       case 'data': return <DataSection />;

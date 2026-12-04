@@ -217,3 +217,27 @@ CREATE TABLE IF NOT EXISTS discount_policy_products (
 );
 
 CREATE INDEX IF NOT EXISTS discount_policy_products_product_idx ON discount_policy_products (product_id);
+
+/* Cargos do painel (mesmo modelo do CRM): cada cargo tem nome, descrição e as telas que libera.
+   Os 4 perfis antigos viram cargos do sistema com os mesmos ids, então admin_users.role continua valendo. */
+CREATE TABLE IF NOT EXISTS admin_roles (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  permissions TEXT[] NOT NULL DEFAULT '{}',
+  is_system BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS admin_roles_name_idx ON admin_roles (LOWER(name));
+
+INSERT INTO admin_roles (id, name, description, permissions, is_system) VALUES
+  ('owner', 'Proprietário', 'Acesso total, incluindo equipe e atividades.', ARRAY['catalog', 'orders', 'customers', 'settings', 'team', 'audit'], TRUE),
+  ('manager', 'Gerente', 'Catálogo, pedidos, clientes, configurações e atividades.', ARRAY['catalog', 'orders', 'customers', 'settings', 'audit'], TRUE),
+  ('editor', 'Editor de catálogo', 'Produtos, tags, descontos e cupons.', ARRAY['catalog'], TRUE),
+  ('support', 'Atendimento', 'Pedidos e clientes.', ARRAY['orders', 'customers'], TRUE)
+ON CONFLICT (id) DO NOTHING;
+
+-- Usuário pode ter qualquer cargo cadastrado (não só os 4 fixos)
+ALTER TABLE admin_users DROP CONSTRAINT IF EXISTS admin_users_role_check;

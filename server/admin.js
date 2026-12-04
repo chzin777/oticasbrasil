@@ -1,23 +1,15 @@
 import { loadSettings, normalizeSettings, SettingsError, validateSettings } from './settings.js';
 
-export const ROLES = {
-  owner: {
-    label: 'Proprietário',
-    permissions: ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'],
-  },
-  manager: {
-    label: 'Gerente',
-    permissions: ['catalog', 'orders', 'customers', 'settings', 'audit'],
-  },
-  editor: {
-    label: 'Editor de catálogo',
-    permissions: ['catalog'],
-  },
-  support: {
-    label: 'Atendimento',
-    permissions: ['orders', 'customers'],
-  },
-};
+/* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
+export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'];
+/* Cargo do sistema com acesso total: permissões travadas e a loja nunca fica sem um usuário ativo nele */
+const OWNER_ROLE = 'owner';
+
+const normalizePermissions = (value) =>
+  Array.isArray(value) ? PERMISSION_KEYS.filter((key) => value.includes(key)) : null;
+
+const ROLE_SLUG = (name) =>
+  name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'cargo';
 
 const ORDER_STATUSES = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed', 'canceled'];
 const PAYMENT_STATUSES = ['demo_unpaid', 'paid', 'refunded'];
@@ -29,7 +21,8 @@ const publicUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role,
-  permissions: ROLES[user.role]?.permissions ?? [],
+  roleName: user.role_name ?? user.role,
+  permissions: user.role === OWNER_ROLE ? PERMISSION_KEYS : normalizePermissions(user.permissions) ?? [],
   mustChangePassword: user.must_change_password === true,
 });
 
@@ -102,10 +95,14 @@ export const registerAdminRoutes = (app, deps) => {
   const findActiveAdmin = async (id) => {
     if (!UUID.test(String(id))) return null;
     const { rows } = await pool.query(
-      'SELECT id, name, email, role, active, must_change_password FROM admin_users WHERE id = $1',
+      `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password,
+              r.name AS role_name, r.permissions
+       FROM admin_users u JOIN admin_roles r ON r.id = u.role
+       WHERE u.id = $1`,
       [id],
     );
-    return rows[0]?.active && ROLES[rows[0].role] ? rows[0] : null;
+    if (!rows[0]?.active) return null;
+    return { ...rows[0], permissions: publicUser(rows[0]).permissions };
   };
 
   /* Quem ainda está com a senha provisória só pode trocá-la */
@@ -117,7 +114,7 @@ export const registerAdminRoutes = (app, deps) => {
       if (admin.must_change_password && !allowPendingPassword) {
         return jsonError(res, 403, 'Crie uma nova senha para continuar.');
       }
-      if (permission && !ROLES[admin.role].permissions.includes(permission)) {
+      if (permission && !admin.permissions.includes(permission)) {
         return jsonError(res, 403, 'Você não tem permissão para esta ação.');
       }
       req.admin = admin;
@@ -162,12 +159,15 @@ export const registerAdminRoutes = (app, deps) => {
       const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const { rows } = await pool.query(
-        'SELECT id, name, email, role, active, must_change_password, password_hash FROM admin_users WHERE email = $1',
+        `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password, u.password_hash,
+                r.name AS role_name, r.permissions
+         FROM admin_users u LEFT JOIN admin_roles r ON r.id = u.role
+         WHERE u.email = $1`,
         [email],
       );
       const user = rows[0];
       const valid = user && (await verifyPassword(password, user.password_hash));
-      if (!valid || !user.active || !ROLES[user.role]) {
+      if (!valid || !user.active || !user.role_name) {
         return jsonError(res, 401, 'E-mail ou senha incorretos.');
       }
       await req.resetLoginAttempts();
@@ -307,16 +307,143 @@ export const registerAdminRoutes = (app, deps) => {
 
   /* ---------- Equipe ---------- */
 
+  const roleExists = async (queryable, id) => {
+    if (typeof id !== 'string' || !id) return false;
+    const { rows } = await queryable.query('SELECT 1 FROM admin_roles WHERE id = $1', [id]);
+    return rows.length > 0;
+  };
+
+  const listRoles = async () => {
+    const { rows } = await pool.query(
+      `SELECT r.id, r.name, r.description, r.permissions, r.is_system, r.created_at,
+              (SELECT COUNT(*)::int FROM admin_users u WHERE u.role = r.id) AS users
+       FROM admin_roles r
+       ORDER BY r.is_system DESC, CASE r.id WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 WHEN 'editor' THEN 2 WHEN 'support' THEN 3 ELSE 4 END, LOWER(r.name)`,
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      permissions: row.id === OWNER_ROLE ? PERMISSION_KEYS : normalizePermissions(row.permissions) ?? [],
+      isSystem: row.is_system,
+      locked: row.id === OWNER_ROLE,
+      users: row.users,
+    }));
+  };
+
   app.get('/api/admin/users', requireAdmin('team'), async (_req, res, next) => {
     try {
       const { rows } = await pool.query(
         `SELECT id, name, email, role, active, last_login_at, created_at
          FROM admin_users ORDER BY created_at ASC`,
       );
-      res.json({
-        users: rows,
-        roles: Object.entries(ROLES).map(([id, role]) => ({ id, label: role.label, permissions: role.permissions })),
+      res.json({ users: rows, roles: await listRoles() });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ---------- Cargos e permissões ---------- */
+
+  const roleNameProblem = async (name, exceptId = null) => {
+    if (name.length < 2 || name.length > 60) return 'Use um nome de cargo com 2 a 60 caracteres.';
+    const { rows } = await pool.query(
+      'SELECT name FROM admin_roles WHERE LOWER(name) = LOWER($1) AND ($2::text IS NULL OR id <> $2) LIMIT 1',
+      [name, exceptId],
+    );
+    return rows[0] ? `Já existe um cargo chamado "${rows[0].name}".` : null;
+  };
+
+  app.get('/api/admin/roles', requireAdmin('team'), async (_req, res, next) => {
+    try {
+      res.json({ roles: await listRoles(), permissionKeys: PERMISSION_KEYS });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/admin/roles', requireSameOrigin, requireAdmin('team'), async (req, res, next) => {
+    try {
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 240) : '';
+      const problem = await roleNameProblem(name);
+      if (problem) return jsonError(res, 400, problem);
+      const permissions = normalizePermissions(req.body?.permissions) ?? [];
+      const id = `${ROLE_SLUG(name)}-${Date.now().toString(36)}`;
+      await pool.query(
+        'INSERT INTO admin_roles (id, name, description, permissions) VALUES ($1, $2, $3, $4)',
+        [id, name, description || null, permissions],
+      );
+      await audit(req.admin, 'role.create', 'admin_role', id, { name, permissions });
+      res.status(201).json({ role: (await listRoles()).find((role) => role.id === id) });
+    } catch (error) {
+      if (error?.code === '23505') return jsonError(res, 409, 'Já existe um cargo com este nome.');
+      next(error);
+    }
+  });
+
+  app.patch('/api/admin/roles/:id', requireSameOrigin, requireAdmin('team'), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { rows: current } = await pool.query('SELECT id, name FROM admin_roles WHERE id = $1', [id]);
+      if (!current[0]) return jsonError(res, 404, 'Cargo não encontrado.');
+      const body = req.body || {};
+      const updates = [];
+      const values = [];
+      const push = (column, value) => {
+        values.push(value);
+        updates.push(`${column} = $${values.length}`);
+      };
+      if (body.name !== undefined) {
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const problem = await roleNameProblem(name, id);
+        if (problem) return jsonError(res, 400, problem);
+        push('name', name);
+      }
+      if (body.description !== undefined) {
+        const description = typeof body.description === 'string' ? body.description.trim().slice(0, 240) : '';
+        push('description', description || null);
+      }
+      if (body.permissions !== undefined) {
+        if (id === OWNER_ROLE) return jsonError(res, 400, 'As permissões do Proprietário são fixas: ele sempre tem acesso total.');
+        const permissions = normalizePermissions(body.permissions);
+        if (!permissions) return jsonError(res, 400, 'Permissões inválidas.');
+        /* Quem edita não pode tirar do próprio cargo o acesso a Equipe e permissões */
+        if (id === req.admin.role && !permissions.includes('team')) {
+          return jsonError(res, 400, 'Você não pode remover do seu próprio cargo o acesso a Equipe e permissões.');
+        }
+        push('permissions', permissions);
+      }
+      if (!updates.length) return jsonError(res, 400, 'Nenhuma alteração informada.');
+      values.push(id);
+      await pool.query(`UPDATE admin_roles SET ${updates.join(', ')}, updated_at = NOW() WHERE id = $${values.length}`, values);
+      await audit(req.admin, 'role.update', 'admin_role', id, {
+        fields: updates.map((entry) => entry.split(' = ')[0]),
+        permissions: body.permissions,
       });
+      res.json({ role: (await listRoles()).find((role) => role.id === id) });
+    } catch (error) {
+      if (error?.code === '23505') return jsonError(res, 409, 'Já existe um cargo com este nome.');
+      next(error);
+    }
+  });
+
+  app.delete('/api/admin/roles/:id', requireSameOrigin, requireAdmin('team'), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { rows } = await pool.query(
+        `SELECT r.name, r.is_system, (SELECT COUNT(*)::int FROM admin_users u WHERE u.role = r.id) AS users
+         FROM admin_roles r WHERE r.id = $1`,
+        [id],
+      );
+      if (!rows[0]) return jsonError(res, 404, 'Cargo não encontrado.');
+      if (rows[0].is_system) return jsonError(res, 400, 'Cargos do sistema não podem ser excluídos.');
+      if (rows[0].users > 0) {
+        return jsonError(res, 400, `Este cargo tem ${rows[0].users} ${rows[0].users === 1 ? 'usuário' : 'usuários'}. Troque o cargo deles antes de excluir.`);
+      }
+      await pool.query('DELETE FROM admin_roles WHERE id = $1', [id]);
+      await audit(req.admin, 'role.delete', 'admin_role', id, { name: rows[0].name });
+      res.status(204).end();
     } catch (error) {
       next(error);
     }
@@ -330,7 +457,7 @@ export const registerAdminRoutes = (app, deps) => {
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       if (name.length < 2 || name.length > 120) return jsonError(res, 400, 'Informe um nome com 2 a 120 caracteres.');
       if (!EMAIL.test(email) || email.length > 254) return jsonError(res, 400, 'Informe um e-mail válido.');
-      if (!ROLES[role]) return jsonError(res, 400, 'Escolha um perfil de acesso válido.');
+      if (!(await roleExists(pool, role))) return jsonError(res, 400, 'Escolha um cargo válido.');
       if (password.length < 12 || password.length > 256) {
         return jsonError(res, 400, 'A senha deve ter pelo menos 12 caracteres.');
       }
@@ -391,7 +518,7 @@ export const registerAdminRoutes = (app, deps) => {
         push('name', name);
       }
       if (body.role !== undefined) {
-        if (!ROLES[body.role]) return jsonError(res, 400, 'Escolha um perfil de acesso válido.');
+        if (!(await roleExists(pool, body.role))) return jsonError(res, 400, 'Escolha um cargo válido.');
         push('role', body.role);
       }
       if (body.active !== undefined) {
