@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
 import { WishlistButton } from '../components/WishlistContext';
+import { CompareButton } from '../components/CompareContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
 
@@ -344,6 +345,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                             <WishlistButton productId={prod.id} className="absolute bottom-2 right-2" />
+                            <CompareButton productId={prod.id} className="absolute bottom-2 right-12" />
                           </div>
                           <div className="p-4 flex flex-col flex-1">
                             <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{prod.brand}</p>

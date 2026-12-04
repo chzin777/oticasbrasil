@@ -4,6 +4,7 @@ import { CustomerData, AddressData } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
 import { useToast } from '../components/ToastContext';
+import { ProfileOrders } from '../components/ProfileOrders';
 
 interface ProfilePageProps {
   customer: CustomerData;
@@ -14,9 +15,10 @@ interface ProfilePageProps {
   onOpenCart: () => void;
 }
 
-type Tab = 'dados' | 'endereco' | 'favoritos';
+type Tab = 'pedidos' | 'dados' | 'endereco' | 'favoritos';
 
 const TABS: { key: Tab; label: string; icon: string; desc: string }[] = [
+  { key: 'pedidos', label: 'Pedidos', icon: 'receipt_long', desc: 'Acompanhe e avalie suas compras' },
   { key: 'dados', label: 'Dados pessoais', icon: 'person', desc: 'Nome, CPF, telefone e e-mail' },
   { key: 'endereco', label: 'Endereço', icon: 'location_on', desc: 'Endereço padrão de entrega' },
   { key: 'favoritos', label: 'Favoritos', icon: 'favorite', desc: 'Produtos salvos na sua lista' },
@@ -38,7 +40,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const navigate = useNavigate();
   const toast = useToast();
   const { ids, remove } = useWishlist();
-  const [tab, setTab] = useState<Tab>('dados');
+  // Links dos e-mails abrem direto uma aba: /minha-conta?aba=pedidos
+  const [tab, setTab] = useState<Tab>(() => {
+    const requested = new URLSearchParams(window.location.search).get('aba');
+    return TABS.some((t) => t.key === requested) ? requested as Tab : 'dados';
+  });
   const [editing, setEditing] = useState(false);
   const [draftCustomer, setDraftCustomer] = useState(customer);
   const [draftAddress, setDraftAddress] = useState(address);
@@ -211,6 +217,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <div className="mx-6 sm:mx-8 mt-6 sm:mt-8 flex items-center gap-3 bg-[#f0fdf4] border border-[#bbf7d0] text-[#166534] text-sm font-semibold px-5 py-4 rounded-xl animate-in fade-in slide-in-from-top-2 duration-300">
                 <span className="material-symbols-outlined text-[20px]">check_circle</span>
                 Dados atualizados com sucesso!
+              </div>
+            )}
+
+            {/* Tab: Pedidos */}
+            {tab === 'pedidos' && (
+              <div className="p-6 sm:p-10">
+                <div className="mb-8">
+                  <h2 className="text-2xl font-bold text-[#061748]">Meus pedidos</h2>
+                  <p className="text-[#6b7280] mt-1">Acompanhe cada etapa e avalie os produtos que já recebeu.</p>
+                </div>
+                <ProfileOrders />
               </div>
             )}
 

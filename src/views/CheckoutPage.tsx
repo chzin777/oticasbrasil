@@ -30,6 +30,8 @@ interface CheckoutPageProps {
   onUpdateAddress: (updated: AddressData) => void;
   deliveryMethod: DeliveryMethod;
   onSelectDeliveryMethod: (method: DeliveryMethod) => void;
+  pickupStoreId: string | null;
+  onSelectPickupStore: (storeId: string | null) => void;
   prescription: PrescriptionData;
   onUpdatePrescription: (updated: Partial<PrescriptionData>) => void;
   paymentMethod: PaymentMethod;
@@ -57,6 +59,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onUpdateAddress,
   deliveryMethod,
   onSelectDeliveryMethod,
+  pickupStoreId,
+  onSelectPickupStore,
   prescription,
   onUpdatePrescription,
   paymentMethod,
@@ -97,6 +101,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         toast.error('Endereço incompleto', 'Preencha o endereço de entrega antes de continuar.');
         return;
       }
+    }
+    if (activeStep === 1 && deliveryMethod === 'boutique' && !pickupStoreId) {
+      toast.error('Escolha a loja', 'Selecione a loja onde você vai retirar o pedido.');
+      return;
     }
     setActiveStep((step) => Math.min(step + 1, STEPS.length - 1));
   };
@@ -196,6 +204,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 deliveryMethod={deliveryMethod}
                 onSelectDeliveryMethod={onSelectDeliveryMethod}
                 onOpenCepModal={onOpenCepModal}
+                items={items}
+                pickupStoreId={pickupStoreId}
+                onSelectPickupStore={onSelectPickupStore}
               />
             )}
 

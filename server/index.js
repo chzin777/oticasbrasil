@@ -11,6 +11,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings } from './settings.js';
+import { registerEngagement, storeCodeOf } from './engagement.js';
 import {
   enqueueIntegrationEvent,
   enqueueHistoricalSync,
@@ -492,6 +493,30 @@ const refreshAllProducts = () => {
     });
   }
   return allProductsRefresh;
+};
+
+/* Estoque por SKU (total e por loja) a partir do último catálogo completo do ERP; null se ainda não houver catálogo */
+let catalogStockCache = { at: 0, map: null };
+const getCatalogStock = async () => {
+  if (catalogStockCache.map && Date.now() - catalogStockCache.at < 60_000) return catalogStockCache.map;
+  const catalog = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
+  if (!catalog) return catalogStockCache.map;
+  const map = new Map();
+  for (const row of catalog.data) {
+    const sku = String(row?.SKU || '').trim();
+    if (!sku) continue;
+    const store = String(row.LOJA ?? '').trim();
+    const quantity = Number(row.QTDE_EST_DISP) || 0;
+    let entry = map.get(sku);
+    if (!entry) {
+      entry = { total: 0, byStore: new Map() };
+      map.set(sku, entry);
+    }
+    entry.total += quantity;
+    entry.byStore.set(store, (entry.byStore.get(store) || 0) + quantity);
+  }
+  catalogStockCache = { at: Date.now(), map };
+  return map;
 };
 
 app.get('/api/integration/products/all', async (req, res, next) => {
@@ -1178,7 +1203,7 @@ app.patch('/api/auth/profile', requireSameOrigin, requireCustomer, async (req, r
   }
 });
 
-registerAdminRoutes(app, {
+const { requireAdmin } = registerAdminRoutes(app, {
   pool,
   jsonError,
   hashPassword,
@@ -1358,6 +1383,34 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       });
     }
 
+    // Retirada: a loja escolhida precisa ter estoque de todos os itens (quando o ERP informa o estoque)
+    if (deliveryMethod === 'boutique') {
+      const pickupStoreId = String(req.body?.pickupStoreId || '').slice(0, 64);
+      if (!pickupStoreId) return jsonError(res, 400, 'Escolha a loja onde você vai retirar o pedido.');
+      const { rows: storeRows } = await pool.query(
+        `SELECT id, name, address, address_number, neighborhoods, city, state
+         FROM stores WHERE id = $1 AND active = true`,
+        [pickupStoreId],
+      );
+      const store = storeRows[0];
+      if (!store) return jsonError(res, 400, 'A loja escolhida para retirada não está disponível.');
+      const code = storeCodeOf(store.name);
+      const stock = await getCatalogStock();
+      for (const item of orderItems) {
+        const entry = stock?.get(item.product.id);
+        if (entry && code && (entry.byStore.get(code) || 0) < item.quantity) {
+          return jsonError(res, 400, `${item.product.name} não tem estoque na loja escolhida. Escolha outra loja.`);
+        }
+      }
+      const neighborhood = Array.isArray(store.neighborhoods) ? store.neighborhoods[0] || '' : '';
+      safeAddress.pickupStore = {
+        id: store.id,
+        code,
+        label: `Loja ${code || ''} ${store.city ? `· ${store.city}` : ''}`.replace(/\s+/g, ' ').trim(),
+        address: [store.address, store.address_number, neighborhood, store.city, store.state].filter(Boolean).join(', '),
+      };
+    }
+
     const subtotal = orderItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
     let discount = 0;
 
@@ -1494,7 +1547,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
-              o.subtotal, o.discount, o.total, o.created_at,
+              o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
                 'product', i.product_snapshot,
@@ -1537,6 +1590,20 @@ app.get('/api/customer/status', requireCustomer, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+const engagement = registerEngagement(app, {
+  pool,
+  redis,
+  resend,
+  jsonError,
+  requireSameOrigin,
+  requireCustomer,
+  requireAdmin,
+  loadStoreState,
+  currentProducts,
+  getCatalogStock,
+  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
 });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
@@ -1591,6 +1658,7 @@ const start = async () => {
     await enqueueIntegrationEvent(pool, 'promotions.snapshot', currentPromotions);
   }
   startIntegrationWorker(pool);
+  engagement.start();
   createServer(app).listen(port, '0.0.0.0', () => {
     console.info(`Óticas Brasil disponível na porta ${port}.`);
   });

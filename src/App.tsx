@@ -39,6 +39,8 @@ import { ChristmasCardLights, ChristmasOrnaments } from './components/ChristmasT
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
 import { LoginPage } from './views/LoginPage';
+import { ComparePage } from './views/ComparePage';
+import { CompareBar } from './components/CompareContext';
 
 import {
   INITIAL_PRESCRIPTION,
@@ -137,6 +139,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [cartReadyFor, setCartReadyFor] = useState<string | null>(null);
   const [address, setAddress] = useState<AddressData>(EMPTY_ADDRESS);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('sedex');
+  const [pickupStoreId, setPickupStoreId] = useState<string | null>(null);
   const [prescription, setPrescription] = useState<PrescriptionData>(INITIAL_PRESCRIPTION);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [items, setItems] = useState<OrderItem[]>([]);
@@ -488,6 +491,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           })),
           address,
           deliveryMethod,
+          pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           couponCode: appliedCoupon,
           couponDiscount,
@@ -757,6 +761,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             )
           ),
 
+          compare: <ComparePage onBuy={(product) => handleGoToCheckoutWithProduct(product)} />,
           taxas: <TaxasAsaasPage />,
           login: <LoginPage />,
 
@@ -769,6 +774,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onUpdateAddress={setAddress}
               deliveryMethod={deliveryMethod}
               onSelectDeliveryMethod={setDeliveryMethod}
+              pickupStoreId={pickupStoreId}
+              onSelectPickupStore={setPickupStoreId}
               prescription={prescription}
               onUpdatePrescription={handleUpdatePrescription}
               paymentMethod={paymentMethod}
@@ -888,6 +895,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onAddAccessory={handleAddAccessory}
         onCheckout={() => navigateTo('checkout')}
       />
+
+      <CompareBar />
 
       {/* Specialist Chat Widget — cada opção abre o WhatsApp com o assunto já digitado */}
       <SpecialistChat

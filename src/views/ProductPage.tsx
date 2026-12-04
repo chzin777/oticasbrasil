@@ -5,6 +5,10 @@ import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { getPageEditorConfig, useSiteData } from '../lib/siteStore';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
+import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
+import { StockAlertForm } from '../components/StockAlertForm';
+import { StoreAvailability } from '../components/StoreAvailability';
+import { CompareButton, CompareToggle } from '../components/CompareContext';
 
 interface ProductPageProps {
   product: EyewearProduct;
@@ -99,92 +103,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const totalPrice = product.price + selectedLens.includedPrice;
   const pixPrice = totalPrice * 0.95;
 
-  useEffect(() => {
-    const previousTitle = document.title;
-    const restoreMeta: (() => void)[] = [];
-    const setMeta = (selector: string, attribute: 'name' | 'property', key: string, content: string) => {
-      let element = document.head.querySelector<HTMLMetaElement>(selector);
-      const existed = Boolean(element);
-      if (!element) {
-        element = document.createElement('meta');
-        element.setAttribute(attribute, key);
-        document.head.appendChild(element);
-      }
-      const previousContent = element.getAttribute('content');
-      element.setAttribute('content', content);
-      restoreMeta.push(() => {
-        if (!element) return;
-        if (existed && previousContent !== null) element.setAttribute('content', previousContent);
-        else element.remove();
-      });
-    };
-
-    const title = product.seoTitle?.trim() || `${product.name} | Óticas Brasil`;
-    const description = product.seoDescription?.trim() || product.description || `${product.name} disponível na Óticas Brasil.`;
-    const canonicalUrl = `${window.location.origin}/produto/${encodeURIComponent(product.id)}`;
-    const imageUrl = new URL(product.image, window.location.origin).href;
-
-    document.title = title;
-    setMeta('meta[name="description"]', 'name', 'description', description);
-    setMeta('meta[property="og:title"]', 'property', 'og:title', title);
-    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
-    setMeta('meta[property="og:type"]', 'property', 'og:type', 'product');
-    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
-    setMeta('meta[property="og:image"]', 'property', 'og:image', imageUrl);
-    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
-    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
-    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', imageUrl);
-
-    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    const hadCanonical = Boolean(canonical);
-    const previousCanonical = canonical?.getAttribute('href') ?? null;
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.rel = 'canonical';
-      document.head.appendChild(canonical);
-    }
-    canonical.href = canonicalUrl;
-
-    const structuredData: Record<string, unknown> = {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.name,
-      description,
-      image: [imageUrl],
-      sku: product.id,
-      brand: { '@type': 'Brand', name: product.brand },
-      offers: {
-        '@type': 'Offer',
-        url: canonicalUrl,
-        priceCurrency: 'BRL',
-        price: product.price.toFixed(2),
-        availability: 'https://schema.org/InStock',
-        itemCondition: 'https://schema.org/NewCondition',
-      },
-    };
-    if (product.rating > 0 && product.reviewCount > 0) {
-      structuredData.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: product.rating,
-        reviewCount: product.reviewCount,
-      };
-    }
-    const schemaScript = document.createElement('script');
-    schemaScript.type = 'application/ld+json';
-    schemaScript.dataset.productSeo = 'true';
-    schemaScript.textContent = JSON.stringify(structuredData);
-    document.head.appendChild(schemaScript);
-
-    return () => {
-      document.title = previousTitle;
-      restoreMeta.forEach((restore) => restore());
-      if (canonical) {
-        if (hadCanonical && previousCanonical !== null) canonical.setAttribute('href', previousCanonical);
-        else canonical.remove();
-      }
-      schemaScript.remove();
-    };
-  }, [product]);
+  // Título, descrição, link canônico e dados estruturados vêm do servidor (app/produto/[slug]/page.tsx)
+  const reviewData = useProductReviews(product.id);
+  // Sem estoque em nenhuma loja do ERP (produtos cadastrados à mão não informam estoque)
+  const outOfStock = product.stockByStore !== undefined && (product.stock ?? 0) <= 0;
 
   const handleBuyNow = () => {
     const item: OrderItem = {
@@ -365,6 +287,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </div>
             </section>
 
+            {/* Avaliações de clientes (logo depois da ficha técnica) */}
+            <ProductReviewsSection data={reviewData} style={{ order: sectionOrder('specifications') }} />
+
             {/* Similar Products Carousel — Below Ficha Técnica */}
             {similarProducts.length > 0 && (
               <section style={{ order: sectionOrder('similar') }} hidden={sectionHidden('similar')} className="mt-10 flex flex-col gap-4">
@@ -418,6 +343,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                           <WishlistButton productId={simProduct.id} className="absolute bottom-2 right-2" />
+                          <CompareButton productId={simProduct.id} className="absolute bottom-2 right-12" />
                         </div>
                         <div className="p-4 flex flex-col flex-1">
                           <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{simProduct.brand}</p>
@@ -477,11 +403,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <h1 className="text-2xl font-bold text-[#061748] tracking-tight leading-tight">
                 {product.name}
               </h1>
-              <div className="flex items-center gap-1.5 mt-1">
-                <span className="text-amber-500 text-sm leading-none">★</span>
-                <span className="text-xs font-bold text-[#061748]">{product.rating}</span>
-                <span className="text-xs text-[#767680]">({product.reviewCount} avaliações)</span>
-              </div>
+              {reviewData.summary.count > 0 && (
+                <a href="#avaliacoes" className="flex items-center gap-1.5 mt-1 w-fit hover:underline">
+                  <ReviewStars value={reviewData.summary.average} size={15} />
+                  <span className="text-xs font-bold text-[#061748]">{reviewData.summary.average.toFixed(1)}</span>
+                  <span className="text-xs text-[#767680]">
+                    ({reviewData.summary.count} {reviewData.summary.count === 1 ? 'avaliação' : 'avaliações'})
+                  </span>
+                </a>
+              )}
             </div>
 
             {/* Price */}
@@ -583,21 +513,31 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </div>
             </div>
 
-            {/* CTA */}
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
-            >
-              Comprar Agora
-            </button>
+            {/* CTA — esgotado vira "avise-me quando chegar" */}
+            {outOfStock ? (
+              <div id="avise-me">
+                <StockAlertForm productId={product.id} />
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
+                >
+                  Comprar Agora
+                </button>
+                <StoreAvailability product={product} />
+              </>
+            )}
 
             {/* Trust + shipping */}
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[#45464f]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#45464f]">
               <span className="flex items-center gap-1">
                 <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified</span>
                 Garantia de 2 anos
               </span>
+              <CompareToggle productId={product.id} />
               <button
                 type="button"
                 onClick={onOpenCepModal}
@@ -619,13 +559,22 @@ export const ProductPage: React.FC<ProductPageProps> = ({
           <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
           <span className="text-[10px] text-[#767680]">no Pix</span>
         </div>
-        <button
-          type="button"
-          onClick={handleBuyNow}
-          className="flex-1 bg-[#061748] text-white text-sm font-black py-3 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
-        >
-          Comprar Agora
-        </button>
+        {outOfStock ? (
+          <a
+            href="#avise-me"
+            className="flex-1 text-center bg-white border border-[#061748] text-[#061748] text-sm font-black py-3 rounded-xl"
+          >
+            Esgotado · Avise-me
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="flex-1 bg-[#061748] text-white text-sm font-black py-3 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Comprar Agora
+          </button>
+        )}
       </div>
     </div>
   );

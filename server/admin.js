@@ -1230,4 +1230,6 @@ export const registerAdminRoutes = (app, deps) => {
       next(error);
     }
   });
+
+  return { requireAdmin };
 };

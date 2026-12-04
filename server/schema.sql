@@ -241,3 +241,46 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Usuário pode ter qualquer cargo cadastrado (não só os 4 fixos)
 ALTER TABLE admin_users DROP CONSTRAINT IF EXISTS admin_users_role_check;
+
+/* ---------- Engajamento: carrinho abandonado, avise-me, avaliações e avisos de pedido ---------- */
+
+ALTER TABLE carts ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
+-- Última situação do pedido já avisada por e-mail. Na criação da coluna, os pedidos antigos contam como avisados.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'orders' AND column_name = 'notified_status'
+  ) THEN
+    ALTER TABLE orders ADD COLUMN notified_status TEXT;
+    UPDATE orders SET notified_status = status;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS stock_alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  notified_at TIMESTAMPTZ
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS stock_alerts_pending_idx
+  ON stock_alerts (LOWER(email), product_id)
+  WHERE notified_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS product_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id TEXT NOT NULL,
+  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT NOT NULL DEFAULT '',
+  photo TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS product_reviews_customer_product_idx ON product_reviews (customer_id, product_id);
+CREATE INDEX IF NOT EXISTS product_reviews_approved_idx ON product_reviews (product_id, created_at DESC) WHERE status = 'approved';

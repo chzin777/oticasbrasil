@@ -56,6 +56,10 @@ const statusStyle: Record<string, string> = {
   canceled: 'bg-red-50 text-red-700',
 };
 
+/* Loja de retirada escolhida no checkout (gravada junto do endereço do pedido) */
+const pickupStoreOf = (order: { address: Record<string, string> }) =>
+  (order.address as unknown as { pickupStore?: { label?: string; address?: string } } | null)?.pickupStore;
+
 const statusOptions = Object.entries(statusLabel).map(([value, label]) => ({ value, label }));
 const paymentOptions = Object.entries(paymentLabel).map(([value, label]) => ({ value, label }));
 
@@ -245,14 +249,19 @@ export const OrdersTab: React.FC = () => {
                   <div>
                     <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Entrega e pagamento</p>
                     <p className="text-sm text-[#47536a]">
-                      {order.delivery_method === 'boutique' ? 'Retirada na loja' : 'Entrega simulada'}
+                      {order.delivery_method === 'boutique'
+                        ? `Retirada na loja${pickupStoreOf(order)?.label ? ` · ${pickupStoreOf(order)?.label}` : ''}`
+                        : 'Entrega simulada'}
                       {' · '}{order.payment_method.toUpperCase()}
                     </p>
                     <p className="mt-1 text-xs text-amber-700">
                       Pagamento: {paymentLabel[order.payment_status] || order.payment_status}
                       {order.coupon_code ? ` · cupom ${order.coupon_code}` : ''}
                     </p>
-                    {order.address && (
+                    {order.delivery_method === 'boutique' && pickupStoreOf(order)?.address && (
+                      <p className="mt-2 text-xs leading-5 text-[#7b8495]">{pickupStoreOf(order)?.address}</p>
+                    )}
+                    {order.address && order.delivery_method !== 'boutique' && (
                       <p className="mt-2 text-xs leading-5 text-[#7b8495]">
                         {[order.address.street, order.address.number, order.address.neighborhood, order.address.city, order.address.state]
                           .filter(Boolean)

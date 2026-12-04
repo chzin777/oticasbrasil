@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { AddressData, DeliveryMethod } from '../types';
+import React, { useEffect, useState } from 'react';
+import { AddressData, DeliveryMethod, OrderItem } from '../types';
 import { useStoreSettings } from '../lib/storeSettings';
+import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
+import { storesWithStock, usePickupStores } from './StoreAvailability';
 
 interface StepDeliveryProps {
   address: AddressData;
@@ -8,14 +10,85 @@ interface StepDeliveryProps {
   deliveryMethod: DeliveryMethod;
   onSelectDeliveryMethod: (method: DeliveryMethod) => void;
   onOpenCepModal: () => void;
+  items: OrderItem[];
+  pickupStoreId: string | null;
+  onSelectPickupStore: (storeId: string | null) => void;
 }
+
+/* Lista de lojas com estoque de todos os itens do carrinho, as da cidade do cliente primeiro */
+const PickupStorePicker: React.FC<{
+  items: OrderItem[];
+  city: string;
+  pickupStoreId: string | null;
+  onSelectPickupStore: (storeId: string | null) => void;
+}> = ({ items, city, pickupStoreId, onSelectPickupStore }) => {
+  useSiteData();
+  const stores = usePickupStores();
+  const cartProducts = items.map((item) => ({
+    product: CATALOG_PRODUCTS.find((product) => product.id === item.id),
+    quantity: item.quantity,
+  }));
+  const normalizedCity = city.trim().toLowerCase();
+  const available = stores
+    ? storesWithStock(stores, cartProducts).sort((a, b) =>
+      Number(b.city.toLowerCase() === normalizedCity) - Number(a.city.toLowerCase() === normalizedCity)
+      || a.city.localeCompare(b.city) || Number(a.code) - Number(b.code))
+    : null;
+
+  // A loja escolhida deixou de ter estoque (ex.: mudou a quantidade): desmarca
+  useEffect(() => {
+    if (available && pickupStoreId && !available.some((store) => store.id === pickupStoreId)) onSelectPickupStore(null);
+  }, [available, pickupStoreId, onSelectPickupStore]);
+
+  if (!available) {
+    return <p className="text-xs text-[#45464f]">Carregando lojas...</p>;
+  }
+  if (!available.length) {
+    return (
+      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
+        Nenhuma loja tem todos os itens do carrinho para retirada agora. Escolha a entrega pelos Correios ou fale com um especialista.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-bold text-[#061748]">Escolha a loja de retirada ({available.length} com estoque)</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+        {available.map((store) => {
+          const selected = store.id === pickupStoreId;
+          return (
+            <button
+              key={store.id}
+              type="button"
+              onClick={() => onSelectPickupStore(store.id)}
+              className={`text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer min-w-0 ${
+                selected ? 'bg-[#f0f4ff] border-[#4156b8] ring-1 ring-[#4156b8]/30' : 'bg-white border-[#eceef0] hover:border-[#c6c5d0]'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-bold text-[#061748]">
+                <span className={`material-symbols-outlined text-[16px] ${selected ? 'text-[#4156b8]' : 'text-[#9ca3af]'}`}>
+                  {selected ? 'radio_button_checked' : 'radio_button_unchecked'}
+                </span>
+                {store.label}
+              </span>
+              {store.address && <span className="block pl-[22px] text-[11px] text-[#767680] break-words">{store.address}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 export const StepDelivery: React.FC<StepDeliveryProps> = ({
   address,
   onUpdateAddress,
   deliveryMethod,
   onSelectDeliveryMethod,
-  onOpenCepModal
+  onOpenCepModal,
+  items,
+  pickupStoreId,
+  onSelectPickupStore,
 }) => {
   const { delivery } = useStoreSettings();
   const [isEditingAddress, setIsEditingAddress] = useState(false);
@@ -154,7 +227,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
             </span>
           </div>
           <p className="text-xs text-[#45464f] pl-6 leading-relaxed">
-            Pronto em 48h na Unidade Flagship Oscar Freire, Jardins - SP com ajuste facial de cortesia.
+            Reserve online e retire na loja que já tem o produto, com ajuste de cortesia. Avisamos por e-mail quando estiver pronto.
           </p>
           <div className="pl-6 flex items-center gap-1.5 text-[#4156b8] text-[11px] font-semibold">
             <span className="material-symbols-outlined text-[16px]">store</span>
@@ -163,6 +236,15 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
         </label>
         )}
       </div>
+
+      {deliveryMethod === 'boutique' && delivery.pickupEnabled && (
+        <PickupStorePicker
+          items={items}
+          city={address.city}
+          pickupStoreId={pickupStoreId}
+          onSelectPickupStore={onSelectPickupStore}
+        />
+      )}
 
       {/* Street Address Confirmation Preview or Edit form */}
       {!isEditingAddress ? (

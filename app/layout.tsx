@@ -6,6 +6,7 @@ import '../src/index.css';
 const description = 'Checkout de alta precisão óptica, personalização de lentes graduadas e curadoria exclusiva de armações de luxo.';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL || 'https://loja.oticasbrasil.com.br'),
   title: 'Óticas Brasil | Loja oficial',
   description,
   manifest: '/site.webmanifest',
