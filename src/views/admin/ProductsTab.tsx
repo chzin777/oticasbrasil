@@ -15,6 +15,7 @@ import {
   useCatalogProducts,
   useSiteData,
 } from '../../lib/siteStore';
+import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
 const CATEGORIES: { value: EyewearProduct['category']; label: string }[] = [
@@ -73,10 +74,15 @@ const blankProduct = (): EyewearProduct => ({
   specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '' },
 });
 
-const storeLabel = (store: string) => (/^\d+$/.test(store) ? `Loja ${store.padStart(2, '0')}` : store || 'Loja');
+/* Nome da loja no padrão do CRM ("Loja 18 · Setor Bueno"), a partir do código da unidade no ERP */
+const useStoreLabel = () => {
+  const { stores } = useStores();
+  return (code: string) => storeFriendlyLabel(stores, code);
+};
 
 /* Lista do estoque disponível em cada loja (dados do ERP) */
 const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
+  const storeLabel = useStoreLabel();
   const stores = product.stockByStore ?? [];
   if (!stores.length) {
     return <p className="text-sm text-[#767680]">Sem estoque por loja informado pelo ERP para este produto.</p>;
@@ -95,7 +101,6 @@ const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
             <tr key={s.store} className="border-t border-[#eceef0]">
               <td className="px-3 py-2.5">
                 <p className="font-semibold text-[#24324b]">{storeLabel(s.store)}</p>
-                {s.storeName && <p className="truncate text-[11px] text-[#8992a4]">{s.storeName}</p>}
               </td>
               <td className={`px-3 py-2.5 text-right font-bold ${s.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{s.stock}</td>
             </tr>
@@ -739,6 +744,7 @@ export const ProductsTab: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [storeFilter, setStoreFilter] = useState('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
+  const storeLabel = useStoreLabel();
   const storeOptions = useMemo(() => {
     const stores = new Map<string, string>();
     catalogProducts.forEach((p) => p.stockByStore?.forEach((s) => {
@@ -1203,7 +1209,7 @@ export const ProductsTab: React.FC = () => {
                 <th className="px-2 py-2 font-bold">Subcategoria</th>
                 <th className="px-2 py-2 font-bold">Marca</th>
                 <th className="px-2 py-2 font-bold">Custo</th>
-                <th className="px-2 py-2 font-bold">{storeFilter === 'all' ? 'Estoque' : `Estoque ${storeLabel(storeFilter)}`}</th>
+                <th className="px-2 py-2 font-bold">{storeFilter === 'all' ? 'Estoque' : `Estoque Loja ${storeFilter.replace(/^0+(?=\d)/, '')}`}</th>
                 <th className="px-2 py-2 font-bold">Status</th>
                 <th className="px-2 py-2 font-bold">Preço</th>
               </tr>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { retailStores, storeErpCode, storeFriendlyLabel, titlePlace } from '../lib/stores';
 
 interface StoreFromApi {
   id: string;
@@ -48,7 +49,8 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
     fetch('/api/stores')
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled) setStores(data.stores || []);
+        // Só unidades de venda ("LJ <n>"), sem duplicadas; escritórios/empresas do grupo não aparecem para o cliente
+        if (!cancelled) setStores(retailStores<StoreFromApi>(data.stores || []));
       })
       .catch(() => {
         if (!cancelled) setStores([]);
@@ -82,6 +84,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
     const term = search.trim().toLowerCase();
     let list = stores.map((s) => ({
       ...s,
+      label: storeFriendlyLabel(stores, storeErpCode(s.name)),
       distanceKm:
         userLat != null && userLng != null && s.lat != null && s.lng != null
           ? haversineKm(userLat, userLng, s.lat, s.lng)
@@ -91,7 +94,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
     if (term) {
       list = list.filter(
         (s) =>
-          s.name.toLowerCase().includes(term) ||
+          s.label.toLowerCase().includes(term) ||
           (s.city || '').toLowerCase().includes(term) ||
           (s.state || '').toLowerCase().includes(term) ||
           (s.neighborhoods || []).some((n) => n.toLowerCase().includes(term)) ||
@@ -104,7 +107,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
       if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
       if (a.distanceKm != null) return -1;
       if (b.distanceKm != null) return 1;
-      return a.number - b.number;
+      return Number(storeErpCode(a.name)) - Number(storeErpCode(b.name));
     });
 
     return list;
@@ -119,8 +122,8 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
   };
 
   const formatNeighborhoods = (s: StoreFromApi) => {
-    const nb = (s.neighborhoods || []).join(', ');
-    const cityState = [s.city, s.state].filter(Boolean).join(' - ');
+    const nb = (s.neighborhoods || []).map(titlePlace).filter(Boolean).join(', ');
+    const cityState = [titlePlace(s.city), s.state].filter(Boolean).join(' - ');
     return [nb, cityState].filter(Boolean).join(' • ');
   };
 
@@ -222,7 +225,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
               >
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-bold text-[#061748] truncate">{store.name}</h4>
+                    <h4 className="text-sm font-bold text-[#061748] truncate">{store.label}</h4>
                     {store.kind === 'Otica' && (
                       <span className="text-[10px] bg-[#dde1ff] text-[#001257] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                         <span className="material-symbols-outlined text-[13px]">lens</span> Ótica
@@ -246,7 +249,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
                 <div className="flex sm:flex-col gap-2 w-full sm:w-auto shrink-0">
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      `${store.name} ${store.address || ''} ${store.city || ''} ${store.state || ''}`,
+                      `Óticas Brasil ${store.address || ''} ${store.address_number || ''} ${store.city || ''} ${store.state || ''}`,
                     )}`}
                     target="_blank"
                     rel="noreferrer"
