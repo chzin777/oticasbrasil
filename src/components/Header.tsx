@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
       )}
       <header
         className={`fixed top-0 left-0 w-full z-50 transition-none xl:transition-all duration-300 ${
-          isHome(currentPage) && !navVisible && !christmasEnabled
+          isHome(currentPage) && !navVisible
             ? 'opacity-100 translate-y-0 pointer-events-auto xl:opacity-0 xl:pointer-events-none xl:-translate-y-full'
             : 'opacity-100 translate-y-0 pointer-events-auto'
         } ${!isHome(currentPage) || scrolledPastHero ? 'bg-white' : ''}`}
