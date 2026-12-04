@@ -82,8 +82,16 @@ const ORNAMENTS: Ornament[] = [
   { x: 97, y: 0.95, size: 46, depth: 0.9, blur: 0, color: 'silver' },
 ];
 
+/* Inclinações possíveis das bolas (graus); cada bola sorteia uma ao abrir a página */
+const TILTS = [-90, -45, -30, -10, 10, 30, 45, 90];
+
 export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
+  // Sorteio só no navegador (depois de montar) para não divergir da renderização do servidor
+  const [tilts, setTilts] = useState<number[] | null>(null);
+  useEffect(() => {
+    setTilts(ORNAMENTS.map(() => TILTS[Math.floor(Math.random() * TILTS.length)]));
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -140,6 +148,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
           <div
             className={`christmas-ornament christmas-ornament--${ornament.color}${ornament.falling ? ' christmas-ornament--falling' : ''}`}
             style={{
+              ['--ornament-tilt' as string]: `${tilts?.[index] ?? 0}deg`,
               width: ornament.size,
               height: ornament.size,
               filter: ornament.blur ? `blur(${ornament.blur}px)` : undefined,
@@ -183,13 +192,6 @@ export function ChristmasHeroDecorations({ enabled }: { enabled: boolean }) {
     <div ref={root} className="christmas-hero-effects" aria-hidden="true">
       <div className="christmas-snow-layer christmas-snow-layer-back" data-christmas-parallax="18" />
       <div className="christmas-snow-layer christmas-snow-layer-front" data-christmas-parallax="42" />
-      <svg className="christmas-hero-bough" viewBox="0 0 640 190" preserveAspectRatio="none" data-christmas-parallax="58">
-        <path d="M642 8C508 100 380 36 228 121 152 163 73 154 0 111" fill="none" stroke="#C4D600" strokeWidth="17" />
-        <path d="M600 25 576 0m-16 36 1-30m-21 45-18-29m-12 44 7-30m-39 49-20-26m-10 42 13-27m-42 45-23-23m-6 39 16-25m-46 39-24-19m-4 36 18-21m-47 32-24-15m-4 30 18-17m-45 27-22-12m-5 25 17-13m-45 20-20-8m-6 20 17-9" fill="none" stroke="#C4D600" strokeWidth="8" strokeLinecap="round" />
-        <circle cx="522" cy="68" r="5" fill="#e7c56e" />
-        <circle cx="405" cy="102" r="5" fill="#b8323c" />
-        <circle cx="278" cy="132" r="5" fill="#e7c56e" />
-      </svg>
     </div>
   );
 }

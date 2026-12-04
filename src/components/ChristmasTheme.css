@@ -32,16 +32,6 @@
   animation: christmas-snowfall 12s linear infinite;
 }
 
-.christmas-hero-bough {
-  position: absolute;
-  top: -1%;
-  right: -2%;
-  width: min(58vw, 820px);
-  height: auto;
-  opacity: 0.76;
-  filter: drop-shadow(0 5px 9px #06174870);
-}
-
 .christmas-announcement {
   position: relative;
   overflow: visible;
@@ -335,13 +325,6 @@
     left: 1%;
     width: 98%;
   }
-
-  .christmas-hero-bough {
-    top: 0;
-    right: -24%;
-    width: 95vw;
-    opacity: 0.56;
-  }
 }
 
 /* Bolas de Natal espalhadas pela página inteira, com parallax na rolagem */
@@ -370,20 +353,11 @@
     radial-gradient(circle at 32% 28%, #ffffffd9 0 7%, transparent 22%),
     radial-gradient(circle at 38% 34%, var(--ornament-light), var(--ornament-base) 48%, var(--ornament-dark) 100%);
   box-shadow: inset -6px -8px 14px #00000038, 0 10px 22px #0617482e;
-  transform-origin: 50% -70%;
+  /* Bola solta (sem fio): gira em torno do próprio centro, a partir da inclinação sorteada */
+  --ornament-tilt: 0deg;
+  transform-origin: 50% 50%;
+  rotate: var(--ornament-tilt);
   animation: christmas-ornament-swing 5.5s ease-in-out infinite alternate;
-}
-
-/* Fio + gancho das bolas penduradas */
-.christmas-ornament::before {
-  content: '';
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  width: 1.5px;
-  height: 70px;
-  translate: -50% 0;
-  background: linear-gradient(#d3b46500, #d3b465);
 }
 
 .christmas-ornament-cap {
@@ -408,19 +382,15 @@
   animation: christmas-ornament-fall 7s ease-in-out infinite;
 }
 
-.christmas-ornament--falling::before {
-  display: none;
-}
-
 @keyframes christmas-ornament-swing {
-  from { rotate: -7deg; }
-  to { rotate: 7deg; }
+  from { rotate: calc(var(--ornament-tilt) - 7deg); }
+  to { rotate: calc(var(--ornament-tilt) + 7deg); }
 }
 
 @keyframes christmas-ornament-fall {
-  0% { translate: 0 -40px; rotate: -18deg; scale: 1 1.06; }
-  50% { translate: 14px 20px; rotate: 10deg; scale: 1 1.1; }
-  100% { translate: 0 -40px; rotate: -18deg; scale: 1 1.06; }
+  0% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); scale: 1 1.06; }
+  50% { translate: 14px 20px; rotate: calc(var(--ornament-tilt) + 10deg); scale: 1 1.1; }
+  100% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); scale: 1 1.06; }
 }
 
 @media (max-width: 767px) {
