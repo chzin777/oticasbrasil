@@ -193,10 +193,16 @@ const currentProducts = (state) => {
   const removed = new Set(Array.isArray(state?.removed) ? state.removed : []);
   const overrides = state?.overrides && typeof state.overrides === 'object' ? state.overrides : {};
   const custom = Array.isArray(state?.custom) ? state.custom : [];
+  const seedIds = new Set(seedProducts.map((product) => product.id));
+  const customIds = new Set(custom.map((product) => product?.id));
+  // Produtos do ERP editados/ativados no painel existem só como override (o SKU não está no catálogo inicial)
+  const erpProducts = Object.values(overrides).filter((product) =>
+    product && typeof product.id === 'string' && !seedIds.has(product.id) && !customIds.has(product.id) && !removed.has(product.id));
   return [
     ...seedProducts
       .filter((product) => !removed.has(product.id))
       .map((product) => overrides[product.id] || product),
+    ...erpProducts,
     ...custom,
     accessoryProduct,
   ];
