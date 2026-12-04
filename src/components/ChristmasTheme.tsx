@@ -64,9 +64,19 @@ type Ornament = {
   blur: number;
   color: 'red' | 'gold' | 'blue' | 'lime' | 'silver';
   falling?: boolean;
+  /** Bolas do hero: posição em fração da altura da tela (0 = topo da página), no lugar de `y` */
+  vh?: number;
+  /** Inclinação fixa em graus; sem ela, a bola sorteia uma */
+  tilt?: number;
 };
 
 const ORNAMENTS: Ornament[] = [
+  // Hero: bolas extras longe do texto e do rosto da modelo
+  { x: 44, y: 0, vh: 0.16, size: 44, depth: 0.8, blur: 0, color: 'gold', tilt: -30 },
+  { x: 58, y: 0, vh: 0.7, size: 56, depth: 1.2, blur: 3, color: 'red', tilt: 45 },
+  { x: 91, y: 0, vh: 0.82, size: 40, depth: 0.7, blur: 0, color: 'lime', tilt: -10 },
+  { x: 34, y: 0, vh: 0.9, size: 34, depth: 0.9, blur: 0, color: 'silver', tilt: 90 },
+  { x: 72, y: 0, vh: 0.08, size: 36, depth: 0.65, blur: 0, color: 'blue', tilt: 30 },
   { x: 2.5, y: 0.06, size: 46, depth: 0.55, blur: 0, color: 'red' },
   { x: 95, y: 0.1, size: 64, depth: 1.35, blur: 5, color: 'gold', falling: true },
   { x: 97, y: 0.2, size: 38, depth: 0.7, blur: 0, color: 'blue' },
@@ -90,7 +100,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
   // Sorteio só no navegador (depois de montar) para não divergir da renderização do servidor
   const [tilts, setTilts] = useState<number[] | null>(null);
   useEffect(() => {
-    setTilts(ORNAMENTS.map(() => TILTS[Math.floor(Math.random() * TILTS.length)]));
+    setTilts(ORNAMENTS.map((ornament) => ornament.tilt ?? TILTS[Math.floor(Math.random() * TILTS.length)]));
   }, []);
 
   useEffect(() => {
@@ -106,7 +116,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
         const element = refs.current[index];
         if (!element) return;
         // Cada bola cruza o meio da tela no seu ponto da página, mas anda numa velocidade própria (parallax).
-        const anchor = ornament.y * pageHeight;
+        const anchor = ornament.vh !== undefined ? ornament.vh * window.innerHeight : ornament.y * pageHeight;
         const top = half + (anchor - scrollY - half) * ornament.depth;
         const visible = top > -ornament.size * 3 && top < window.innerHeight + ornament.size * 3;
         element.style.visibility = visible ? 'visible' : 'hidden';
