@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 
 export const inputCls =
@@ -61,7 +62,12 @@ export const Modal: React.FC<{ title: string; onClose: () => void; children: Rea
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  // Portal no document.body: evita o modal ficar preso dentro de containers com transform/animação
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6">
       <div className="fixed inset-0 bg-[#061748]/50 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[calc(100dvh-1.5rem)] flex flex-col ${fixedHeight ? 'h-auto min-h-[min(85dvh,720px)] max-h-[90dvh]' : flush ? 'h-[min(90dvh,760px)]' : ''} bg-white rounded-2xl shadow-2xl overflow-hidden`}>
@@ -73,7 +79,8 @@ export const Modal: React.FC<{ title: string; onClose: () => void; children: Rea
         </div>
         <div className={`${flush ? 'flex flex-col min-h-0 flex-1' : fixedHeight ? 'flex flex-col min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto' : 'p-4 sm:p-8 overflow-y-auto min-h-0'} ${fixedHeight ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''}`}>{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

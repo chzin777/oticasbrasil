@@ -266,29 +266,19 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
     }
   };
 
-  return (
-    <form onSubmit={submit}>
-      <div className="mx-auto max-w-5xl space-y-5 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={onClose} aria-label="Voltar para produtos" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#e1e5ec] bg-white text-[#566176] transition hover:cursor-pointer hover:bg-[#f7f8fa]">
-            <span className="material-symbols-outlined text-[19px]">arrow_back</span>
-          </button>
-          <div>
-            {!isNew && (
-              <p className="text-[11px] font-medium text-[#8992a4]">Produtos <span className="mx-1 text-[#c6cbd5]">/</span> Editar produto</p>
-            )}
-            <h2 className={`text-lg font-semibold text-[#142344] ${isNew ? '' : 'mt-0.5'}`}>{isNew ? 'Cadastrar produto' : 'Editar produto'}</h2>
-          </div>
-        </div>
-        {isNew && (
-          <span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-[#737d91] ring-1 ring-[#e8ebf1]">
-            Etapa {step + 1} de {PRODUCT_STEPS.length}
-          </span>
-        )}
-      </div>
+  const sectionInfo = isNew ? activeStep : PRODUCT_STEPS.find((item) => item.id === editTab);
 
-      {isNew && <div className="rounded-2xl border border-[#e8ebf1] bg-white px-3 py-4 shadow-[0_1px_3px_rgba(20,35,68,0.04)] sm:px-6">
+  return (
+    <Modal
+      title={isNew ? `Cadastrar produto · Etapa ${step + 1} de ${PRODUCT_STEPS.length}` : `Editar produto${p.name ? ` · ${p.name}` : ''}`}
+      onClose={onClose}
+      wide
+      flush
+    >
+    {/* Largura e altura do modal são fixas: trocar de aba só muda o conteúdo rolável do meio */}
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b border-[#edf0f5] px-4 py-3 sm:px-6">
+      {isNew && <div className="px-1 py-1">
         <div className="relative">
           <div className="absolute left-[10%] right-[10%] top-4 h-0.5 rounded-full bg-[#e5e9f0] sm:top-[18px]">
             <div
@@ -333,7 +323,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
       </div>}
 
       {!isNew && (
-        <nav aria-label="Seções do produto" className="flex gap-1 overflow-x-auto rounded-xl border border-[#e8ebf1] bg-white p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav aria-label="Seções do produto" className="flex gap-1 overflow-x-auto rounded-xl bg-[#f7f8fa] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {PRODUCT_STEPS.map((item) => {
             const active = editTab === item.id;
             return (
@@ -343,7 +333,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setEditTab(item.id)}
                 className={`inline-flex min-w-max items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors hover:cursor-pointer sm:px-4 ${
-                  active ? 'bg-[#eef1fb] text-[#344da8]' : 'text-[#737d91] hover:bg-[#f7f8fa] hover:text-[#34415e]'
+                  active ? 'bg-white text-[#344da8] shadow-sm ring-1 ring-[#e1e5ec]' : 'text-[#737d91] hover:bg-white/70 hover:text-[#34415e]'
                 }`}
               >
                 <span className="material-symbols-outlined text-[17px]">{item.icon}</span>
@@ -353,11 +343,13 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
           })}
         </nav>
       )}
+      </div>
 
-      <Card
-        title={isNew ? activeStep.label : PRODUCT_STEPS.find((item) => item.id === editTab)?.label}
-        subtitle={isNew ? activeStep.description : PRODUCT_STEPS.find((item) => item.id === editTab)?.description}
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <div className="mb-4">
+          <h4 className="text-base font-semibold text-[#142344]">{sectionInfo?.label}</h4>
+          <p className="mt-1 text-xs text-[#7b8497]">{sectionInfo?.description}</p>
+        </div>
         <div className={stepCls('basics')}>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-12">
             <Field label="Nome" required className="col-span-2 md:col-span-6">
@@ -685,9 +677,9 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             A página também usa o endereço do produto como URL canônica e inclui dados estruturados de produto e preço.
           </p>
         </div>
-      </Card>
+      </div>
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-[#edf0f5] bg-[#fafbfc] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           {!isNew && (
             <button
               type="button"
@@ -718,8 +710,8 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             </button>
           </div>
       </div>
-      </div>
     </form>
+    </Modal>
   );
 };
 
@@ -774,11 +766,24 @@ export const ProductsTab: React.FC = () => {
   const costMaxN = toNumber(costMax);
   const priceMinN = toNumber(priceMin);
   const priceMaxN = toNumber(priceMax);
-  const advancedFilterCount = [
-    subcategory !== 'all', brand !== 'all', storeFilter !== 'all', stockFilter !== 'all', statusFilter !== 'all',
-    costMinN != null, costMaxN != null, priceMinN != null, priceMaxN != null,
-  ].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const rangeLabel = (name: string, min: number | null, max: number | null) =>
+    min != null && max != null ? `${name}: ${fmtBRL(min)} a ${fmtBRL(max)}`
+      : min != null ? `${name}: a partir de ${fmtBRL(min)}`
+        : `${name}: até ${fmtBRL(max ?? 0)}`;
+  const activeFilterChips: { key: string; label: string; clear: () => void }[] = [
+    ...(category !== 'all' ? [{ key: 'category', label: categoryLabel(category), clear: () => setCategory('all') }] : []),
+    ...(subcategory !== 'all' ? [{ key: 'subcategory', label: subcategory, clear: () => setSubcategory('all') }] : []),
+    ...(brand !== 'all' ? [{ key: 'brand', label: brand, clear: () => setBrand('all') }] : []),
+    ...(storeFilter !== 'all' ? [{ key: 'store', label: storeLabel(storeFilter), clear: () => setStoreFilter('all') }] : []),
+    ...(stockFilter !== 'all' ? [{ key: 'stock', label: stockFilter === 'in' ? 'Com estoque' : 'Sem estoque', clear: () => setStockFilter('all') }] : []),
+    ...(statusFilter !== 'all' ? [{ key: 'status', label: statusFilter === 'active' ? 'Ativos' : 'Inativos', clear: () => setStatusFilter('all') }] : []),
+    ...(priceMinN != null || priceMaxN != null ? [{ key: 'price', label: rangeLabel('Preço', priceMinN, priceMaxN), clear: () => { setPriceMin(''); setPriceMax(''); } }] : []),
+    ...(costMinN != null || costMaxN != null ? [{ key: 'cost', label: rangeLabel('Custo', costMinN, costMaxN), clear: () => { setCostMin(''); setCostMax(''); } }] : []),
+  ];
+  const advancedFilterCount = activeFilterChips.length;
   const clearAdvancedFilters = () => {
+    setCategory('all');
     setSubcategory('all');
     setBrand('all');
     setStoreFilter('all');
@@ -871,10 +876,11 @@ export const ProductsTab: React.FC = () => {
     toast.success('Produto excluído', confirmDelete.name);
   };
 
-  if (editing) {
-    return (
+  /* Cadastro/edição abre em modal por cima da lista, que continua montada (filtros e página preservados) */
+  const editorModals = editing ? (
       <>
         <ProductForm
+          key={editing.product.id || 'novo'}
           initial={editing.product}
           isNew={editing.isNew}
           onClose={() => setEditing(null)}
@@ -941,11 +947,11 @@ export const ProductsTab: React.FC = () => {
           </Modal>
         )}
       </>
-    );
-  }
+  ) : null;
 
   return (
     <div className="space-y-5">
+      {editorModals}
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((kpi) => {
@@ -990,104 +996,159 @@ export const ProductsTab: React.FC = () => {
           </button>
         }
       >
-        <div className="flex flex-col sm:flex-row gap-3 mb-5">
-          <div className="relative flex-1">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8d96] text-[18px]">search</span>
-            <input className={`${inputCls} pl-9`} placeholder="Buscar por nome ou marca..." value={query} onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-            }} />
-          </div>
-          <CustomSelect
-            className={`${inputCls} sm:w-56`}
-            value={category}
-            onChange={(value) => {
-              setCategory(value);
-              setQuickFilter('all');
-              setPage(1);
-            }}
-            options={[
-              { value: 'all', label: 'Todas as categorias' },
-              ...CATEGORIES,
-            ]}
-          />
-        </div>
-
-        <div className="mb-5 rounded-xl border border-[#e8ebf1] bg-[#fafbfc] p-3 sm:p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#566176]">
-              <span className="material-symbols-outlined text-[17px]">filter_list</span>
-              Filtros{advancedFilterCount > 0 && <span className="rounded-full bg-[#4156b8] px-2 py-0.5 text-[10px] text-white">{advancedFilterCount}</span>}
-            </p>
-            {advancedFilterCount > 0 && (
-              <button type="button" onClick={clearAdvancedFilters} className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">
-                Limpar filtros
+        <div className="mb-5 overflow-hidden rounded-xl border border-[#e8ebf1] bg-white">
+          {/* Busca + controle do painel de filtros */}
+          <div className="flex flex-col gap-2 border-b border-[#edf0f5] bg-[#fafbfc] p-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8d96] text-[18px]">search</span>
+              <input className={`${inputCls} pl-9`} placeholder="Buscar por nome, marca ou SKU..." value={query} onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }} />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((open) => !open)}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-semibold transition cursor-pointer ${
+                  filtersOpen || advancedFilterCount > 0
+                    ? 'border-[#4156b8] bg-[#f4f6ff] text-[#344da8]'
+                    : 'border-[#e1e5ec] bg-white text-[#566176] hover:bg-[#f7f8fa]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">tune</span>
+                Filtros
+                {advancedFilterCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4156b8] px-1.5 text-[10px] font-bold text-white">{advancedFilterCount}</span>
+                )}
+                <span className={`material-symbols-outlined text-[18px] transition-transform ${filtersOpen ? 'rotate-180' : ''}`}>expand_more</span>
               </button>
-            )}
+              {advancedFilterCount > 0 && (
+                <button type="button" onClick={clearAdvancedFilters} className={`${ghostBtn} min-h-10`}>
+                  Limpar
+                </button>
+              )}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Field label="Subcategoria">
-              <CustomSelect
-                className={inputCls}
-                value={subcategory}
-                onChange={(value) => { setSubcategory(value); setPage(1); }}
-                options={[{ value: 'all', label: 'Todas' }, ...subcategoryOptions.map((s) => ({ value: s, label: s }))]}
-              />
-            </Field>
-            <Field label="Marca">
-              <CustomSelect
-                className={inputCls}
-                value={brand}
-                onChange={(value) => { setBrand(value); setPage(1); }}
-                options={[{ value: 'all', label: 'Todas' }, ...brandOptions.map((b) => ({ value: b, label: b }))]}
-              />
-            </Field>
-            <Field label="Loja (estoque)">
-              <CustomSelect
-                className={inputCls}
-                value={storeFilter}
-                onChange={(value) => { setStoreFilter(value); setPage(1); }}
-                options={[{ value: 'all', label: 'Todas as lojas' }, ...storeOptions.map(([store]) => ({ value: store, label: storeLabel(store) }))]}
-              />
-            </Field>
-            <Field label="Estoque">
-              <CustomSelect
-                className={inputCls}
-                value={stockFilter}
-                onChange={(value) => { setStockFilter(value); setPage(1); }}
-                options={[
-                  { value: 'all', label: 'Todos' },
-                  { value: 'in', label: 'Com estoque' },
-                  { value: 'out', label: 'Sem estoque' },
-                ]}
-              />
-            </Field>
-            <Field label="Status">
-              <CustomSelect
-                className={inputCls}
-                value={statusFilter}
-                onChange={(value) => { setStatusFilter(value); setPage(1); }}
-                options={[
-                  { value: 'all', label: 'Todos' },
-                  { value: 'active', label: 'Ativos' },
-                  { value: 'inactive', label: 'Inativos' },
-                ]}
-              />
-            </Field>
-            <div className="hidden xl:block" />
-            <Field label="Custo mín. (R$)">
-              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="0,00" value={costMin} onChange={(e) => { setCostMin(e.target.value); setPage(1); }} />
-            </Field>
-            <Field label="Custo máx. (R$)">
-              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="Sem limite" value={costMax} onChange={(e) => { setCostMax(e.target.value); setPage(1); }} />
-            </Field>
-            <Field label="Preço mín. (R$)">
-              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="0,00" value={priceMin} onChange={(e) => { setPriceMin(e.target.value); setPage(1); }} />
-            </Field>
-            <Field label="Preço máx. (R$)">
-              <input type="number" min={0} step="0.01" inputMode="decimal" className={inputCls} placeholder="Sem limite" value={priceMax} onChange={(e) => { setPriceMax(e.target.value); setPage(1); }} />
-            </Field>
-          </div>
+
+          {filtersOpen && (
+            <div className="grid grid-cols-1 divide-y divide-[#edf0f5] md:grid-cols-3 md:divide-x md:divide-y-0">
+              <section className="space-y-3 p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#344da8]">
+                  <span className="material-symbols-outlined text-[16px]">category</span>
+                  Produto
+                </p>
+                <Field label="Categoria">
+                  <CustomSelect
+                    className={inputCls}
+                    value={category}
+                    onChange={(value) => {
+                      setCategory(value);
+                      setQuickFilter('all');
+                      setPage(1);
+                    }}
+                    options={[{ value: 'all', label: 'Todas as categorias' }, ...CATEGORIES]}
+                  />
+                </Field>
+                <Field label="Subcategoria">
+                  <CustomSelect
+                    className={inputCls}
+                    value={subcategory}
+                    onChange={(value) => { setSubcategory(value); setPage(1); }}
+                    options={[{ value: 'all', label: 'Todas as subcategorias' }, ...subcategoryOptions.map((s) => ({ value: s, label: s }))]}
+                  />
+                </Field>
+                <Field label="Marca">
+                  <CustomSelect
+                    className={inputCls}
+                    value={brand}
+                    onChange={(value) => { setBrand(value); setPage(1); }}
+                    options={[{ value: 'all', label: 'Todas as marcas' }, ...brandOptions.map((b) => ({ value: b, label: b }))]}
+                  />
+                </Field>
+              </section>
+
+              <section className="space-y-3 p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#344da8]">
+                  <span className="material-symbols-outlined text-[16px]">inventory</span>
+                  Estoque e status
+                </p>
+                <Field label="Loja">
+                  <CustomSelect
+                    className={inputCls}
+                    value={storeFilter}
+                    onChange={(value) => { setStoreFilter(value); setPage(1); }}
+                    options={[{ value: 'all', label: 'Todas as lojas' }, ...storeOptions.map(([store]) => ({ value: store, label: storeLabel(store) }))]}
+                  />
+                </Field>
+                <Field label="Disponibilidade">
+                  <CustomSelect
+                    className={inputCls}
+                    value={stockFilter}
+                    onChange={(value) => { setStockFilter(value); setPage(1); }}
+                    options={[
+                      { value: 'all', label: 'Com e sem estoque' },
+                      { value: 'in', label: 'Com estoque' },
+                      { value: 'out', label: 'Sem estoque' },
+                    ]}
+                  />
+                </Field>
+                <Field label="Status na loja">
+                  <CustomSelect
+                    className={inputCls}
+                    value={statusFilter}
+                    onChange={(value) => { setStatusFilter(value); setPage(1); }}
+                    options={[
+                      { value: 'all', label: 'Ativos e inativos' },
+                      { value: 'active', label: 'Somente ativos' },
+                      { value: 'inactive', label: 'Somente inativos' },
+                    ]}
+                  />
+                </Field>
+              </section>
+
+              <section className="space-y-3 p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#344da8]">
+                  <span className="material-symbols-outlined text-[16px]">payments</span>
+                  Valores (R$)
+                </p>
+                <Field label="Preço de venda">
+                  <div className="flex items-center gap-2">
+                    <input type="number" min={0} step="0.01" inputMode="decimal" aria-label="Preço mínimo" className={inputCls} placeholder="De" value={priceMin} onChange={(e) => { setPriceMin(e.target.value); setPage(1); }} />
+                    <span className="text-xs text-[#8992a4]">até</span>
+                    <input type="number" min={0} step="0.01" inputMode="decimal" aria-label="Preço máximo" className={inputCls} placeholder="Até" value={priceMax} onChange={(e) => { setPriceMax(e.target.value); setPage(1); }} />
+                  </div>
+                </Field>
+                <Field label="Custo">
+                  <div className="flex items-center gap-2">
+                    <input type="number" min={0} step="0.01" inputMode="decimal" aria-label="Custo mínimo" className={inputCls} placeholder="De" value={costMin} onChange={(e) => { setCostMin(e.target.value); setPage(1); }} />
+                    <span className="text-xs text-[#8992a4]">até</span>
+                    <input type="number" min={0} step="0.01" inputMode="decimal" aria-label="Custo máximo" className={inputCls} placeholder="Até" value={costMax} onChange={(e) => { setCostMax(e.target.value); setPage(1); }} />
+                  </div>
+                </Field>
+              </section>
+            </div>
+          )}
+
+          {/* Filtros ativos em chips — clique no X para remover só aquele */}
+          {activeFilterChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#edf0f5] bg-[#fafbfc] px-3 py-2.5">
+              <span className="text-[11px] font-semibold text-[#8992a4]">Filtrando por:</span>
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => { chip.clear(); setPage(1); }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#cbd3e5] bg-white py-1 pl-2.5 pr-1.5 text-[11px] font-semibold text-[#344da8] transition hover:border-[#4156b8] cursor-pointer"
+                  title="Remover filtro"
+                >
+                  {chip.label}
+                  <span className="material-symbols-outlined text-[14px]">close</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {selectedFilteredIds.length > 0 && (
