@@ -345,7 +345,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
       )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
         <div className="mb-4">
           <h4 className="text-base font-semibold text-[#142344]">{sectionInfo?.label}</h4>
           <p className="mt-1 text-xs text-[#7b8497]">{sectionInfo?.description}</p>

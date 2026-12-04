@@ -62,13 +62,41 @@ export const Modal: React.FC<{ title: string; onClose: () => void; children: Rea
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // Trava o scroll da página enquanto houver modal aberto; só o conteúdo do modal rola
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const openCount = Number(body.dataset.adminModalCount || '0');
+    if (openCount === 0) {
+      const scrollbarWidth = window.innerWidth - html.clientWidth;
+      body.dataset.adminModalPrevOverflow = body.style.overflow;
+      body.dataset.adminModalPrevPadding = body.style.paddingRight;
+      html.style.overscrollBehavior = 'none';
+      body.style.overflow = 'hidden';
+      if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+    body.dataset.adminModalCount = String(openCount + 1);
+    return () => {
+      const remaining = Number(body.dataset.adminModalCount || '1') - 1;
+      body.dataset.adminModalCount = String(Math.max(remaining, 0));
+      if (remaining <= 0) {
+        body.style.overflow = body.dataset.adminModalPrevOverflow ?? '';
+        body.style.paddingRight = body.dataset.adminModalPrevPadding ?? '';
+        html.style.overscrollBehavior = '';
+        delete body.dataset.adminModalPrevOverflow;
+        delete body.dataset.adminModalPrevPadding;
+        delete body.dataset.adminModalCount;
+      }
+    };
+  }, []);
+
   // Portal no document.body: evita o modal ficar preso dentro de containers com transform/animação
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overscroll-contain p-3 sm:p-6">
       <div className="fixed inset-0 bg-[#061748]/50 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[calc(100dvh-1.5rem)] flex flex-col ${fixedHeight ? 'h-auto min-h-[min(85dvh,720px)] max-h-[90dvh]' : flush ? 'h-[min(90dvh,760px)]' : ''} bg-white rounded-2xl shadow-2xl overflow-hidden`}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-[#eceef0] shrink-0">
