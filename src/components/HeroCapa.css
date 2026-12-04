@@ -973,12 +973,14 @@
   letter-spacing: 0.01em;
 }
 
+/* "um novo olhar." sempre numa linha só: o tamanho acompanha a largura da tela para caber */
 .hc-christmas-title strong {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(4.4rem, 8.2vw, 7.8rem);
+  font-size: clamp(3.2rem, 6vw, 6.4rem);
   font-weight: 500;
-  letter-spacing: -0.075em;
-  line-height: 0.82;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  white-space: nowrap;
 }
 
 .hc-christmas-title em {
@@ -1085,7 +1087,7 @@
   }
 
   .hc-christmas-title strong {
-    font-size: clamp(4.15rem, 17vw, 6.2rem);
+    font-size: clamp(2.4rem, 10.5vw, 4rem);
   }
 
   .hc-theme-christmas .hc-christmas-sub {
@@ -1118,7 +1120,7 @@
   }
 
   .hc-christmas-title strong {
-    font-size: 3.9rem;
+    font-size: 2.4rem;
   }
 }
 

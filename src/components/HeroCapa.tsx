@@ -185,7 +185,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
             </p>
             <h1 className="hc-christmas-title">
               <span>Presenteie com</span>
-              <strong>um novo<br /><em>olhar.</em></strong>
+              <strong>um novo <em>olhar.</em></strong>
             </h1>
             <p className="hc-sub hc-christmas-sub">
               Neste Natal, escolha um presente que acompanha histórias. Óculos e armações para ver de perto tudo o que importa.
