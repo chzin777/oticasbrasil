@@ -36,7 +36,7 @@ const TAB_PATHS: Record<string, string> = {
 
 const tabFromPath = (pathname: string): string | null => {
   const slug = pathname.replace(/^\/admin\/?/, '').split('/')[0];
-  return Object.keys(TAB_PATHS).find((id) => TAB_PATHS[id] === slug) ?? null;
+  return Object.keys(TAB_PATHS).find((id) => TAB_PATHS[id] === slug && !TABS.find((item) => item.id === id)?.disabled) ?? null;
 };
 
 const pathForTab = (id: string) => (TAB_PATHS[id] ? `/admin/${TAB_PATHS[id]}` : '/admin');
@@ -48,6 +48,8 @@ interface TabDef {
   icon: string;
   permission?: AdminPermission;
   el: React.ReactNode;
+  /** Tela inativa: some do menu e o endereço dela não abre */
+  disabled?: boolean;
 }
 
 const TABS: TabDef[] = [
@@ -58,8 +60,9 @@ const TABS: TabDef[] = [
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
-  { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab /> },
-  { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null },
+  // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
+  { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
+  { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
   { id: 'settings', label: 'Configurações', desc: 'Loja, pagamentos, equipe e conta', icon: 'settings', el: null },
 ];
 
@@ -84,7 +87,7 @@ const readSavedAdminTabs = (): { tab: string; openTabs: string[] } => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(ADMIN_TABS_KEY) ?? 'null') as { tab?: unknown; openTabs?: unknown } | null;
     if (!saved || !Array.isArray(saved.openTabs)) return fallback;
-    const ids = TABS.map((item) => item.id);
+    const ids = TABS.filter((item) => !item.disabled).map((item) => item.id);
     const openTabs = [...new Set(saved.openTabs.filter((id): id is string => typeof id === 'string' && ids.includes(id)))];
     const tab = typeof saved.tab === 'string' && openTabs.includes(saved.tab) ? saved.tab : openTabs[0] ?? '';
     return { tab, openTabs };
@@ -238,7 +241,7 @@ const AdminPage: React.FC = () => {
     );
   }
 
-  const allowedTabs = TABS.filter((item) => !item.permission || user.permissions.includes(item.permission));
+  const allowedTabs = TABS.filter((item) => !item.disabled && (!item.permission || user.permissions.includes(item.permission)));
   const visibleOpenTabs = openTabs.filter((id) => allowedTabs.some((item) => item.id === id));
   const current = visibleOpenTabs.includes(tab) ? allowedTabs.find((item) => item.id === tab) ?? null : null;
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AD';
