@@ -515,9 +515,30 @@ app.get('/api/integration/products/all', async (req, res, next) => {
   }
 });
 
+/* Uma página do catálogo, com nova tentativa quando o ERP demora ou falha */
+async function fetchCatalogPage(url, attempts = 2) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await fetch(url.toString(), {
+        headers: { 'x-api-key': INTEGRATION_API_KEY },
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const json = await response.json();
+      if (!Array.isArray(json?.data)) throw new Error(json?.error || 'resposta sem dados');
+      return json.data;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 async function fetchAllProductsFromIntegration() {
     // Cache miss: busca primeira página para validar conectividade, depois lotes paralelos controlados
     const allItems = [];
+    let failedPages = 0;
     const BATCH_SIZE = 3; // 3 páginas paralelas por lote (API externa degrada sob alta concorrência)
     const MAX_PAGES = 20; // Safety cap: 10k produtos
 
@@ -545,21 +566,20 @@ async function fetchAllProductsFromIntegration() {
           url.searchParams.set('limit', String(INTERNAL_PAGE_SIZE));
           url.searchParams.set('offset', String(offset));
           batchPromises.push(
-            fetch(url.toString(), {
-              headers: { 'x-api-key': INTEGRATION_API_KEY },
-              signal: AbortSignal.timeout(45000),
+            fetchCatalogPage(url).catch((err) => {
+              console.error(`[products-all] Página ${page} falhou:`, err.message);
+              failedPages += 1;
+              return null;
             })
-              .then((r) => (r.ok ? r.json() : null))
-              .then((j) => j?.data ?? [])
-              .catch((err) => {
-                console.error(`[products-all] Página ${page} falhou:`, err.message);
-                return [];
-              })
           );
         }
         const batchResults = await Promise.all(batchPromises);
         let batchComplete = true;
         for (const items of batchResults) {
+          if (!items) {
+            batchComplete = false;
+            break;
+          }
           allItems.push(...items);
           if (items.length < INTERNAL_PAGE_SIZE) {
             batchComplete = false;
@@ -572,6 +592,19 @@ async function fetchAllProductsFromIntegration() {
 
     const result = { data: allItems, total: allItems.length };
     if (allItems.length === 0) throw new Error('API de integração retornou catálogo vazio');
+
+    // Página falhou (ERP lento): o catálogo veio pela metade e sumiria lojas e produtos.
+    // Mantém o último catálogo completo e só tenta de novo na próxima visita.
+    if (failedPages > 0) {
+      const backup = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
+      const fallback = backup && backup.data.length >= allItems.length ? backup : result;
+      try {
+        await redis.set(ALL_PRODUCTS_CACHE_KEY, JSON.stringify(fallback), { EX: 120 });
+      } catch (cacheErr) {
+        console.warn('[products-all-cache] Falha ao escrever cache Redis:', cacheErr.message);
+      }
+      return fallback;
+    }
 
     // Cacheia resultado completo e guarda cópia sem expiração para quedas da integração
     try {
