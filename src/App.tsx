@@ -605,6 +605,16 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     navigateTo('checkout');
   };
 
+  const handleLogout = () => {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      .catch(() => {})
+      .finally(() => {
+        setAccount(null);
+        navigate('/');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+  };
+
   const handleGoToCheckoutFromProductPage = (orderItem: OrderItem) => {
     if (!account) {
       redirectToLoginWithTransition();
@@ -649,7 +659,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   return (
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.christmasEnabled ? 'christmas-site' : ''}`}>
       <ChristmasCardLights enabled={settings.seasonal.christmasEnabled} />
-      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled} />
+      {/* Bolas de Natal ficam fora das telas de formulário, onde cobriam os campos */}
+      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !['/minha-conta', '/checkout', '/login'].includes(location.pathname)} />
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
@@ -674,15 +685,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onOpenWishlist={() => { navigate('/lista-de-desejos'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
         onOpenProfile={() => { navigate('/minha-conta'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
         userName={account?.name}
-        onLogout={() => {
-          fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
-            .catch(() => {})
-            .finally(() => {
-              setAccount(null);
-              navigate('/');
-              window.scrollTo({ top: 0, behavior: 'instant' });
-            });
-        }}
+        onLogout={handleLogout}
       />
       )}
 
@@ -757,10 +760,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               <ProfilePage
                 customer={customer}
                 address={address}
-                cartCount={items.reduce((acc, i) => acc + i.quantity, 0)}
+                cartItems={items}
                 onUpdateCustomer={handleUpdateCustomer}
                 onUpdateAddress={setAddress}
                 onOpenCart={() => setIsCartDrawerOpen(true)}
+                onUpdateCartQuantity={handleUpdateItemQuantity}
+                onCheckout={() => navigateTo('checkout')}
+                onLogout={handleLogout}
               />
             ) : authLoading ? (
               <div className="mx-auto flex min-h-[55vh] items-center justify-center text-sm font-semibold text-[#4156b8]">
@@ -930,7 +936,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       />
 
       {/* Floating Trigger Button */}
-      {!isSpecialistChatOpen && (
+      {/* Some com a sacola aberta: ficava por cima do botão "Finalizar compra" */}
+      {!isSpecialistChatOpen && !isCartDrawerOpen && (
         <button
           onClick={() => setIsSpecialistChatOpen(true)}
           className={`fixed ${currentPage === 'product' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}

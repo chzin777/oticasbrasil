@@ -1241,6 +1241,52 @@ app.patch('/api/auth/profile', requireSameOrigin, requireCustomer, async (req, r
   }
 });
 
+/* Dados de segurança da conta: se há senha própria, se o Google está vinculado e desde quando é cliente */
+app.get('/api/auth/account', requireCustomer, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT password_hash IS NOT NULL AS has_password, google_sub IS NOT NULL AS google_linked, created_at
+         FROM customers WHERE id = $1`,
+      [req.session.id],
+    );
+    if (!rows[0]) return jsonError(res, 404, 'Conta não encontrada.');
+    res.json({
+      hasPassword: rows[0].has_password,
+      googleLinked: rows[0].google_linked,
+      createdAt: rows[0].created_at,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* Troca de senha. Conta criada só pelo Google ainda não tem senha: pode criar uma sem informar a atual. */
+app.post('/api/auth/password', requireSameOrigin, requireCustomer, limitAttempts, async (req, res, next) => {
+  try {
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (newPassword.length < 10 || newPassword.length > 256) {
+      return jsonError(res, 400, 'A nova senha deve ter pelo menos 10 caracteres.');
+    }
+    const { rows } = await pool.query('SELECT password_hash FROM customers WHERE id = $1', [req.session.id]);
+    if (!rows[0]) return jsonError(res, 404, 'Conta não encontrada.');
+    if (rows[0].password_hash) {
+      if (!currentPassword || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
+        return jsonError(res, 401, 'A senha atual está incorreta.');
+      }
+      if (await verifyPassword(newPassword, rows[0].password_hash)) {
+        return jsonError(res, 400, 'A nova senha precisa ser diferente da atual.');
+      }
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await pool.query('UPDATE customers SET password_hash = $1, updated_at = NOW() WHERE id = $2', [passwordHash, req.session.id]);
+    await req.resetLoginAttempts?.();
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 const { requireAdmin } = registerAdminRoutes(app, {
   pool,
   jsonError,
