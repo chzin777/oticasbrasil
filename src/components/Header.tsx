@@ -4,7 +4,7 @@ import { TextMarquee } from './TextMarquee';
 import { useWishlist } from './WishlistContext';
 import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
-import { ChristmasSurprise } from './ChristmasTheme';
+import { ChristmasNavLights, ChristmasSurprise } from './ChristmasTheme';
 
 type CatalogCategory = 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau';
 
@@ -191,17 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Main Header Navigation Bar */}
       <div className={`h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
-        {christmasEnabled && (
-          <svg className="christmas-nav-garland" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#C4D600" strokeWidth="5" />
-            <path d="M0 4c150 32 270-20 440 4s310 25 560-2" fill="none" stroke="#061748" strokeWidth="2" strokeDasharray="2 12" />
-            <circle cx="130" cy="12" r="3" fill="#c13b46" />
-            <circle cx="310" cy="1" r="3" fill="#e1c36d" />
-            <circle cx="510" cy="9" r="3" fill="#c13b46" />
-            <circle cx="710" cy="13" r="3" fill="#e1c36d" />
-            <circle cx="900" cy="5" r="3" fill="#c13b46" />
-          </svg>
-        )}
+        {christmasEnabled && <ChristmasNavLights />}
         <div className="relative z-[1] max-w-[1440px] h-full mx-auto px-3 sm:px-5 lg:px-8 xl:px-12 flex items-center justify-between gap-2 sm:gap-4 xl:gap-6">
 
           {/* Logo Branding */}

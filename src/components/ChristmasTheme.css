@@ -87,15 +87,58 @@
   box-shadow: 0 5px 20px #06174816;
 }
 
-.christmas-nav-garland {
+/* Pisca-pisca da navbar */
+.christmas-nav-lights {
   position: absolute;
   z-index: 0;
-  top: -2px;
-  left: 3%;
-  width: 94%;
-  height: 16px;
-  overflow: visible;
+  top: 0;
+  left: 2%;
+  width: 96%;
+  height: 22px;
   pointer-events: none;
+}
+
+.christmas-nav-lights-wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.christmas-nav-bulb {
+  position: absolute;
+  width: 7px;
+  height: 11px;
+  margin-left: -3.5px;
+  rotate: var(--bulb-tilt);
+  transform-origin: 50% 0;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: radial-gradient(circle at 35% 30%, #fff9 0 18%, transparent 40%), var(--bulb-color);
+  box-shadow: 0 0 8px 2px var(--bulb-color);
+  animation: christmas-nav-blink 1.6s steps(1, end) infinite;
+}
+
+/* Soquete escuro em cima da lâmpada */
+.christmas-nav-bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 5px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: 1px;
+  background: #101a33;
+}
+
+.christmas-nav-bulb--late {
+  animation-delay: -0.8s;
+}
+
+@keyframes christmas-nav-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 .christmas-nav-link {
@@ -328,9 +371,14 @@
     display: none;
   }
 
-  .christmas-nav-garland {
+  .christmas-nav-lights {
     left: 1%;
     width: 98%;
+  }
+
+  /* No celular metade das lâmpadas, para não amontoar */
+  .christmas-nav-bulb:nth-of-type(even) {
+    display: none;
   }
 }
 
@@ -415,6 +463,7 @@
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow-layer,
   .christmas-ornament,
+  .christmas-nav-bulb,
   .christmas-site main [data-christmas-lights]::before,
   .christmas-site main [data-christmas-lights]::after {
     animation: none !important;
