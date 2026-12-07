@@ -200,29 +200,49 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Header Navigation Bar */}
-      <div className={`h-[4.5rem] sm:h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
+      <div className={`h-16 sm:h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
         {christmasEnabled && <ChristmasNavLights />}
         <div className="relative z-[1] max-w-[1440px] h-full mx-auto px-3 sm:px-5 lg:px-8 xl:px-12 flex items-center justify-between gap-2 sm:gap-4 xl:gap-6">
 
-          {/* Menu do celular à esquerda, como nos apps */}
+          {/* Menu à esquerda no tablet; no celular ele fica à direita, junto da sacola (como no Mercado Livre) */}
           <button
             type="button"
             aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className="flex xl:hidden shrink-0 w-10 h-10 -ml-1 rounded-full items-center justify-center text-[#061748] hover:bg-[#eceef0] cursor-pointer"
+            className="hidden sm:flex xl:hidden shrink-0 w-10 h-10 -ml-1 rounded-full items-center justify-center text-[#061748] hover:bg-[#eceef0] cursor-pointer"
           >
             <span className="material-symbols-outlined text-[26px]">menu</span>
           </button>
 
-          {/* Logo: a imagem é bem larga (9:1); no celular ocupa todo o espaço livre para não ficar minúscula */}
+          {/* Celular: só o símbolo da marca, pequeno, à esquerda */}
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            aria-label="Óticas Brasil - início"
+            className="sm:hidden shrink-0 h-8 w-[52px] overflow-hidden cursor-pointer"
+          >
+            <img src="/logos/logo-no-text.png" alt="" className="h-full w-full object-cover" />
+          </button>
+
+          {/* Celular: barra de busca no centro */}
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="sm:hidden flex min-w-0 flex-1 h-10 items-center gap-2 rounded-full border border-[#e0e3e5] bg-[#f2f4f6] px-3.5 text-left text-[13px] text-[#767680] cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[20px] text-[#45464f]">search</span>
+            <span className="truncate">Buscar na Óticas Brasil</span>
+          </button>
+
+          {/* Logo completa a partir do tablet */}
           <div
             onClick={() => onNavigate('home')}
-            className="flex min-w-0 flex-1 xl:flex-none items-center cursor-pointer group"
+            className="hidden sm:flex min-w-0 flex-1 xl:flex-none items-center cursor-pointer group"
           >
             <img
               alt="Óticas Brasil Logo"
-              className="h-auto w-full max-w-[290px] max-h-9 object-contain object-left sm:h-11 sm:max-h-none sm:w-auto sm:max-w-none md:h-12 transition-transform group-hover:scale-105"
+              className="h-11 md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               src="/logos/logo-blue.png"
             />
           </div>
@@ -304,7 +324,16 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
 
           {/* Quick Actions */}
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-0 sm:gap-1.5">
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="flex sm:hidden w-10 h-10 rounded-full items-center justify-center text-[#061748] hover:bg-[#eceef0] cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[26px]">menu</span>
+            </button>
             <button
               onClick={onOpenSearch}
               aria-label="Buscar"
