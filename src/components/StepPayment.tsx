@@ -54,7 +54,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   };
 
   return (
-    <section className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
+    <section className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
       {/* Title */}
       <div className="flex items-center gap-3">
         <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
@@ -71,16 +71,17 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
       </div>
 
       {/* Payment Tabs */}
-      <div className="flex flex-wrap gap-2 bg-[#f2f4f6] p-1.5 rounded-full">
+      {/* Celular: opções grandes empilhadas (como nos marketplaces); a partir do tablet: abas em pílula */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:bg-[#f2f4f6] sm:p-1.5 sm:rounded-full">
         {/* Pix Button */}
         {pix.enabled && (
         <button
           type="button"
           onClick={() => onSelectPaymentMethod('pix')}
-          className={`flex-1 py-2.5 px-3 sm:px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-3.5 sm:py-2.5 px-4 rounded-xl sm:rounded-full border sm:border-0 text-sm sm:text-xs font-bold transition-all flex items-center justify-start sm:justify-center gap-2 cursor-pointer ${
             paymentMethod === 'pix'
-              ? 'bg-[#061748] text-white shadow-sm'
-              : 'text-[#45464f] hover:text-[#191c1e]'
+              ? 'bg-[#061748] border-[#061748] text-white shadow-sm'
+              : 'bg-white sm:bg-transparent border-[#e0e3e5] text-[#45464f] hover:text-[#191c1e]'
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
@@ -98,15 +99,15 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
         <button
           type="button"
           onClick={() => onSelectPaymentMethod('card')}
-          className={`flex-1 py-2.5 px-3 sm:px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-3.5 sm:py-2.5 px-4 rounded-xl sm:rounded-full border sm:border-0 text-sm sm:text-xs font-bold transition-all flex items-center justify-start sm:justify-center gap-2 cursor-pointer ${
             paymentMethod === 'card'
-              ? 'bg-[#061748] text-white shadow-sm'
-              : 'text-[#45464f] hover:text-[#191c1e]'
+              ? 'bg-[#061748] border-[#061748] text-white shadow-sm'
+              : 'bg-white sm:bg-transparent border-[#e0e3e5] text-[#45464f] hover:text-[#191c1e]'
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">credit_card</span>
           <span>Cartão de Crédito</span>
-          {maxInstallments > 1 && <span className="font-normal text-[11px] text-[#7481b7] hidden sm:inline">(em até {maxInstallments}x)</span>}
+          {maxInstallments > 1 && <span className="font-normal text-[11px] text-[#7481b7]">(em até {maxInstallments}x)</span>}
         </button>
         )}
 
@@ -115,10 +116,10 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
         <button
           type="button"
           onClick={() => onSelectPaymentMethod('boleto')}
-          className={`flex-1 py-2.5 px-3 sm:px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-3.5 sm:py-2.5 px-4 rounded-xl sm:rounded-full border sm:border-0 text-sm sm:text-xs font-bold transition-all flex items-center justify-start sm:justify-center gap-2 cursor-pointer ${
             paymentMethod === 'boleto'
-              ? 'bg-[#061748] text-white shadow-sm'
-              : 'text-[#45464f] hover:text-[#191c1e]'
+              ? 'bg-[#061748] border-[#061748] text-white shadow-sm'
+              : 'bg-white sm:bg-transparent border-[#e0e3e5] text-[#45464f] hover:text-[#191c1e]'
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">barcode</span>

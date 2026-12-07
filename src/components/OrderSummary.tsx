@@ -77,7 +77,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
 
   return (
     <aside className="lg:col-span-5 xl:col-span-4 min-w-0 w-full lg:sticky lg:top-28 flex flex-col gap-4">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
         {/* Summary Header */}
         <div className="flex items-center justify-between pb-1 border-b border-[#eceef0]">
           <h3 className="text-xl font-bold text-[#061748] tracking-tight">
@@ -257,7 +257,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
           type="button"
           onClick={onCheckout}
           disabled={isSubmitting}
-          className="w-full bg-[#C4D600] text-[#061748] hover:brightness-95 active:scale-[0.99] transition-all text-base md:text-lg font-extrabold py-4 px-6 rounded-full shadow-md flex items-center justify-center gap-2 cursor-pointer ring-2 ring-[#C4D600]/30 hover:shadow-lg disabled:opacity-70"
+          className="w-full bg-[#C4D600] text-[#061748] hover:brightness-95 active:scale-[0.99] transition-all text-base md:text-lg font-extrabold py-4 px-6 rounded-full shadow-md hidden lg:flex items-center justify-center gap-2 cursor-pointer ring-2 ring-[#C4D600]/30 hover:shadow-lg disabled:opacity-70"
         >
           {isSubmitting ? (
             <span className="flex items-center gap-2">

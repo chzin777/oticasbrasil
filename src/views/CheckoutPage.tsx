@@ -81,6 +81,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onAuthenticated,
 }) => {
   const [activeStep, setActiveStep] = useState(0);
+  // Celular: resumo do pedido começa recolhido numa linha no topo (como ML/Shopee)
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const toast = useToast();
   const { payment } = useStoreSettings();
 
@@ -108,8 +110,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
     setActiveStep((step) => Math.min(step + 1, STEPS.length - 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const goToPrev = () => setActiveStep((s) => Math.max(s - 1, 0));
+  const goToPrev = () => {
+    setActiveStep((s) => Math.max(s - 1, 0));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const isLastStep = activeStep === STEPS.length - 1;
+  const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
+  const formatMoney = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
 
   if (authLoading) {
     return (
@@ -128,23 +137,39 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }
 
   return (
-    <div className="flex flex-col w-full pb-10">
+    <div className="flex flex-col w-full pb-28 lg:pb-10">
       {/* Main Checkout Workflow Canvas */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 w-full">
         {/* Breadcrumb back to product */}
-        <div className="mb-4">
+        <div className="mb-3 sm:mb-4">
           <button
             type="button"
             onClick={onGoBackToProduct}
             className="text-xs text-[#4156b8] hover:text-[#061748] font-semibold flex items-start sm:items-center gap-1 text-left cursor-pointer"
           >
             <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-            <span>Voltar para a página do produto (Aura Titanium Round)</span>
+            <span>Voltar para o produto</span>
           </button>
         </div>
 
+        {/* Celular: progresso compacto "Etapa X de 4" com barra */}
+        <div className="sm:hidden mb-3">
+          <div className="flex items-baseline justify-between">
+            <span className="text-base font-bold text-[#061748]">{STEPS[activeStep].label}</span>
+            <span className="text-xs font-semibold text-[#767680]">Etapa {activeStep + 1} de {STEPS.length}</span>
+          </div>
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {STEPS.map((step, idx) => (
+              <span
+                key={step.id}
+                className={`h-1.5 rounded-full transition-colors duration-300 ${idx <= activeStep ? 'bg-[#4156b8]' : 'bg-[#e0e3e5]'}`}
+              />
+            ))}
+          </div>
+        </div>
+
         {/* Stepper indicator */}
-        <div className="mb-6">
+        <div className="hidden sm:block mb-6">
           <div className="flex items-center justify-between max-w-2xl mx-auto w-full">
             {STEPS.map((step, idx) => {
               const isActive = idx === activeStep;
@@ -188,7 +213,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Celular: resumo recolhido numa linha; toque para ver itens, cupom e totais */}
+        <button
+          type="button"
+          onClick={() => setSummaryOpen((open) => !open)}
+          aria-expanded={summaryOpen}
+          className="lg:hidden mb-3 w-full flex items-center gap-3 rounded-2xl border border-[#eceef0] bg-white px-4 py-3 text-left shadow-sm cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[22px] text-[#4156b8]">shopping_bag</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-[#061748]">Resumo do pedido</span>
+            <span className="block text-xs text-[#767680]">
+              {itemCount} {itemCount === 1 ? 'item' : 'itens'}{appliedCoupon ? ` · cupom ${appliedCoupon}` : ''}
+            </span>
+          </span>
+          <span className="text-base font-extrabold text-[#061748] whitespace-nowrap">{formatMoney(totalAmount)}</span>
+          <span className={`material-symbols-outlined text-[22px] text-[#45464f] transition-transform ${summaryOpen ? 'rotate-180' : ''}`}>expand_more</span>
+        </button>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* LEFT COLUMN: Active Step (8 Cols) — altura fixa para evitar pulo de layout entre steps */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-6 min-w-0 lg:min-h-[520px]">
             {activeStep === 0 && (
@@ -228,8 +271,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               />
             )}
 
-            {/* Navigation buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            {/* Navigation buttons — no celular ficam na barra fixa do rodapé */}
+            <div className="hidden lg:flex flex-wrap items-center justify-between gap-3 pt-2">
               <button
                 type="button"
                 onClick={goToPrev}
@@ -267,20 +310,62 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Sticky Order Summary (4 Cols) */}
-          <OrderSummary
-            items={items}
-            paymentMethod={paymentMethod}
-            deliveryMethod={deliveryMethod}
-            appliedCoupon={appliedCoupon}
-            onApplyCoupon={onApplyCoupon}
-            couponDiscount={couponDiscount}
-            policyDiscount={policyDiscount}
-            onCheckout={onCheckout}
-            isSubmitting={isSubmitting}
-            onOpenLensCustomizer={onOpenLensCustomizer}
-            canCheckout={activeStep === STEPS.length - 1}
-          />
+          {/* RIGHT COLUMN: Sticky Order Summary (4 Cols). No celular aparece no topo só quando aberto */}
+          <div className={`${summaryOpen ? 'block' : 'hidden'} order-first lg:contents`}>
+            <OrderSummary
+              items={items}
+              paymentMethod={paymentMethod}
+              deliveryMethod={deliveryMethod}
+              appliedCoupon={appliedCoupon}
+              onApplyCoupon={onApplyCoupon}
+              couponDiscount={couponDiscount}
+              policyDiscount={policyDiscount}
+              onCheckout={onCheckout}
+              isSubmitting={isSubmitting}
+              onOpenLensCustomizer={onOpenLensCustomizer}
+              canCheckout={isLastStep}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Celular: barra fixa com total e botão da etapa */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eceef0] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(6,23,72,0.08)]">
+        <div className="flex items-center gap-3">
+          {activeStep > 0 && (
+            <button
+              type="button"
+              onClick={goToPrev}
+              aria-label="Voltar etapa"
+              className="shrink-0 w-11 h-11 rounded-full border border-[#e0e3e5] flex items-center justify-center text-[#4156b8] cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+            </button>
+          )}
+          <div className="flex flex-col leading-tight min-w-0">
+            <span className="text-[11px] text-[#767680]">{paymentMethod === 'pix' ? 'Total no Pix' : 'Total'}</span>
+            <span className="text-lg font-black text-[#061748] whitespace-nowrap">{formatMoney(totalAmount)}</span>
+          </div>
+          {isLastStep ? (
+            <button
+              type="button"
+              onClick={onCheckout}
+              disabled={isSubmitting}
+              className="flex-1 h-12 rounded-full bg-[#C4D600] text-[#061748] text-sm font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+            >
+              {isSubmitting ? 'Processando...' : 'Finalizar pedido'}
+              {!isSubmitting && <span className="material-symbols-outlined text-[18px]">lock</span>}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={goToNext}
+              className="flex-1 h-12 rounded-full bg-[#061748] text-white text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              Continuar
+              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

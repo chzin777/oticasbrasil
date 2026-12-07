@@ -985,7 +985,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       {!isSpecialistChatOpen && !isCartDrawerOpen && !isStoresOpen && !isCatalogOpen && !isLensGuideOpen && !isCepOpen && !isSupportOpen && (
         <button
           onClick={() => setIsSpecialistChatOpen(true)}
-          className={`fixed ${currentPage === 'product' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}
+          className={`fixed ${currentPage === 'product' || currentPage === 'checkout' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}
           aria-label="Falar com um especialista"
         >
           <span className="material-symbols-outlined text-[18px] text-[#dbee2c] group-hover:animate-pulse">support_agent</span>
