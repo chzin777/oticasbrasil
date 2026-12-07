@@ -40,15 +40,6 @@
   border-bottom: 1px solid #d2ad63;
 }
 
-.christmas-announcement::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, #d6b660 0 3px, transparent 3px 19px, #b83a45 19px 22px, transparent 22px 38px);
-  opacity: 0.9;
-}
-
 .christmas-announcement-content {
   display: flex;
   align-items: center;
