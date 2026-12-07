@@ -80,6 +80,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateQuantity(item.id, -item.quantity)}
+                    aria-label="Remover da sacola"
+                    title="Remover da sacola"
+                    className="w-7 h-7 flex items-center justify-center rounded-full text-[#6b6e76] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">delete</span>
+                  </button>
                   <div className="flex items-center border border-[#c6c5d0] rounded-full bg-white text-xs">
                     <button
                       onClick={() => onUpdateQuantity(item.id, -1)}

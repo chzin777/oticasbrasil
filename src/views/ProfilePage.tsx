@@ -479,13 +479,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       <li key={`${item.id}-${item.lensType}`} className="flex gap-4 p-4">
                         <img src={item.image} alt={item.name} className="w-20 h-20 shrink-0 rounded-xl bg-[#f3f4f6] object-contain p-1" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-[#061748] truncate">{item.name}</p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-bold text-[#061748] truncate">{item.name}</p>
+                            <button
+                              type="button"
+                              aria-label="Remover da sacola"
+                              title="Remover da sacola"
+                              onClick={() => onUpdateCartQuantity(item.id, -item.quantity)}
+                              className="shrink-0 -mt-1 -mr-1 w-8 h-8 flex items-center justify-center rounded-lg text-[#6b7280] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-[18px]">delete</span>
+                            </button>
+                          </div>
                           {item.subtitle && <p className="text-xs text-[#6b7280] truncate">{item.subtitle}</p>}
                           {item.lensType && <p className="text-xs text-[#4156b8] truncate mt-0.5">{item.lensType}</p>}
                           <div className="flex items-center justify-between gap-3 mt-3">
                             <div className="flex items-center rounded-lg border border-[#dfe3ea]">
                               <button type="button" aria-label="Diminuir quantidade" onClick={() => onUpdateCartQuantity(item.id, -1)} className="w-8 h-8 flex items-center justify-center text-[#061748] hover:bg-[#f3f4f6] rounded-l-lg cursor-pointer">
-                                <span className="material-symbols-outlined text-[18px]">{item.quantity === 1 ? 'delete' : 'remove'}</span>
+                                <span className="material-symbols-outlined text-[18px]">remove</span>
                               </button>
                               <span className="w-8 text-center text-sm font-bold">{item.quantity}</span>
                               <button type="button" aria-label="Aumentar quantidade" onClick={() => onUpdateCartQuantity(item.id, 1)} className="w-8 h-8 flex items-center justify-center text-[#061748] hover:bg-[#f3f4f6] rounded-r-lg cursor-pointer">
