@@ -966,7 +966,7 @@
 .hc-christmas-title {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0;
   margin: 0 0 1.4rem;
   color: #fffaf0;
   text-shadow: 0 4px 30px #071b2566;
@@ -989,6 +989,8 @@
   letter-spacing: -0.06em;
   line-height: 0.95;
   white-space: nowrap;
+  /* Aproxima do "Presenteie com": a fonte grande tem muito respiro acima das letras */
+  margin-top: -0.14em;
 }
 
 .hc-christmas-title em {
@@ -1086,7 +1088,7 @@
   }
 
   .hc-christmas-title {
-    gap: 0.1rem;
+    gap: 0;
     margin-bottom: 1rem;
   }
 
