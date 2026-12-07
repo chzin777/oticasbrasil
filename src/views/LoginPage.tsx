@@ -299,7 +299,7 @@ export const LoginPage: React.FC = () => {
               alt="Óticas Brasil"
               className="h-14 w-auto object-contain"
             />
-            <span className="text-[10.5px] font-medium uppercase tracking-[0.25em] text-[#6f7c00]">E-commerce · Área do Cliente</span>
+            <span className="text-[10.5px] font-medium uppercase tracking-[0.25em] text-[#6f7c00]">Área do Cliente</span>
           </div>
 
           <div>
