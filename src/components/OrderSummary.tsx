@@ -289,20 +289,6 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
         </div>
       </div>
 
-      {/* Optician Review Seal Card */}
-      <div className="bg-[#061748] text-white p-4 rounded-xl flex items-center gap-3 shadow-sm border border-[#364476]/30">
-        <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-[#dbee2c] flex-shrink-0">
-          <span className="material-symbols-outlined text-[24px]">visibility</span>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-xs font-bold text-white">
-            Conferência Técnica Garantida
-          </span>
-          <span className="text-xs text-[#b6c4fe] leading-snug mt-0.5">
-            Cada par de lentes passa por conferência em lensômetro digital antes da postagem.
-          </span>
-        </div>
-      </div>
     </aside>
   );
 };
