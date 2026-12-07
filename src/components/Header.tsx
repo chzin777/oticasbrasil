@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AppPage } from '../types';
 import { TextMarquee } from './TextMarquee';
 import { useWishlist } from './WishlistContext';
@@ -103,7 +104,13 @@ export const Header: React.FC<HeaderProps> = ({
       if (event.key === 'Escape') setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    // Com a gaveta aberta a página de trás não rola junto
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [mobileMenuOpen]);
 
   useLayoutEffect(() => {
@@ -204,7 +211,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <img
               alt="Óticas Brasil Logo"
-              className="h-8 max-w-[108px] sm:h-10 sm:max-w-none md:h-11 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-10 max-w-[150px] sm:h-11 sm:max-w-none md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               src="/logos/logo-blue.png"
             />
           </div>
@@ -409,33 +416,182 @@ export const Header: React.FC<HeaderProps> = ({
 
         </div>
       </div>
-      {mobileMenuOpen && (
-        <nav aria-label="Menu principal" className="absolute inset-x-0 top-full z-[55] max-h-[calc(100dvh-7rem)] overflow-y-auto border-t border-[#eceef0] bg-white p-3 shadow-xl xl:hidden">
-          <div className="mx-auto grid max-w-[1440px] gap-1 sm:grid-cols-2">
-            <button type="button" onClick={() => { onNavigate('home'); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
-              <span className="material-symbols-outlined text-[20px]">home</span>Início
+    </header>
+    {/* Menu do celular: gaveta lateral no document.body (o header tem transform, que prenderia o "fixed") */}
+    {typeof document !== 'undefined' && createPortal(
+      <MobileMenu
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        userName={userName ?? null}
+        cartCount={cartCount}
+        wishlistCount={wishlistCount}
+        showFrames={showFrames}
+        currentPage={currentPage}
+        activeCategory={activeCategory ?? null}
+        isStoresActive={!!isStoresActive}
+        onNavigate={onNavigate}
+        onOpenCatalog={onOpenCatalog}
+        onOpenStores={onOpenStores}
+        onOpenCart={onOpenCart}
+        onOpenProfile={onOpenProfile}
+        onOpenWishlist={onOpenWishlist}
+        onLogout={onLogout}
+      />,
+      document.body,
+    )}
+  </>
+  );
+};
+interface MobileMenuProps {
+  open: boolean;
+  onClose: () => void;
+  userName: string | null;
+  cartCount: number;
+  wishlistCount: number;
+  showFrames: boolean;
+  currentPage: AppPage;
+  activeCategory: CatalogCategory | null;
+  isStoresActive: boolean;
+  onNavigate: (page: AppPage) => void;
+  onOpenCatalog?: (category: CatalogCategory) => void;
+  onOpenStores?: () => void;
+  onOpenCart?: () => void;
+  onOpenProfile?: () => void;
+  onOpenWishlist?: () => void;
+  onLogout?: () => void;
+}
+
+/* Gaveta do menu no celular: logo grande, acesso à conta e navegação em itens grandes para o dedo */
+const MobileMenu: React.FC<MobileMenuProps> = ({
+  open, onClose, userName, cartCount, wishlistCount, showFrames, currentPage, activeCategory, isStoresActive,
+  onNavigate, onOpenCatalog, onOpenStores, onOpenCart, onOpenProfile, onOpenWishlist, onLogout,
+}) => {
+  const go = (action?: () => void) => () => { onClose(); action?.(); };
+  const initials = userName ? userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : '';
+  const firstName = userName ? userName.split(/\s+/)[0] : '';
+
+  const navItems = [
+    { label: 'Início', icon: 'home', action: () => onNavigate('home'), active: currentPage === 'home' },
+    { label: 'Todos os produtos', icon: 'grid_view', action: () => onNavigate('allProducts'), active: currentPage === 'allProducts' },
+    ...(showFrames ? [{ label: 'Armações', icon: 'eyeglasses', action: () => onOpenCatalog?.('armacoes'), active: activeCategory === 'armacoes' }] : []),
+    { label: 'Óculos de Sol', icon: 'sunny', action: () => onOpenCatalog?.('oculos-de-sol'), active: activeCategory === 'oculos-de-sol' },
+    { label: 'Nossas lojas', icon: 'location_on', action: () => onOpenStores?.(), active: isStoresActive },
+    { label: 'Quem somos', icon: 'groups', action: () => onNavigate('about'), active: currentPage === 'about' },
+  ];
+
+  return (
+    <div
+      className={`fixed inset-0 z-[70] xl:hidden transition-[visibility] duration-300 ${open ? 'visible' : 'invisible pointer-events-none'}`}
+      aria-hidden={!open}
+    >
+      <div
+        className={`absolute inset-0 bg-[#061748]/50 backdrop-blur-[2px] transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
+        onClick={onClose}
+      />
+      <nav
+        aria-label="Menu principal"
+        className={`absolute inset-y-0 left-0 flex w-[86vw] max-w-[360px] flex-col bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        {/* Topo com a logo em destaque */}
+        <div className="flex items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 border-b border-[#eceef0]">
+          <button type="button" onClick={go(() => onNavigate('home'))} className="cursor-pointer" aria-label="Ir para o início">
+            <img src="/logos/logo-blue.png" alt="Óticas Brasil" className="h-14 w-auto max-w-[200px] object-contain" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar menu"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[#45464f] bg-[#f2f4f6] hover:bg-[#e6e8ea] cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[22px]">close</span>
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          {/* Conta */}
+          {userName ? (
+            <button
+              type="button"
+              onClick={go(onOpenProfile)}
+              className="w-full flex items-center gap-3 rounded-2xl bg-[#061748] p-4 text-left text-white cursor-pointer"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dbee2c] text-sm font-black text-[#061748]">
+                {initials || 'U'}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-bold">Olá, {firstName}</span>
+                <span className="block text-xs text-white/70">Ver minha conta e pedidos</span>
+              </span>
+              <span className="material-symbols-outlined text-[20px] text-white/70">chevron_right</span>
             </button>
-            <button type="button" onClick={() => { onNavigate('allProducts'); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
-              <span className="material-symbols-outlined text-[20px]">grid_view</span>Todos os produtos
-            </button>
-            {[
-              ...(showFrames ? [{ label: 'Armações', category: 'armacoes' as const, icon: 'eyeglasses' }] : []),
-              { label: 'Óculos de Sol', category: 'oculos-de-sol' as const, icon: 'sunny' },
-            ].map((item) => (
-              <button key={item.category} type="button" onClick={() => { onOpenCatalog?.(item.category); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
-                <span className="material-symbols-outlined text-[20px]">{item.icon}</span>{item.label}
+          ) : (
+            <div className="rounded-2xl bg-[#f2f4f6] p-4">
+              <p className="text-sm font-bold text-[#061748]">Bem-vindo à Óticas Brasil</p>
+              <p className="mt-0.5 text-xs text-[#45464f]">Entre para acompanhar pedidos e salvar favoritos.</p>
+              <button
+                type="button"
+                onClick={go(() => { window.location.href = '/login'; })}
+                className="mt-3 w-full h-11 rounded-full bg-[#061748] text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              >
+                <span className="material-symbols-outlined text-[18px]">login</span>
+                Entrar / Cadastrar
               </button>
+            </div>
+          )}
+
+          {/* Navegação */}
+          <p className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a8c96]">Navegar</p>
+          <ul className="flex flex-col gap-1">
+            {navItems.map((item) => (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  onClick={go(item.action)}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-3.5 text-left text-[15px] font-semibold transition-colors cursor-pointer ${
+                    item.active ? 'bg-[#eef1fb] text-[#061748]' : 'text-[#191c1e] hover:bg-[#f2f4f6]'
+                  }`}
+                >
+                  <span className={`material-symbols-outlined text-[22px] ${item.active ? 'text-[#4156b8]' : 'text-[#45464f]'}`}>{item.icon}</span>
+                  <span className="flex-1">{item.label}</span>
+                  <span className="material-symbols-outlined text-[18px] text-[#c6c5d0]">chevron_right</span>
+                </button>
+              </li>
             ))}
-            <button type="button" onClick={() => { onOpenStores?.(); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
-              <span className="material-symbols-outlined text-[20px]">location_on</span>Lojas
-            </button>
-            <button type="button" onClick={() => { onNavigate('about'); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
-              <span className="material-symbols-outlined text-[20px]">groups</span>Quem somos
+          </ul>
+
+          {/* Atalhos da conta */}
+          {userName && (
+            <>
+              <p className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a8c96]">Minhas compras</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={go(onOpenCart)} className="flex flex-col items-start gap-1 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]">
+                  <span className="material-symbols-outlined text-[22px] text-[#4156b8]">shopping_bag</span>
+                  <span className="text-sm font-bold text-[#061748]">Sacola</span>
+                  <span className="text-xs text-[#45464f]">{cartCount} {cartCount === 1 ? 'item' : 'itens'}</span>
+                </button>
+                <button type="button" onClick={go(onOpenWishlist)} className="flex flex-col items-start gap-1 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]">
+                  <span className="material-symbols-outlined text-[22px] text-[#4156b8]">favorite</span>
+                  <span className="text-sm font-bold text-[#061748]">Favoritos</span>
+                  <span className="text-xs text-[#45464f]">{wishlistCount} {wishlistCount === 1 ? 'salvo' : 'salvos'}</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {userName && onLogout && (
+          <div className="border-t border-[#eceef0] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={go(onLogout)}
+              className="w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">logout</span>
+              Sair da conta
             </button>
           </div>
-        </nav>
-      )}
-    </header>
-  </>
+        )}
+      </nav>
+    </div>
   );
 };

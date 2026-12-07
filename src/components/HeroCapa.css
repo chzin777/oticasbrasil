@@ -536,6 +536,11 @@
     min-height: 100svh;
   }
 
+  /* As logos do hero ficavam escondidas atrás do header fixo; no celular a navbar já mostra a marca */
+  .hc-logos {
+    display: none !important;
+  }
+
   @media (min-width: 901px) and (max-width: 1100px) {
     .hc-parallax-layer {
       background-position: 65% center;
@@ -1083,26 +1088,34 @@
 }
 
 @media (max-width: 760px) {
+  /* Celular: ocupa a tela abaixo do header fixo (aviso + navbar), foto visível em cima e texto compacto embaixo */
   .hc-theme-christmas {
-    min-height: max(100svh, 48rem);
+    min-height: 100svh;
     align-items: flex-end;
+    background: #071b25;
   }
 
   .hc-theme-christmas::before {
     background:
-      linear-gradient(0deg, #071b25 2%, #071b25f2 26%, #071b25c9 52%, #071b2552 76%, #071b2550 100%),
-      linear-gradient(90deg, #071b2570, transparent 100%);
+      linear-gradient(0deg, #071b25 0%, #071b25f0 30%, #071b25a6 50%, #071b2533 72%, transparent 100%);
   }
 
   .hc-theme-christmas .hc-christmas-background .hc-parallax-layer {
-    inset: -2% -34% 16% -34%;
-    background-position: 67% center;
-    background-size: auto 100%;
+    inset: 7.5rem 0 28% 0;
+    background-position: 62% center;
+    background-size: cover;
+    transform: none;
   }
 
   .hc-theme-christmas .hc-texto-christmas {
     width: 100%;
-    padding: 0 1.35rem max(2rem, env(safe-area-inset-bottom));
+    padding: 0 1.25rem max(1.75rem, env(safe-area-inset-bottom));
+  }
+
+  /* Some o que só poluía a tela pequena */
+  .hc-theme-christmas .hc-christmas-proof,
+  .hc-theme-christmas .hc-scroll-hint {
+    display: none;
   }
 
   .hc-christmas-eyebrow {
@@ -1140,7 +1153,10 @@
   .hc-theme-christmas .hc-btn-christmas,
   .hc-theme-christmas .hc-btn-christmas-ghost {
     width: 100%;
-    min-height: 54px;
+    min-height: 52px;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 0.95rem;
   }
 
   .hc-christmas-proof {
