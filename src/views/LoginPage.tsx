@@ -36,12 +36,17 @@ interface AccountUser {
   role?: string;
 }
 
+/* O Google devolve para /login sem o ?from=: o destino fica guardado durante a ida e volta */
+const GOOGLE_RETURN_KEY = 'oticas-google-return-to';
+const isSafeReturnPath = (path: string | null): path is string =>
+  !!path && path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/login');
+
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const searchParams = useSearchParams();
   const toast = useToast();
   const from = searchParams.get('from');
-  const redirectTo = from && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+  const redirectTo = isSafeReturnPath(from) ? from : '/';
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [otpStep, setOtpStep] = useState(false);
@@ -108,6 +113,9 @@ export const LoginPage: React.FC = () => {
     if (!code) return;
 
     window.history.replaceState({}, '', window.location.pathname);
+    const storedReturn = sessionStorage.getItem(GOOGLE_RETURN_KEY);
+    sessionStorage.removeItem(GOOGLE_RETURN_KEY);
+    const googleRedirectTo = isSafeReturnPath(storedReturn) ? storedReturn : redirectTo;
     let cancelled = false;
     setGoogleLoading(true);
 
@@ -128,7 +136,7 @@ export const LoginPage: React.FC = () => {
         if (result.user.role === 'admin') {
           navigate('/admin', { replace: true });
         } else {
-          navigate(redirectTo, { replace: true });
+          navigate(googleRedirectTo, { replace: true });
         }
       })
       .catch(() => {
@@ -151,6 +159,7 @@ export const LoginPage: React.FC = () => {
         setGoogleLoading(false);
         return;
       }
+      sessionStorage.setItem(GOOGLE_RETURN_KEY, redirectTo);
       window.location.href = result.url;
     } catch {
       toast.error('Serviço indisponível', 'Não foi possível obter URL de autenticação.');

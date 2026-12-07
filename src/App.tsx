@@ -576,14 +576,15 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     navigateTo('product', product.id);
   };
 
-  const redirectToLoginWithTransition = () => {
-    navigate(`/login?from=${encodeURIComponent(location.pathname)}`);
+  const redirectToLoginWithTransition = (returnPath: string = location.pathname) => {
+    navigate(`/login?from=${encodeURIComponent(returnPath)}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleGoToCheckoutWithProduct = (product: EyewearProduct, lensType = 'Lentes HD Antirreflexo + Blue Light') => {
     if (!account) {
-      redirectToLoginWithTransition();
+      // Depois do login a pessoa volta para o produto em que clicou, não para a vitrine
+      redirectToLoginWithTransition(`/produto/${product.id}`);
       return;
     }
     // Mesmo acréscimo da lente cobrado pelo servidor (antes o valor da lente era ignorado aqui)
