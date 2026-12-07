@@ -252,10 +252,10 @@ export const ProfileOrders: React.FC = () => {
         <h3 className="text-xl font-bold text-[#061748]">Você ainda não fez pedidos</h3>
         <p className="text-[#6b7280] mt-2 mb-8 max-w-xs">Quando comprar, acompanhe aqui cada etapa até a entrega ou retirada.</p>
         <button
-          onClick={() => navigate('/oculos-de-sol')}
+          onClick={() => navigate('/todos-os-produtos')}
           className="px-8 py-3.5 bg-[#061748] text-white rounded-full text-sm font-bold cursor-pointer"
         >
-          Ver óculos de sol
+          Ver produtos
         </button>
       </div>
     );
