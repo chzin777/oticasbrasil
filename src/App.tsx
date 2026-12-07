@@ -75,6 +75,8 @@ const getPageFromPath = (pathname: string): AppPage => {
   return 'home';
 };
 
+const ACCOUNT_HINT_KEY = 'oticas-account-name';
+
 const EMPTY_ADDRESS: AddressData = {
   cep: '',
   street: '',
@@ -149,6 +151,12 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<AccountUser | null>(null);
   const requiresAccount = location.pathname === '/checkout' || location.pathname === '/minha-conta';
   const [authLoading, setAuthLoading] = useState(requiresAccount);
+  /* Nome da última conta logada neste navegador: a navbar já abre "logada" enquanto o servidor confirma a sessão,
+     em vez de piscar "Entrar / Cadastrar" a cada página carregada do zero */
+  const [accountHint, setAccountHint] = useState<string | null>(() => {
+    try { return localStorage.getItem(ACCOUNT_HINT_KEY); } catch { return null; }
+  });
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [cartReadyFor, setCartReadyFor] = useState<string | null>(null);
   const [address, setAddress] = useState<AddressData>(EMPTY_ADDRESS);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('sedex');
@@ -211,12 +219,28 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         return response.json() as Promise<{ user: AccountUser | null }>;
       })
       .then((data) => {
-        if (!active || !data?.user) return;
-        setAccount(data.user);
+        if (!active) return;
+        setSessionChecked(true);
+        if (data?.user) setAccount(data.user);
+        else if (data) setAccountHint(null); // servidor respondeu que não há sessão
       })
-      .catch(() => {});
+      .catch(() => { if (active) setSessionChecked(true); });
     return () => { active = false; };
   }, [location.pathname, account]);
+
+  // Guarda/limpa o nome usado pela navbar enquanto a sessão é conferida
+  useEffect(() => {
+    try {
+      if (account?.name) {
+        localStorage.setItem(ACCOUNT_HINT_KEY, account.name);
+        setAccountHint(account.name);
+      } else if (sessionChecked && !accountHint) {
+        localStorage.removeItem(ACCOUNT_HINT_KEY);
+      }
+    } catch {
+      // Navegador sem localStorage: navbar só espera o servidor
+    }
+  }, [account, sessionChecked, accountHint]);
 
   useEffect(() => {
     if (location.pathname !== '/checkout' && location.pathname !== '/minha-conta') return;
@@ -228,7 +252,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         return response.json() as Promise<{ user: AccountUser | null }>;
       })
       .then(({ user }) => {
-        if (!active || !user) return;
+        if (!active) return;
+        setSessionChecked(true);
+        if (!user) { setAccountHint(null); return; }
         setAccount(user);
         setCustomer((current) => ({
           ...current,
@@ -610,6 +636,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       .catch(() => {})
       .finally(() => {
         setAccount(null);
+        setAccountHint(null);
+        try { localStorage.removeItem(ACCOUNT_HINT_KEY); } catch { /* sem localStorage */ }
         navigate('/');
         window.scrollTo({ top: 0, behavior: 'instant' });
       });
@@ -684,7 +712,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onOpenCart={() => setIsCartDrawerOpen(true)}
         onOpenWishlist={() => { navigate('/lista-de-desejos'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
         onOpenProfile={() => { navigate('/minha-conta'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
-        userName={account?.name}
+        userName={account?.name ?? (sessionChecked ? null : accountHint)}
         onLogout={handleLogout}
       />
       )}
