@@ -1107,9 +1107,26 @@
     transform: none;
   }
 
+  /* Texto e botões centralizados numa coluna só: antes o texto ficava à esquerda e os botões largos, parecendo deslocado */
   .hc-theme-christmas .hc-texto-christmas {
     width: 100%;
-    padding: 0 1.25rem max(1.75rem, env(safe-area-inset-bottom));
+    max-width: 30rem;
+    margin-inline: auto;
+    align-items: center;
+    text-align: center;
+    padding: 0 1.25rem max(2rem, env(safe-area-inset-bottom));
+  }
+
+  .hc-christmas-eyebrow {
+    justify-content: center;
+  }
+
+  .hc-christmas-title {
+    align-items: center;
+  }
+
+  .hc-theme-christmas .hc-christmas-sub {
+    margin-inline: auto;
   }
 
   /* Some o que só poluía a tela pequena */
@@ -1147,7 +1164,8 @@
   .hc-theme-christmas .hc-christmas-actions {
     display: grid;
     gap: 0.7rem;
-    margin-bottom: 1rem;
+    width: 100%;
+    margin-bottom: 0;
   }
 
   .hc-theme-christmas .hc-btn-christmas,
