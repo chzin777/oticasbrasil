@@ -479,6 +479,13 @@
   filter: drop-shadow(0 26px 36px rgba(0, 0, 0, 0.26));
 }
 
+/* Óculos que balançam: camada própria para a sombra (drop-shadow) não ser redesenhada a cada quadro */
+.hc-g2,
+.hc-g3,
+.hc-vaza {
+  will-change: rotate;
+}
+
 @keyframes hc-balanca-a {
   0%, 100% { rotate: 0deg; }
   50%      { rotate: 3.2deg; }

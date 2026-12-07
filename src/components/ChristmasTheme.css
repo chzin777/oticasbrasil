@@ -205,23 +205,30 @@
   background-size: 100% 100%;
 }
 
+/* Cada pseudo-elemento tem fio + um grupo de lâmpadas; o pisca alterna só a opacidade
+   (feito pela placa de vídeo), sem redesenhar o SVG com blur a cada piscada */
 .christmas-site main [data-christmas-lights]::before {
-  background-image: var(--christmas-lights-wire);
-}
-
-.christmas-site main [data-christmas-lights]::after {
-  background-image: var(--christmas-lights-a);
+  background-image: var(--christmas-lights-a), var(--christmas-lights-wire);
   animation: christmas-lights-blink 1.4s steps(1, end) infinite;
 }
 
+.christmas-site main [data-christmas-lights]::after {
+  background-image: var(--christmas-lights-b), var(--christmas-lights-wire);
+  animation: christmas-lights-blink 1.4s steps(1, end) -0.7s infinite;
+}
+
 /* Parte dos cards pisca fora de compasso, para não ficar tudo sincronizado */
-.christmas-site main [data-christmas-lights='late']::after {
+.christmas-site main [data-christmas-lights='late']::before {
   animation-delay: -0.7s;
 }
 
+.christmas-site main [data-christmas-lights='late']::after {
+  animation-delay: 0s;
+}
+
 @keyframes christmas-lights-blink {
-  0% { background-image: var(--christmas-lights-a); }
-  50% { background-image: var(--christmas-lights-b); }
+  0% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
 .christmas-site main aside.sticky[class*='bg-white'],
@@ -388,9 +395,9 @@
 }
 
 @keyframes christmas-ornament-fall {
-  0% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); scale: 1 1.06; }
-  50% { translate: 14px 20px; rotate: calc(var(--ornament-tilt) + 10deg); scale: 1 1.1; }
-  100% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); scale: 1 1.06; }
+  0% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); }
+  50% { translate: 14px 20px; rotate: calc(var(--ornament-tilt) + 10deg); }
+  100% { translate: 0 -40px; rotate: calc(var(--ornament-tilt) - 18deg); }
 }
 
 @media (max-width: 767px) {
@@ -402,6 +409,7 @@
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow-layer,
   .christmas-ornament,
+  .christmas-site main [data-christmas-lights]::before,
   .christmas-site main [data-christmas-lights]::after {
     animation: none !important;
   }

@@ -24,9 +24,14 @@ export function ChristmasCardLights({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) return;
     let frame = 0;
+    // Guarda o resultado por card para não reler o texto de centenas de cards a cada mudança no DOM
+    const seen = new WeakMap<HTMLElement, string>();
     const mark = () => {
       frame = 0;
       document.querySelectorAll<HTMLElement>(PRODUCT_CARD_SELECTOR).forEach((card) => {
+        const key = card.querySelector('h3')?.textContent || '';
+        if (key && seen.get(card) === key) return;
+        seen.set(card, key);
         const value = lightsFor((card.textContent || '').trim().slice(0, 160));
         if (value) {
           if (card.dataset.christmasLights !== value) card.dataset.christmasLights = value;
@@ -35,15 +40,16 @@ export function ChristmasCardLights({ enabled }: { enabled: boolean }) {
         }
       });
     };
+    // Agrupa rajadas de mudanças no DOM numa única varredura
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(mark);
+      if (!frame) frame = window.setTimeout(mark, 250);
     };
     mark();
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.querySelector('main') || document.body, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
+      if (frame) window.clearTimeout(frame);
       document.querySelectorAll<HTMLElement>('[data-christmas-lights]').forEach((card) => {
         delete card.dataset.christmasLights;
       });
@@ -158,7 +164,8 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
               ['--ornament-tilt' as string]: `${tilts?.[index] ?? 0}deg`,
               width: ornament.size,
               height: ornament.size,
-              filter: ornament.blur ? `blur(${ornament.blur}px)` : undefined,
+              // Sem filter: blur em elemento animado obriga o navegador a redesenhar a bola a cada quadro
+              opacity: ornament.blur ? 0.75 : undefined,
               animationDelay: `${-index * 1.3}s`,
             }}
           >

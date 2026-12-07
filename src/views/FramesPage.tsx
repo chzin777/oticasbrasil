@@ -355,7 +355,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                             <img
                               src={prod.image}
                               alt={prod.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                             <WishlistButton productId={prod.id} className="absolute bottom-2 right-2" />
                             <CompareButton productId={prod.id} className="absolute bottom-2 right-12" />

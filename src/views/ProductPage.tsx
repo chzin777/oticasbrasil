@@ -358,6 +358,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                           <img
                             src={simProduct.image}
                             alt={simProduct.name}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                           <WishlistButton productId={simProduct.id} className="absolute bottom-2 right-2" />
