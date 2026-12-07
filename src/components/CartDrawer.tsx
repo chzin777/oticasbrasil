@@ -1,24 +1,67 @@
-import React from 'react';
-import { OrderItem } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { EyewearProduct, OrderItem } from '../types';
+import { useCatalogProducts } from '../lib/siteStore';
 
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   items: OrderItem[];
   onUpdateQuantity: (id: string, delta: number) => void;
-  onAddAccessory: (name: string, price: number, image: string) => void;
+  onAddSuggestion: (product: EyewearProduct) => void;
+  onOpenProduct: (product: EyewearProduct) => void;
   onCheckout: () => void;
 }
+
+/* Ranking de vendas buscado uma vez por visita */
+let bestSellersCache: string[] | null = null;
+const loadBestSellers = async (): Promise<string[]> => {
+  if (bestSellersCache) return bestSellersCache;
+  try {
+    const response = await fetch('/api/store/best-sellers');
+    if (!response.ok) return [];
+    const data = await response.json() as { products?: { id: string }[] };
+    bestSellersCache = (data.products ?? []).map((p) => p.id);
+    return bestSellersCache;
+  } catch {
+    return [];
+  }
+};
+
+const isInStock = (p: EyewearProduct) => p.stockByStore === undefined || (p.stock ?? 0) > 0;
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
   items,
   onUpdateQuantity,
-  onAddAccessory,
+  onAddSuggestion,
+  onOpenProduct,
   onCheckout
 }) => {
   const total = items.reduce((acc, i) => acc + i.price * i.quantity, 0);
+  const { products } = useCatalogProducts();
+  const [bestSellers, setBestSellers] = useState<string[]>(bestSellersCache ?? []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let alive = true;
+    void loadBestSellers().then((ids) => { if (alive) setBestSellers(ids); });
+    return () => { alive = false; };
+  }, [isOpen]);
+
+  // Só sugere produto ativo, com estoque e que ainda não está na sacola
+  const { suggestion, suggestionIsBestSeller } = useMemo(() => {
+    const inCart = new Set(items.map((i) => i.id));
+    const candidates = products.filter((p) => !inCart.has(p.id) && isInStock(p) && p.price > 0);
+    const byId = new Map(candidates.map((p) => [p.id, p]));
+    const bestSeller = bestSellers.map((id) => byId.get(id)).find(Boolean);
+    if (bestSeller) return { suggestion: bestSeller, suggestionIsBestSeller: true };
+    const newest = [...candidates]
+      .filter((p) => p.activatedAt)
+      .sort((a, b) => (b.activatedAt ?? '').localeCompare(a.activatedAt ?? ''))[0];
+    // Produtos ativados antes de a data ser registrada: usa o último do catálogo
+    return { suggestion: newest ?? candidates[candidates.length - 1] ?? null, suggestionIsBestSeller: false };
+  }, [products, items, bestSellers]);
 
   return (
     <div
@@ -110,45 +153,45 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             ))}
 
-            {/* Suggested Accessory - Optional Add-on (NOT in cart) */}
-            <div className="mt-4 pt-4 border-t border-[#eceef0]">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-[#C4D600] text-[14px]">lightbulb</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#45464f]">
-                  Recomendamos também
-                </span>
-                <span className="text-[9px] font-bold uppercase tracking-wide text-[#4156b8] bg-[#4156b8]/10 px-1.5 py-0.5 rounded">
-                  Não incluso
-                </span>
-              </div>
-              <p className="text-[10px] text-[#6b6e76] mb-2 leading-relaxed">
-                Complemente seu pedido com este kit de cuidados para suas lentes.
-              </p>
-              <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-[#e0e3e5] shadow-sm">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#4156b8] text-[22px]">clean_hands</span>
-                  <div>
-                    <h5 className="text-xs font-bold text-[#061748]">Kit Antiembaçante Zeiss Lens Care</h5>
-                    <span className="text-[11px] text-[#45464f]">Spray 60ml + Microfibra Especial</span>
-                    <span className="block text-[11px] font-bold text-[#061748] mt-0.5">R$ 39,00</span>
-                  </div>
+            {/* Sugestão: o mais vendido da loja; sem vendas, o produto ativado mais recentemente */}
+            {suggestion && (
+              <div className="mt-4 pt-4 border-t border-[#eceef0]">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="material-symbols-outlined text-[#C4D600] text-[14px]">lightbulb</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#45464f]">
+                    {suggestionIsBestSeller ? 'Mais vendido da loja' : 'Novidade na loja'}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAddAccessory(
-                      'Kit Zeiss Lens Care',
-                      39.0,
-                      'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=200&q=80'
-                    )
-                  }
-                  className="bg-[#C4D600] text-[#061748] text-[11px] font-bold px-3 py-1.5 rounded-full hover:bg-[#b3c200] transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                >
-                  <span className="material-symbols-outlined text-[14px]">add</span>
-                  Adicionar à sacola
-                </button>
+                <div className="flex items-center justify-between gap-3 p-3 bg-white rounded-xl border border-[#e0e3e5] shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => { onClose(); onOpenProduct(suggestion); }}
+                    className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                  >
+                    <img
+                      src={suggestion.image}
+                      alt={suggestion.name}
+                      className="w-12 h-12 shrink-0 object-contain bg-white rounded-lg p-0.5 border border-[#c6c5d0]/30"
+                    />
+                    <div className="min-w-0">
+                      <h5 className="text-xs font-bold text-[#061748] truncate">{suggestion.name}</h5>
+                      <span className="block text-[11px] text-[#45464f] truncate">{suggestion.brand}</span>
+                      <span className="block text-[11px] font-bold text-[#061748] mt-0.5">
+                        R$ {suggestion.price.toFixed(2).replace('.', ',')}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAddSuggestion(suggestion)}
+                    className="shrink-0 bg-[#C4D600] text-[#061748] text-[11px] font-bold px-3 py-1.5 rounded-full hover:bg-[#b3c200] transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">add</span>
+                    Adicionar
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Footer */}

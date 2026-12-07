@@ -73,8 +73,7 @@
 .christmas-nav-shell {
   position: relative;
   isolation: isolate;
-  border-bottom: 2px solid #ddc990 !important;
-  background: linear-gradient(180deg, #fffdf6, #fff 56%) !important;
+  /* Fundo e borda padrão do site; o tom dourado destoava da paleta */
   box-shadow: 0 5px 20px #06174816;
 }
 
@@ -324,59 +323,7 @@
   50% { opacity: 0; }
 }
 
-.christmas-site main aside.sticky[class*='bg-white'],
-.christmas-site main [data-christmas-filter-drawer] {
-  border-color: #e5d7b9 !important;
-  box-shadow: 0 8px 26px #06174812;
-}
-
-.christmas-site main .animate-slideInRight {
-  border-left: 1px solid #e5d7b9;
-  background-image: linear-gradient(180deg, #fffdf6, #fff 24%);
-}
-
-.christmas-site main .animate-slideInRight::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 12px;
-  right: 12px;
-  height: 3px;
-  background: linear-gradient(90deg, #C4D600 0 36%, #b8323c 36% 68%, #d3b465 68%);
-}
-
-.christmas-site main [data-christmas-filter-section] {
-  border-color: #eee3cc;
-}
-
-.christmas-site main [data-christmas-filter-section] h3 {
-  color: #061748;
-}
-
-.christmas-site main [data-christmas-filter-section] h3::before {
-  content: '✦';
-  margin-right: 6px;
-  color: #b8323c;
-}
-
-.christmas-site main [data-christmas-checkbox] {
-  border-color: #c9b57e;
-}
-
-.christmas-site main [data-christmas-checkbox][data-checked='true'] {
-  border-color: #C4D600 !important;
-  background: #C4D600 !important;
-  box-shadow: 0 0 0 2px #d9c88855;
-}
-
-.christmas-site main [data-christmas-checkbox][data-checked='true'] > * {
-  color: #061748 !important;
-}
-
-.christmas-site main .sticky[class*='bg-white'] {
-  border-color: #e4d6b8 !important;
-  background-image: linear-gradient(90deg, #fffdf6, #fff 30%, #fffdf6) !important;
-}
+/* Filtros, barra do topo e campos das listagens seguem a paleta padrão do site, sem tons dourados */
 
 .christmas-site main button[class*='bg-[#061748]'],
 .christmas-site main button[class*='bg-[#4156b8]'] {
@@ -392,12 +339,6 @@
   background-image: none !important;
   color: #061748 !important;
   box-shadow: 0 8px 20px #06174840;
-}
-
-.christmas-site main input:focus,
-.christmas-site main select:focus {
-  border-color: #b79449 !important;
-  box-shadow: 0 0 0 3px #d7bd6540;
 }
 
 @keyframes christmas-snowfall {

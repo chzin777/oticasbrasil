@@ -386,6 +386,25 @@ app.get('/api/store/products', async (_req, res, next) => {
   }
 });
 
+/* Ranking de produtos por unidades vendidas (pedidos cancelados não contam); só ids e quantidades */
+app.get('/api/store/best-sellers', async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT oi.product_id, SUM(oi.quantity)::int AS sold
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+        WHERE o.status <> 'canceled'
+        GROUP BY oi.product_id
+        ORDER BY sold DESC
+        LIMIT 20`,
+    );
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ products: rows.map((row) => ({ id: row.product_id, sold: row.sold })) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get('/api/stores', async (_req, res, next) => {
   try {
     const result = await pool.query(

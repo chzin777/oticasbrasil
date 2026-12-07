@@ -1122,7 +1122,12 @@ const syncProductTags = (productId: string, tagIds: string[]) => {
   });
 };
 
-export const saveProduct = (product: EyewearProduct, tagIds?: string[]): boolean => {
+/* Guarda quando o produto passou a ficar ativo: a sugestão da sacola usa o ativado mais recente */
+const stampActivation = (previous: EyewearProduct | undefined, next: EyewearProduct): EyewearProduct =>
+  next.active === true && previous?.active !== true ? { ...next, activatedAt: new Date().toISOString() } : next;
+
+export const saveProduct = (input: EyewearProduct, tagIds?: string[]): boolean => {
+  const product = stampActivation(mergedCatalog().find((p) => p.id === input.id), input);
   if (isCustomProduct(product.id)) {
     data.custom = data.custom.map((p) => (p.id === product.id ? product : p));
   } else {
@@ -1132,7 +1137,8 @@ export const saveProduct = (product: EyewearProduct, tagIds?: string[]): boolean
   return commit();
 };
 
-export const createProduct = (product: EyewearProduct, tagIds?: string[]): boolean => {
+export const createProduct = (input: EyewearProduct, tagIds?: string[]): boolean => {
+  const product = stampActivation(undefined, input);
   data.custom = [...data.custom, product];
   if (tagIds) syncProductTags(product.id, tagIds);
   return commit();
@@ -1181,7 +1187,7 @@ export const setProductsActive = (ids: string[], active: boolean): boolean => {
   ids.forEach((id) => {
     const current = byId.get(id);
     if (!current || (current.active === true) === active) return;
-    const next: EyewearProduct = { ...clone(current), active };
+    const next = stampActivation(current, { ...clone(current), active });
     if (isCustomProduct(id)) {
       data.custom = data.custom.map((p) => (p.id === id ? next : p));
     } else {

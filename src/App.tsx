@@ -667,22 +667,24 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const handleAddAccessory = (name: string, price: number, image: string) => {
-    const accessoryItem: OrderItem = {
-      id: 'accessory-zeiss-lens-care',
-      name,
-      subtitle: 'Acessório de Proteção Óptica',
-      color: 'Standard',
-      size: 'Único',
-      lensType: 'Acessório Especial',
-      price,
-      image,
+  // Sugestão da sacola (mais vendido ou ativado mais recente) entra como item normal
+  const handleAddSuggestion = (product: EyewearProduct) => {
+    const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
+    const suggestionItem: OrderItem = {
+      id: product.id,
+      name: product.name,
+      subtitle: hasCalibre ? `${product.colorName} • Calibre ${product.calibre}` : product.colorName,
+      color: product.colorName,
+      size: product.calibre,
+      lensType: '',
+      price: product.price,
+      image: product.image,
       quantity: 1
     };
     // Clicar de novo soma a quantidade em vez de duplicar a linha na sacola
-    setItems((prev) => prev.some((item) => item.id === accessoryItem.id)
-      ? prev.map((item) => item.id === accessoryItem.id ? { ...item, quantity: item.quantity + 1 } : item)
-      : [...prev, accessoryItem]);
+    setItems((prev) => prev.some((item) => item.id === suggestionItem.id)
+      ? prev.map((item) => item.id === suggestionItem.id ? { ...item, quantity: item.quantity + 1 } : item)
+      : [...prev, suggestionItem]);
   };
 
   return (
@@ -951,7 +953,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onClose={() => setIsCartDrawerOpen(false)}
         items={items}
         onUpdateQuantity={handleUpdateItemQuantity}
-        onAddAccessory={handleAddAccessory}
+        onAddSuggestion={handleAddSuggestion}
+        onOpenProduct={(product) => navigate(`/produto/${product.id}`)}
         onCheckout={() => navigateTo('checkout')}
       />
 

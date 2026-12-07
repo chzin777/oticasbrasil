@@ -101,6 +101,8 @@ export interface EyewearProduct {
   };
   badge?: string;
   active?: boolean;
+  /** Quando o produto foi ativado no painel (ISO); usado para sugerir o ativado mais recente */
+  activatedAt?: string;
 }
 
 export interface OpticalStore {
