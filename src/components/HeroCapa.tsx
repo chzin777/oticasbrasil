@@ -204,7 +204,9 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
                 className="hc-btn hc-btn-ghost hc-btn-christmas-ghost"
                 onClick={() => navigate('/rayban-meta')}
               >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 14c.6-.6 1.3-.9 2-.9s1.4.3 2 .9"/><path d="M3 14 4.5 8.5A2 2 0 0 1 6.4 7H7"/><path d="M21 14l-1.5-5.5A2 2 0 0 0 17.6 7H17"/></svg>
                 Ver Ray-Ban Meta
+                <svg className="hc-btn-christmas-ghost-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </button>
             </div>
             <div className="hc-christmas-proof">

@@ -1029,19 +1029,43 @@
   transform: translateY(-2px);
 }
 
+/* Secundário de Natal: contorno dourado, mesma altura e cantos do primário, sem vidro desfocado */
 .hc-theme-christmas .hc-btn-christmas-ghost {
   min-height: 58px;
+  gap: 0.6rem;
   padding-inline: clamp(1.2rem, 2.2vw, 1.8rem);
-  border: 1px solid #f3eadb77;
+  border: 1.5px solid #e6ca82;
   border-radius: 6px;
-  background: #071b2555;
+  background: #061748b3;
   color: #fffaf0;
-  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px #06174855;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.hc-theme-christmas .hc-btn-christmas-ghost::before {
+  display: none;
+}
+
+.hc-theme-christmas .hc-btn-christmas-ghost svg {
+  color: #e6ca82;
 }
 
 .hc-theme-christmas .hc-btn-christmas-ghost:hover {
-  border-color: #e6ca82;
-  background: #fffaf01c;
+  border-color: #f0d98f;
+  background: #e6ca82;
+  color: #061748;
+  box-shadow: 0 12px 32px #06174880;
+  transform: translateY(-2px);
+}
+
+.hc-theme-christmas .hc-btn-christmas-ghost:hover svg {
+  color: #061748;
+  transform: none;
+}
+
+.hc-theme-christmas .hc-btn-christmas-ghost:hover .hc-btn-christmas-ghost-arrow {
+  transform: translateX(4px);
 }
 
 .hc-christmas-proof {
