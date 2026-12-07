@@ -110,7 +110,7 @@ export const CompareBar: React.FC = () => {
   const products = ids.map((id) => CATALOG_PRODUCTS.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
 
   return (
-    <div className="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl bg-white border border-[#eceef0] rounded-2xl shadow-[0_8px_32px_rgba(6,23,72,0.18)] px-3 py-2.5 flex items-center gap-3">
+    <div className={`fixed ${pathname.startsWith('/produto/') ? 'bottom-[9rem]' : 'bottom-16'} lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl bg-white border border-[#eceef0] rounded-2xl shadow-[0_8px_32px_rgba(6,23,72,0.18)] px-3 py-2.5 flex items-center gap-3`}>
       <div className="flex -space-x-2 shrink-0">
         {products.map((product) => (
           <button

@@ -35,6 +35,11 @@ const accessoryProduct = {
   price: 39,
   image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=200&q=80',
 };
+// Acréscimo por tipo de lente — espelha LENS_OPTIONS em src/data/mockData.ts
+const lensUpcharges = {
+  'Ultra Fina Índice 1.67 Asférica': 220,
+  'Fotossensível Transitions® Gen 8': 380,
+};
 
 if (!process.env.DATABASE_URL || !process.env.MIGRATION_DATABASE_URL) {
   throw new Error('DATABASE_URL e MIGRATION_DATABASE_URL são obrigatórias.');
@@ -1374,17 +1379,22 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     const orderItems = [];
     for (const item of items) {
       const product = products.get(item?.productId);
-      if (!product || product.active !== true || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+      // O kit de acessório oferecido na sacola não passa pela ativação do catálogo
+      const sellable = product && (product.active === true || product.id === accessoryProduct.id);
+      if (!sellable || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
         return jsonError(res, 400, 'Um produto do pedido está indisponível ou inválido.');
       }
-      const price = Number(product.price);
+      const options = item.options && typeof item.options === 'object' ? item.options : {};
+      // Acréscimo da lente escolhida (mesma tabela exibida na loja)
+      const lensExtra = product.id === accessoryProduct.id ? 0 : (lensUpcharges[String(options.lensType || '')] || 0);
+      const price = Number(product.price) + lensExtra;
       if (!Number.isFinite(price) || price < 0) {
         return jsonError(res, 400, 'O preço de um produto está inválido.');
       }
       orderItems.push({
         product,
         quantity: item.quantity,
-        options: item.options && typeof item.options === 'object' ? item.options : {},
+        options,
         unitPrice: Math.round(price * 100) / 100,
       });
     }

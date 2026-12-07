@@ -137,9 +137,9 @@ export const HomePage: React.FC<HomePageProps> = ({
     return Math.round(original * (1 - pct / 100));
   };
 
-  const isFreeShipping = (product: typeof CATALOG_PRODUCTS[number], idx: number) => {
-    if (customFreeShipping[product.id] !== undefined) return customFreeShipping[product.id];
-    return idx % 3 === 0;
+  const isFreeShipping = (product: typeof CATALOG_PRODUCTS[number], _idx: number) => {
+    // A loja não tem regra de frete grátis: o selo só aparece quando definido explicitamente
+    return customFreeShipping[product.id] === true;
   };
 
   /* Modal de edição de produto */
@@ -250,18 +250,14 @@ export const HomePage: React.FC<HomePageProps> = ({
   }) => {
     const defaultPct = Math.round(((original - product.price) / original) * 100);
     const currentPct = customDiscounts[product.id] ?? defaultPct;
-    const isEditing = editingDiscountId === product.id;
+    // Selo só de leitura na loja: visitante não pode editar o desconto exibido
+    const isEditing = false;
 
-    if (original <= product.price && !isEditing) return null;
+    if (original <= product.price) return null;
 
     return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setEditingDiscountId(isEditing ? null : product.id);
-        }}
-        className={`absolute ${freeShipping ? 'top-[2.2rem]' : 'top-3'} left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md cursor-pointer hover:bg-[#b3c400] transition-colors`}
+      <span
+        className={`absolute ${freeShipping ? 'top-[2.2rem]' : 'top-3'} left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md`}
       >
         {isEditing ? (
           <input
@@ -284,7 +280,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         ) : (
           <>-{currentPct}%</>
         )}
-      </button>
+      </span>
     );
   };
 
@@ -411,7 +407,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div ref={row1Ref} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[...CATALOG_PRODUCTS.slice(0, 20), ...CATALOG_PRODUCTS.slice(0, 20)].map((product, idx) => {
               const realIdx = idx % 20;
-              const original = product.originalPrice || Math.round(product.price * 1.25);
+              const original = product.originalPrice || product.price;
               const effectivePrice = getEffectivePrice(product, original);
               const pixPrice = Math.round(effectivePrice * 0.9);
               const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -438,14 +434,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </span>
                     )}
                     <DiscountBadge product={product} original={original} freeShipping={freeShipping} />
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }}
-                      className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer"
-                      title="Editar produto"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                    </button>
                     <img
                       src={product.image}
                       alt={product.name}
@@ -530,7 +518,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div ref={row2Ref} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[...[...CATALOG_PRODUCTS].reverse().slice(0, 20), ...[...CATALOG_PRODUCTS].reverse().slice(0, 20)].map((product, idx) => {
               const realIdx = idx % 20;
-              const original = product.originalPrice || Math.round(product.price * 1.25);
+              const original = product.originalPrice || product.price;
               const effectivePrice = getEffectivePrice(product, original);
               const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
               const freeShipping = isFreeShipping(product, realIdx);
@@ -556,14 +544,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </span>
                     )}
                     <DiscountBadge product={product} original={original} freeShipping={freeShipping} />
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }}
-                      className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer"
-                      title="Editar produto"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                    </button>
                     <img
                       src={product.image}
                       alt={product.name}
@@ -734,7 +714,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div ref={exclusiveRowRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[...CATALOG_PRODUCTS.slice(5, 15), ...CATALOG_PRODUCTS.slice(5, 15)].map((product, idx) => {
               const realIdx = idx % 10;
-              const original = product.originalPrice || Math.round(product.price * 1.25);
+              const original = product.originalPrice || product.price;
               const effectivePrice = getEffectivePrice(product, original);
               const pixPrice = Math.round(effectivePrice * 0.9);
               const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -756,14 +736,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </span>
                     )}
                     <DiscountBadge product={product} original={original} freeShipping={freeShipping} />
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }}
-                      className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer"
-                      title="Editar produto"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                    </button>
                     <img
                       src={product.image}
                       alt={product.name}
@@ -904,7 +876,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div ref={newProductsRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[...CATALOG_PRODUCTS.slice(5, 25), ...CATALOG_PRODUCTS.slice(5, 25)].map((product, idx) => {
             const realIdx = idx % 20;
-            const original = product.originalPrice || Math.round(product.price * 1.25);
+            const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
             const pixPrice = Math.round(effectivePrice * 0.9);
             const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -940,14 +912,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                       -{discountPctNP1}%
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }}
-                    className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer"
-                    title="Editar produto"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                  </button>
                   <img
                     src={product.image}
                     alt={product.name}
@@ -1012,7 +976,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div ref={newProductsRef2} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[...CATALOG_PRODUCTS.slice(10, 30), ...CATALOG_PRODUCTS.slice(10, 30)].map((product, idx) => {
             const realIdx = idx % 20;
-            const original = product.originalPrice || Math.round(product.price * 1.25);
+            const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
             const pixPrice = Math.round(effectivePrice * 0.9);
             const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -1027,7 +991,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {freeShipping && (<span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">Frete Grátis</span>)}
                   {freeShipping && original > effectivePrice && (<span className="absolute top-[2.2rem] left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP2}%</span>)}
                   {!freeShipping && original > effectivePrice && (<span className="absolute top-3 left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP2}%</span>)}
-                  <button type="button" onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }} className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer" title="Editar produto"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
                   <img src={product.image} alt={product.name} className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="p-5 flex flex-col flex-1">
@@ -1064,7 +1027,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div ref={newProductsRef3} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[...CATALOG_PRODUCTS.slice(15, 35), ...CATALOG_PRODUCTS.slice(15, 35)].map((product, idx) => {
             const realIdx = idx % 20;
-            const original = product.originalPrice || Math.round(product.price * 1.25);
+            const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
             const pixPrice = Math.round(effectivePrice * 0.9);
             const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -1079,7 +1042,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {freeShipping && (<span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">Frete Grátis</span>)}
                   {freeShipping && original > effectivePrice && (<span className="absolute top-[2.2rem] left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP3}%</span>)}
                   {!freeShipping && original > effectivePrice && (<span className="absolute top-3 left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP3}%</span>)}
-                  <button type="button" onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }} className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer" title="Editar produto"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
                   <img src={product.image} alt={product.name} className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="p-5 flex flex-col flex-1">
@@ -1116,7 +1078,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div ref={newProductsRef4} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[...CATALOG_PRODUCTS.slice(20, 40), ...CATALOG_PRODUCTS.slice(20, 40)].map((product, idx) => {
             const realIdx = idx % 20;
-            const original = product.originalPrice || Math.round(product.price * 1.25);
+            const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
             const pixPrice = Math.round(effectivePrice * 0.9);
             const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
@@ -1131,7 +1093,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {freeShipping && (<span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">Frete Grátis</span>)}
                   {freeShipping && original > effectivePrice && (<span className="absolute top-[2.2rem] left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP4}%</span>)}
                   {!freeShipping && original > effectivePrice && (<span className="absolute top-3 left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">-{discountPctNP4}%</span>)}
-                  <button type="button" onClick={(e) => { e.stopPropagation(); setEditingProductId(product.id); }} className="absolute bottom-3 right-3 z-20 bg-white/90 hover:bg-[#C4D600] text-[#061748] p-1.5 rounded-full shadow-md transition-all cursor-pointer" title="Editar produto"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
                   <img src={product.image} alt={product.name} className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="p-5 flex flex-col flex-1">
@@ -1159,7 +1120,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {editingProductId && (() => {
         const product = CATALOG_PRODUCTS.find((p) => p.id === editingProductId);
         if (!product) return null;
-        const original = product.originalPrice || Math.round(product.price * 1.25);
+        const original = product.originalPrice || product.price;
         const idx = CATALOG_PRODUCTS.indexOf(product);
         const defaultFreeShipping = idx % 3 === 0;
         return (

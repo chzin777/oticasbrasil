@@ -4,6 +4,7 @@ import { EyewearProduct } from '../types';
 import { WishlistButton } from '../components/WishlistContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
+import { useStoreSettings } from '../lib/storeSettings';
 
 interface LensesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
@@ -46,6 +47,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
 }) => {
   const storeVersion = useSiteData();
   const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts();
+  const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
   const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -315,10 +317,10 @@ export const LensesPage: React.FC<LensesPageProps> = ({
                     className="group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-xl hover:border-[#C4D600]/40 transition-all duration-300 flex flex-col cursor-pointer"
                   >
                     {(() => {
-                      const original = prod.originalPrice || Math.round(prod.price * 1.25);
-                      const pixPrice = Math.round(prod.price * 0.9);
+                      const original = prod.originalPrice || prod.price;
+                      const pixPrice = prod.price * (1 - pixDiscountPercent / 100);
                       const installment = (prod.price / 10).toFixed(2).replace('.', ',');
-                      const freeShipping = index % 3 === 0;
+                      const freeShipping = false;
                       const discountPercent = original > prod.price ? Math.round(((original - prod.price) / original) * 100) : 0;
                       return (
                         <>

@@ -1,4 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from '../lib/navigation';
+import { useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
 import { LENS_OPTIONS } from '../data/mockData';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
@@ -35,9 +37,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const similarRef = useRef<HTMLDivElement>(null);
   const isScrollingProgrammatically = useRef(false);
 
-  const similarProducts = CATALOG_PRODUCTS.filter(
+  const navigate = useNavigate();
+  const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
+  // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
+  const similarProducts = useMemo(() => CATALOG_PRODUCTS.filter(
     (p) => p.active === true && p.brand === product.brand && p.id !== product.id
-  ).slice(0, 20);
+  ).slice(0, 20), [product.brand, product.id, CATALOG_PRODUCTS.length]);
 
   // Infinite scroll: use fixed card dimensions to avoid layout-dependent jumps
   useEffect(() => {
@@ -101,7 +106,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
   const totalPrice = product.price + selectedLens.includedPrice;
-  const pixPrice = totalPrice * 0.95;
+  const pixPrice = totalPrice * (1 - pixDiscountPercent / 100);
+  // Produtos do ERP chegam com "N/A" nos campos técnicos: não exibe valores vazios
+  const hasValue = (value?: string) => !!value && value.trim() !== '' && value.trim().toUpperCase() !== 'N/A';
+  const calibreOptions = (product.availableCalibres || []).filter(hasValue);
+  const itemSubtitle = [selectedColor.name, selectedCalibre].filter(hasValue).join(' • ');
 
   // Título, descrição, link canônico e dados estruturados vêm do servidor (app/produto/[slug]/page.tsx)
   const reviewData = useProductReviews(product.id);
@@ -112,7 +121,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     const item: OrderItem = {
       id: product.id,
       name: product.name,
-      subtitle: `${selectedColor.name} • ${selectedCalibre}`,
+      subtitle: itemSubtitle,
       color: selectedColor.name,
       size: selectedCalibre,
       lensType: selectedLens.name,
@@ -128,13 +137,17 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       {/* Breadcrumb */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 py-4">
         <nav className="text-xs text-[#767680] flex items-center gap-1.5">
-          <span className="hover:text-[#061748] cursor-pointer">Início</span>
+          <button type="button" onClick={() => navigate('/')} className="hover:text-[#061748] cursor-pointer">Início</button>
           <span>/</span>
-          <span className="hover:text-[#061748] cursor-pointer">Coleções</span>
+          <button
+            type="button"
+            onClick={() => navigate(product.category === 'oculos-de-sol' ? '/oculos-de-sol' : product.category === 'lentes-de-grau' ? '/lentes-de-grau' : '/armacoes')}
+            className="hover:text-[#061748] cursor-pointer"
+          >
+            {product.category === 'oculos-de-sol' ? 'Óculos de Sol' : product.category === 'lentes-de-grau' ? 'Lentes de Grau' : 'Armações'}
+          </button>
           <span>/</span>
-          <span className="hover:text-[#061748] cursor-pointer">Armações em Titânio</span>
-          <span>/</span>
-          <span className="text-[#061748] font-bold">{product.name}</span>
+          <span className="text-[#061748] font-bold truncate min-w-0">{product.name}</span>
         </nav>
       </div>
 
@@ -225,17 +238,21 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             </div>
 
             {/* Info Cards Row - Below Images */}
-            <div className="grid grid-cols-3 gap-3 mt-2">
-              <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
-                <span className="material-symbols-outlined text-[#4156b8] text-[24px]">precision_manufacturing</span>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Material</span>
-                <span className="text-xs font-bold text-[#061748]">{product.material.split(' ')[0]}</span>
-              </div>
-              <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
-                <span className="material-symbols-outlined text-[#4156b8] text-[24px]">scale</span>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Peso</span>
-                <span className="text-xs font-bold text-[#061748]">{product.specs.weight}</span>
-              </div>
+            <div className={`grid gap-3 mt-2 ${[hasValue(product.material), hasValue(product.specs?.weight)].filter(Boolean).length === 2 ? 'grid-cols-3' : [hasValue(product.material), hasValue(product.specs?.weight)].some(Boolean) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {hasValue(product.material) && (
+                <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
+                  <span className="material-symbols-outlined text-[#4156b8] text-[24px]">precision_manufacturing</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Material</span>
+                  <span className="text-xs font-bold text-[#061748]">{product.material.split(' ')[0]}</span>
+                </div>
+              )}
+              {hasValue(product.specs?.weight) && (
+                <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
+                  <span className="material-symbols-outlined text-[#4156b8] text-[24px]">scale</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Peso</span>
+                  <span className="text-xs font-bold text-[#061748]">{product.specs.weight}</span>
+                </div>
+              )}
               <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
                 <span className="material-symbols-outlined text-[#4156b8] text-[24px]">verified</span>
                 <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Garantia</span>
@@ -270,7 +287,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   { label: 'Peso', value: product.specs.weight, icon: 'scale' },
                   { label: 'Dobradiça', value: product.specs.hingeType, icon: 'settings_motion_mode' },
                   { label: 'Origem', value: product.specs.origin, icon: 'public' },
-                ].map((spec) => (
+                ].filter((spec) => hasValue(spec.value)).map((spec) => (
                   <div
                     key={spec.label}
                     className="bg-white p-3 rounded-xl border border-[#eceef0] hover:border-[#c6c5d0] transition-colors flex flex-col gap-1 group"
@@ -318,9 +335,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
                 <div ref={similarRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => {
-                    const original = simProduct.originalPrice || Math.round(simProduct.price * 1.25);
+                    const original = simProduct.originalPrice || simProduct.price;
+                    const simPixPrice = simProduct.price * (1 - pixDiscountPercent / 100);
                     const installment = (simProduct.price / 10).toFixed(2).replace('.', ',');
-                    const freeShipping = idx % 3 === 0;
+                    const freeShipping = false;
                     return (
                       <div
                         key={`similar-${simProduct.id}-${idx}`}
@@ -358,7 +376,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                               <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
                             )}
                             <div className="flex items-baseline gap-1.5">
-                              <span className="text-lg font-black text-[#061748]">R$ {simProduct.price.toFixed(2).replace('.', ',')}</span>
+                              <span className="text-lg font-black text-[#061748]">R$ {simPixPrice.toFixed(2).replace('.', ',')}</span>
                               <span className="text-[10px] text-[#45464f]">à vista no PIX</span>
                             </div>
                             <p className="text-[11px] text-[#4156b8] font-semibold">
@@ -377,7 +395,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                                 onClick={(e) => { e.stopPropagation(); onSelectProduct?.(simProduct); }}
                                 className="flex-1 border border-[#061748] text-[#061748] text-xs font-bold py-2.5 rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
                               >
-                                + Carrinho
+                                Ver detalhes
                               </button>
                             </div>
                           </div>
@@ -423,9 +441,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   </span>
                   <span className="text-xs font-bold text-[#061748]/70">no Pix</span>
                 </div>
-                <span className="shrink-0 text-[11px] font-black text-[#061748] bg-[#C4D600] px-2 py-1 rounded-md">
-                  5% OFF
-                </span>
+                {pixDiscountPercent > 0 && (
+                  <span className="shrink-0 text-[11px] font-black text-[#061748] bg-[#C4D600] px-2 py-1 rounded-md">
+                    {pixDiscountPercent}% OFF
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#45464f]">
                 ou <strong className="text-[#061748]">10x de R$ {(totalPrice / 10).toFixed(2).replace('.', ',')}</strong> sem juros
@@ -459,6 +479,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </div>
               </div>
 
+              {calibreOptions.length > 0 && (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Calibre</span>
@@ -470,8 +491,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                     Guia de medidas
                   </button>
                 </div>
-                <div className="flex gap-1.5">
-                  {product.availableCalibres?.map((cal) => (
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {calibreOptions.map((cal) => (
                     <button
                       key={cal}
                       type="button"
@@ -487,6 +508,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   ))}
                 </div>
               </div>
+              )}
             </div>
 
             {/* Lens Type Selector */}

@@ -85,7 +85,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const { payment } = useStoreSettings();
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const baseSubtotalAfterCoupon = Math.max(0, subtotal - couponDiscount);
+  // Inclui o desconto automático, como no resumo do pedido e no valor cobrado
+  const baseSubtotalAfterCoupon = Math.max(0, subtotal - couponDiscount - (policyDiscount || 0));
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterCoupon * (payment.pix.discountPercent / 100) : 0;
   const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount;
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 
@@ -11,13 +11,26 @@ interface SearchModalProps {
 export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSelectProduct }) => {
   const [query, setQuery] = useState('');
 
+  // Esc fecha a busca
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const filtered = CATALOG_PRODUCTS.filter((p) => p.active === true && (
-    p.name.toLowerCase().includes(query.toLowerCase()) ||
-    p.material.toLowerCase().includes(query.toLowerCase()) ||
-    p.shape.toLowerCase().includes(query.toLowerCase())
-  ));
+  // Busca sem acento/maiúscula, também por marca e código; limita a lista para não travar com o catálogo inteiro
+  const normalize = (value?: string) => (value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const filtered = CATALOG_PRODUCTS.filter((p) => {
+    if (p.active !== true) return false;
+    const haystack = normalize([p.name, p.brand, p.id, p.material, p.shape, p.colorName].join(' '));
+    return terms.every((term) => haystack.includes(term));
+  }).slice(0, 50);
+  const describe = (p: EyewearProduct) => [p.brand, p.material, p.shape]
+    .filter((v) => v && v.toUpperCase() !== 'N/A').join(' • ');
 
   return (
     <div
@@ -59,7 +72,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
         <div className="p-3 sm:p-4 max-h-[min(20rem,calc(100dvh-8rem))] overflow-y-auto flex flex-col gap-2">
           {filtered.length === 0 ? (
             <div className="text-center py-8 text-xs text-[#45464f]">
-              Nenhuma armação encontrada para &ldquo;{query}&rdquo;.
+              {query.trim() ? <>Nenhum produto encontrado para &ldquo;{query}&rdquo;.</> : 'Nenhum produto disponível no momento.'}
             </div>
           ) : (
             filtered.map((prod) => (
@@ -79,7 +92,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-bold text-[#061748] truncate">{prod.name}</h4>
                   <span className="text-[11px] text-[#45464f] block truncate">
-                    {prod.material} • {prod.shape}
+                    {describe(prod)}
                   </span>
                 </div>
                 <span className="text-xs font-bold text-[#061748]">

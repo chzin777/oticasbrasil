@@ -32,7 +32,8 @@ import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { SpecialistChat } from './components/SpecialistChat';
 import { useStoreSettings } from './lib/storeSettings';
-import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus } from './lib/siteStore';
+import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts } from './lib/siteStore';
+import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
 import { ChristmasCardLights, ChristmasOrnaments } from './components/ChristmasTheme';
@@ -97,14 +98,24 @@ function ProductPageRoute({
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
 }) {
   const { slug } = useParams<{ slug: string }>();
-  const product = CATALOG_PRODUCTS.find(p => p.id === slug && p.active === true);
+  // Assina o catálogo: no acesso direto ao link o produto só existe depois que a API responde
+  const { products, loading, error } = useCatalogProducts();
+  const rawSlug = slug || '';
+  let productId = rawSlug;
+  try { productId = decodeURIComponent(rawSlug); } catch { /* slug já decodificado */ }
+  const product = products.find(p => p.id === productId || p.id === rawSlug)
+    || CATALOG_PRODUCTS.find(p => (p.id === productId || p.id === rawSlug) && p.active === true);
 
   if (!product) {
-    return <div className="pt-40 text-center text-xl">Produto não encontrado.</div>;
+    if (loading || (products.length === 0 && !error)) {
+      return <div className="py-32 text-center text-sm font-semibold text-[#4156b8]">Carregando produto...</div>;
+    }
+    return <div className="py-32 text-center text-xl text-[#061748]">Produto não encontrado.</div>;
   }
 
   return (
     <ProductPage
+      key={product.id}
       product={product}
       onGoToCheckout={onGoToCheckout}
       onOpenLensGuide={onOpenLensGuide}
@@ -270,14 +281,16 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         if (!product) return [];
         const color = cartItem.options?.color || product.colorName || 'Padrão';
         const size = cartItem.options?.size || product.calibre || 'Único';
+        const lensType = cartItem.options?.lensType || 'Sem personalização';
+        const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
         return [{
           id: product.id,
           name: product.name,
-          subtitle: `${color} • Calibre ${size}`,
+          subtitle: size && size !== 'N/A' ? `${color} • Calibre ${size}` : color,
           color,
           size,
-          lensType: cartItem.options?.lensType || 'Sem personalização',
-          price: Number(product.price),
+          lensType,
+          price: Number(product.price) + lensExtra,
           image: product.image,
           quantity: cartItem.quantity,
         }];
@@ -570,14 +583,17 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       redirectToLoginWithTransition();
       return;
     }
+    // Mesmo acréscimo da lente cobrado pelo servidor (antes o valor da lente era ignorado aqui)
+    const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
+    const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
     const newItem: OrderItem = {
       id: product.id,
       name: product.name,
-      subtitle: `${product.colorName} • Calibre ${product.calibre}`,
+      subtitle: hasCalibre ? `${product.colorName} • Calibre ${product.calibre}` : product.colorName,
       color: product.colorName,
       size: product.calibre,
       lensType: lensType,
-      price: product.price,
+      price: product.price + lensExtra,
       image: product.image,
       quantity: 1
     };
@@ -620,7 +636,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       image,
       quantity: 1
     };
-    setItems((prev) => [...prev, accessoryItem]);
+    // Clicar de novo soma a quantidade em vez de duplicar a linha na sacola
+    setItems((prev) => prev.some((item) => item.id === accessoryItem.id)
+      ? prev.map((item) => item.id === accessoryItem.id ? { ...item, quantity: item.quantity + 1 } : item)
+      : [...prev, accessoryItem]);
   };
 
   return (
@@ -909,7 +928,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       {!isSpecialistChatOpen && (
         <button
           onClick={() => setIsSpecialistChatOpen(true)}
-          className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group"
+          className={`fixed ${currentPage === 'product' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}
           aria-label="Falar com um especialista"
         >
           <span className="material-symbols-outlined text-[18px] text-[#dbee2c] group-hover:animate-pulse">support_agent</span>

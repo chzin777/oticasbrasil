@@ -48,11 +48,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {items.reduce((acc, i) => acc + i.quantity, 0)}
               </span>
             </div>
-            <button onClick={onClose} className="text-white hover:opacity-80 cursor-pointer">✕</button>
+            <button onClick={onClose} aria-label="Fechar sacola" className="text-white hover:opacity-80 cursor-pointer">✕</button>
           </div>
 
           {/* Items list */}
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
+            {items.length === 0 && (
+              <div className="flex flex-col items-center text-center gap-2 py-10 text-[#45464f]">
+                <span className="material-symbols-outlined text-[40px] text-[#c6c5d0]">shopping_bag</span>
+                <p className="text-sm font-bold text-[#061748]">Sua sacola está vazia</p>
+                <p className="text-xs">Escolha um produto para continuar.</p>
+              </div>
+            )}
             {items.map((item) => (
               <div
                 key={item.id}
@@ -143,7 +150,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClose();
                 onCheckout();
               }}
-              className="w-full bg-[#dbee2c] text-[#061748] text-sm font-extrabold py-3.5 rounded-full hover:brightness-95 transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              disabled={items.length === 0}
+              className="w-full bg-[#dbee2c] text-[#061748] text-sm font-extrabold py-3.5 rounded-full hover:brightness-95 transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span>Finalizar Compra</span>
               <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
