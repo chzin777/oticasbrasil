@@ -4,7 +4,9 @@ import { useToast } from '../../components/ToastContext';
 import { EyewearProduct } from '../../types';
 import {
   getHomeLists,
+  HOME_LIST_PLACEMENTS,
   HOME_LIST_SOURCES,
+  HomeListPlacement,
   HomeListSource,
   HomeProductList,
   resolveHomeList,
@@ -44,6 +46,7 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
       productIds: [],
       limit: 20,
       active: true,
+      placement: selected?.placement ?? 'featured',
     };
     setLists((current) => [...current, list]);
     setSelectedId(list.id);
@@ -97,6 +100,9 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                   <p className="text-[11px] text-[#7b8497]">
                     {list.active ? 'Visível' : 'Oculta'} · {list.source === 'manual' ? `${list.productIds.length} produtos` : 'automática'}
                   </p>
+                  <p className="truncate text-[11px] text-[#4156b8]">
+                    {HOME_LIST_PLACEMENTS.find((p) => p.value === list.placement)?.label.split(' (')[0]}
+                  </p>
                 </button>
                 <button type="button" aria-label="Subir" disabled={index === 0} onClick={() => setLists((c) => move(c, index, -1))} className="rounded p-1 text-[#596276] hover:bg-[#eef1fb] disabled:opacity-30 cursor-pointer">
                   <span className="material-symbols-outlined text-[18px]">arrow_upward</span>
@@ -124,6 +130,13 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                     value={selected.source}
                     onChange={(value) => update(selected.id, { source: value as HomeListSource })}
                     options={HOME_LIST_SOURCES.map((s) => ({ value: s.value, label: s.label }))}
+                  />
+                </Field>
+                <Field label="Onde aparece na home" className="sm:col-span-2">
+                  <CustomSelect
+                    value={selected.placement}
+                    onChange={(value) => update(selected.id, { placement: value as HomeListPlacement })}
+                    options={HOME_LIST_PLACEMENTS.map((p) => ({ value: p.value, label: p.label }))}
                   />
                 </Field>
                 <Field label="Subtítulo (opcional)" className="sm:col-span-2">

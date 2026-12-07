@@ -8,6 +8,8 @@ interface HomeShelfProps {
   pixDiscountPercent: number;
   onSelectProduct: (product: EyewearProduct) => void;
   onGoToCheckoutWithProduct: (product: EyewearProduct) => void;
+  /** section = título grande centralizado; row = fileira dentro de uma seção (título pequeno à esquerda) */
+  variant?: 'section' | 'row';
 }
 
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
@@ -20,6 +22,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   pixDiscountPercent,
   onSelectProduct,
   onGoToCheckoutWithProduct,
+  variant = 'section',
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -43,15 +46,25 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   };
 
   if (products.length === 0) return null;
+  const isRow = variant === 'row';
 
   return (
     // w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos
     <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
-      <div className="mb-8 flex flex-col items-center text-center gap-2">
-        <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">{list.title}</h2>
-        {list.subtitle && <p className="text-xs text-[#45464f] max-w-2xl">{list.subtitle}</p>}
+      <div className={isRow ? 'mb-4 flex flex-wrap items-center justify-between gap-3' : 'mb-8 flex flex-col items-center text-center gap-2'}>
+        {isRow ? (
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">{list.title}</h3>
+            {list.subtitle && <p className="text-xs text-[#45464f] mt-1">{list.subtitle}</p>}
+          </div>
+        ) : (
+          <>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">{list.title}</h2>
+            {list.subtitle && <p className="text-xs text-[#45464f] max-w-2xl">{list.subtitle}</p>}
+          </>
+        )}
         {overflowing && (
-          <div className="mt-2 flex items-center gap-1">
+          <div className={`flex items-center gap-1${isRow ? '' : ' mt-2'}`}>
             <button
               type="button"
               onClick={() => scroll('left')}

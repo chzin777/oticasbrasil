@@ -202,38 +202,66 @@ export interface DiscountPolicy {
 }
 
 /* Vitrines da home: cada lista vira uma seção de produtos na página inicial */
-export type HomeListSource = 'manual' | 'all' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
+export type HomeListSource = 'manual' | 'all' | 'discounted' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
+
+/** Onde a vitrine aparece na home: cada lugar é uma seção que pode ser reordenada no editor de páginas */
+export type HomeListPlacement = 'featured' | 'exclusive' | 'collection';
 
 export interface HomeProductList {
   id: string;
   title: string;
   subtitle: string;
-  /** manual = produtos escolhidos a dedo; demais = automático pela categoria */
+  /** manual = produtos escolhidos a dedo; demais = automático */
   source: HomeListSource;
   productIds: string[];
   limit: number;
   active: boolean;
+  placement: HomeListPlacement;
 }
 
 export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
   { value: 'manual', label: 'Produtos escolhidos a dedo' },
   { value: 'all', label: 'Automático: todos os produtos ativos' },
+  { value: 'discounted', label: 'Automático: produtos em promoção' },
   { value: 'armacoes', label: 'Automático: armações' },
   { value: 'oculos-de-sol', label: 'Automático: óculos de sol' },
   { value: 'lentes-de-grau', label: 'Automático: lentes de grau' },
   { value: 'rayban-meta', label: 'Automático: Ray-Ban Meta' },
 ];
 
+export const HOME_LIST_PLACEMENTS: { value: HomeListPlacement; label: string }[] = [
+  { value: 'featured', label: 'Destaques (logo após o banner)' },
+  { value: 'exclusive', label: 'Linha exclusiva (após "Por que escolher a gente?")' },
+  { value: 'collection', label: 'Explore a coleção (fim da página)' },
+];
+
+const defaultList = (list: Omit<HomeProductList, 'productIds' | 'active'>): HomeProductList => ({
+  ...list,
+  productIds: [],
+  active: true,
+});
+
 export const DEFAULT_HOME_LISTS: HomeProductList[] = [
-  {
+  defaultList({
     id: 'mais-desejados',
     title: 'Os Mais Desejados do Momento',
     subtitle: 'As peças que estão conquistando nossos clientes, com estilo, conforto e qualidade em alta demanda.',
     source: 'all',
-    productIds: [],
     limit: 20,
-    active: true,
-  },
+    placement: 'featured',
+  }),
+  defaultList({
+    id: 'linha-exclusiva',
+    title: 'Conheça a Linha Exclusiva',
+    subtitle: 'Peças selecionadas com design autoral e acabamento premium para quem busca algo único.',
+    source: 'all',
+    limit: 10,
+    placement: 'exclusive',
+  }),
+  defaultList({ id: 'novidades-da-semana', title: 'Novidades da Semana', subtitle: '', source: 'all', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'mais-vendidos', title: 'Mais Vendidos', subtitle: '', source: 'armacoes', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'lancamentos', title: 'Lançamentos', subtitle: '', source: 'oculos-de-sol', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'ofertas-especiais', title: 'Ofertas Especiais', subtitle: '', source: 'discounted', limit: 20, placement: 'collection' }),
 ];
 
 interface StoredData {
@@ -247,6 +275,8 @@ interface StoredData {
   config: SiteConfig;
   /** null = ainda não personalizado no painel (usa DEFAULT_HOME_LISTS) */
   homeLists: HomeProductList[] | null;
+  /** Vitrines padrão que o painel já conhece: as que faltarem aqui são acrescentadas (as excluídas pelo usuário não voltam) */
+  homeListSeeds: string[];
 }
 
 const DEFAULT_CONFIG: SiteConfig = {
@@ -277,11 +307,13 @@ const emptyData = (): StoredData => ({
   pageEditor: defaultPageEditorConfig(),
   config: clone(DEFAULT_CONFIG),
   homeLists: null,
+  homeListSeeds: [],
 });
 
 const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
   if (!Array.isArray(value)) return null;
   const sources = HOME_LIST_SOURCES.map((s) => s.value);
+  const placements = HOME_LIST_PLACEMENTS.map((p) => p.value);
   const ids = new Set<string>();
   return value.flatMap((item): HomeProductList[] => {
     if (!item || typeof item !== 'object') return [];
@@ -296,6 +328,7 @@ const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
       productIds: normalizeStringList(list.productIds).slice(0, 60),
       limit: Math.min(40, Math.max(1, Math.round(Number(list.limit) || 20))),
       active: list.active !== false,
+      placement: placements.includes(list.placement as HomeListPlacement) ? list.placement as HomeListPlacement : 'featured',
     }];
   });
 };
@@ -657,6 +690,7 @@ const load = (): StoredData => {
         : base.discountPolicies,
       coupons: parsed.coupons ?? null,
       homeLists: normalizeHomeLists(parsed.homeLists),
+      homeListSeeds: normalizeStringList(parsed.homeListSeeds),
       pageEditor: normalizePageEditorConfig(parsed.pageEditor),
       config: {
         announcements: { ...base.config.announcements, ...(parsed.config?.announcements ?? {}) },
@@ -746,10 +780,19 @@ export const useSiteData = () => useSyncExternalStore(subscribe, () => version);
 
 export const getPageEditorConfig = (): PageEditorConfig => data.pageEditor;
 
-export const getHomeLists = (): HomeProductList[] => clone(data.homeLists ?? DEFAULT_HOME_LISTS);
+export const getHomeLists = (): HomeProductList[] => {
+  if (!data.homeLists) return clone(DEFAULT_HOME_LISTS);
+  // Vitrines padrão criadas depois que o painel já tinha salvo as listas entram no fim do seu lugar
+  // "mais-desejados" já existia quando as vitrines foram criadas: se não está salva, foi excluída
+  const seeds = new Set([...data.homeListSeeds, 'mais-desejados']);
+  const known = new Set(data.homeLists.map((list) => list.id));
+  const missing = DEFAULT_HOME_LISTS.filter((list) => !seeds.has(list.id) && !known.has(list.id));
+  return clone([...data.homeLists, ...missing]);
+};
 
 export const saveHomeLists = (lists: HomeProductList[]): boolean => {
   data.homeLists = normalizeHomeLists(lists) ?? [];
+  data.homeListSeeds = DEFAULT_HOME_LISTS.map((list) => list.id);
   return commit();
 };
 
@@ -760,7 +803,8 @@ export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearPr
     return list.productIds.map((id) => byId.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, list.limit);
   }
   return activeProducts
-    .filter((p) => list.source === 'all' || p.category === list.source)
+    .filter((p) => list.source === 'all'
+      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source))
     .slice(0, list.limit);
 };
 
