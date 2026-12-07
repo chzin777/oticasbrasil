@@ -22,7 +22,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 overflow-hidden ${
+      // A visibilidade espera os 300ms da animação: antes ficava invisível na hora e a sacola sumia sem deslizar
+      className={`fixed inset-0 z-50 overflow-hidden transition-[visibility] duration-300 ${
         isOpen ? 'visible' : 'invisible pointer-events-none'
       }`}
     >
