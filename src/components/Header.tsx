@@ -200,18 +200,29 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Header Navigation Bar */}
-      <div className={`h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
+      <div className={`h-[4.5rem] sm:h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
         {christmasEnabled && <ChristmasNavLights />}
         <div className="relative z-[1] max-w-[1440px] h-full mx-auto px-3 sm:px-5 lg:px-8 xl:px-12 flex items-center justify-between gap-2 sm:gap-4 xl:gap-6">
 
-          {/* Logo Branding */}
+          {/* Menu do celular à esquerda, como nos apps */}
+          <button
+            type="button"
+            aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className="flex xl:hidden shrink-0 w-10 h-10 -ml-1 rounded-full items-center justify-center text-[#061748] hover:bg-[#eceef0] cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[26px]">menu</span>
+          </button>
+
+          {/* Logo: a imagem é bem larga (9:1); no celular ocupa todo o espaço livre para não ficar minúscula */}
           <div
             onClick={() => onNavigate('home')}
-            className="flex items-center gap-2 cursor-pointer group"
+            className="flex min-w-0 flex-1 xl:flex-none items-center cursor-pointer group"
           >
             <img
               alt="Óticas Brasil Logo"
-              className="h-10 max-w-[150px] sm:h-11 sm:max-w-none md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-auto w-full max-w-[290px] max-h-9 object-contain object-left sm:h-11 sm:max-h-none sm:w-auto sm:max-w-none md:h-12 transition-transform group-hover:scale-105"
               src="/logos/logo-blue.png"
             />
           </div>
@@ -295,18 +306,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Quick Actions */}
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             <button
-              type="button"
-              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              className="flex xl:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-full items-center justify-center text-[#45464f] hover:bg-[#eceef0] cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[22px]">{mobileMenuOpen ? 'close' : 'menu'}</span>
-            </button>
-            <button
               onClick={onOpenSearch}
               aria-label="Buscar"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
+              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[22px]">search</span>
             </button>
@@ -316,7 +318,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   aria-label="Lista de Desejos"
                   onClick={onOpenWishlist}
-                  className="relative hidden min-[380px]:flex w-9 h-9 sm:w-10 sm:h-10 rounded-full items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
+                  className="relative hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[22px]">favorite</span>
                   <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#061748] text-white text-[10px] leading-none flex items-center justify-center font-bold">
@@ -327,7 +329,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   onClick={onOpenCart}
                   aria-label="Sacola de Compras"
-                  className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
+                  className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#061748] sm:text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[22px]">shopping_bag</span>
                   <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#dbee2c] text-[#061748] text-[11px] font-bold leading-none flex items-center justify-center shadow-sm">
@@ -335,6 +337,17 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </button>
               </>
+            ) : null}
+
+            {!userName ? (
+              <button
+                type="button"
+                onClick={() => window.location.href = '/login'}
+                aria-label="Entrar ou cadastrar"
+                className="flex sm:hidden w-10 h-10 rounded-full items-center justify-center text-[#061748] hover:bg-[#eceef0] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[26px]">account_circle</span>
+              </button>
             ) : null}
 
             {!userName ? (
@@ -432,6 +445,7 @@ export const Header: React.FC<HeaderProps> = ({
         onNavigate={onNavigate}
         onOpenCatalog={onOpenCatalog}
         onOpenStores={onOpenStores}
+        onOpenSearch={onOpenSearch}
         onOpenCart={onOpenCart}
         onOpenProfile={onOpenProfile}
         onOpenWishlist={onOpenWishlist}
@@ -455,6 +469,7 @@ interface MobileMenuProps {
   onNavigate: (page: AppPage) => void;
   onOpenCatalog?: (category: CatalogCategory) => void;
   onOpenStores?: () => void;
+  onOpenSearch?: () => void;
   onOpenCart?: () => void;
   onOpenProfile?: () => void;
   onOpenWishlist?: () => void;
@@ -464,7 +479,7 @@ interface MobileMenuProps {
 /* Gaveta do menu no celular: logo grande, acesso à conta e navegação em itens grandes para o dedo */
 const MobileMenu: React.FC<MobileMenuProps> = ({
   open, onClose, userName, cartCount, wishlistCount, showFrames, currentPage, activeCategory, isStoresActive,
-  onNavigate, onOpenCatalog, onOpenStores, onOpenCart, onOpenProfile, onOpenWishlist, onLogout,
+  onNavigate, onOpenCatalog, onOpenStores, onOpenSearch, onOpenCart, onOpenProfile, onOpenWishlist, onLogout,
 }) => {
   const go = (action?: () => void) => () => { onClose(); action?.(); };
   const initials = userName ? userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : '';
@@ -508,6 +523,16 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          {/* Busca (no celular a lupa saiu do header para a logo caber grande) */}
+          <button
+            type="button"
+            onClick={go(onOpenSearch)}
+            className="mb-4 w-full h-12 flex items-center gap-3 rounded-full border border-[#e0e3e5] bg-[#f7f9fb] px-4 text-left text-sm text-[#767680] cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[22px] text-[#45464f]">search</span>
+            Buscar óculos, marcas...
+          </button>
+
           {/* Conta */}
           {userName ? (
             <button

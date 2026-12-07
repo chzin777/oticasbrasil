@@ -128,10 +128,14 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-[#c6c5d0]/30 max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col">
+    // No celular abre como folha que sobe do rodapé, ocupando quase a tela toda
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white w-full max-w-3xl rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-[#c6c5d0]/30 h-[92dvh] sm:h-auto sm:max-h-[90vh] flex flex-col"
+      >
         {/* Header */}
-        <div className="bg-[#061748] text-white p-4 sm:p-6 flex items-center justify-between gap-3">
+        <div className="bg-[#061748] text-white px-5 py-4 sm:p-6 flex items-center justify-between gap-3">
           <div>
             <span className="text-[10px] uppercase font-bold tracking-widest text-[#dbee2c]">
               Atendimento Presencial
@@ -140,7 +144,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer transition-colors"
+            className="w-10 h-10 shrink-0 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-lg cursor-pointer transition-colors"
             aria-label="Fechar"
           >
             ✕
@@ -149,7 +153,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
 
         {/* Search + Geo */}
         <div className="p-4 sm:px-6 sm:pt-5 pb-2 flex flex-col gap-3 border-b border-[#e0e3e5]">
-          <p className="text-xs text-[#45464f]">
+          <p className="hidden sm:block text-xs text-[#45464f]">
             Visite nossas unidades para ajuste anatômico gratuito da sua armação, medição digital de DNP por vídeo-computação e consultoria com ópticos diplomados.
           </p>
 
@@ -264,10 +268,10 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
         </div>
 
         {/* Footer */}
-        <div className="p-3 sm:p-4 bg-[#f2f4f6] border-t border-[#e0e3e5] flex justify-end">
+        <div className="px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 bg-[#f2f4f6] border-t border-[#e0e3e5] flex justify-end">
           <button
             onClick={onClose}
-            className="bg-[#061748] text-white text-xs font-bold px-5 py-2 rounded-full cursor-pointer hover:brightness-125 transition-all"
+            className="w-full sm:w-auto bg-[#061748] text-white text-sm sm:text-xs font-bold px-5 py-3 sm:py-2 rounded-full cursor-pointer hover:brightness-125 transition-all"
           >
             Fechar
           </button>
