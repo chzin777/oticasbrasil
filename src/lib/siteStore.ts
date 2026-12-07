@@ -281,8 +281,8 @@ interface StoredData {
 
 const DEFAULT_CONFIG: SiteConfig = {
   announcements: {
-    default: ['10x sem juros', 'Frete grátis acima de R$ 299,00'],
-    blackfriday: ['BLACK FRIDAY', '10x sem juros', 'Frete grátis acima de R$ 299,00'],
+    default: ['10x sem juros', 'Retire em uma de nossas lojas'],
+    blackfriday: ['BLACK FRIDAY', '10x sem juros', 'Retire em uma de nossas lojas'],
   },
   hero: { default: {}, blackfriday: {} },
   images: {
