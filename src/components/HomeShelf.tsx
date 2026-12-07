@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
-import { WishlistButton } from './WishlistContext';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -46,7 +45,8 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   if (products.length === 0) return null;
 
   return (
-    <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
+    // w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos
+    <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
       <div className="mb-8 flex flex-col items-center text-center gap-2">
         <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">{list.title}</h2>
         {list.subtitle && <p className="text-xs text-[#45464f] max-w-2xl">{list.subtitle}</p>}
@@ -98,7 +98,6 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
                   decoding="async"
                   className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
                 />
-                <WishlistButton productId={product.id} className="absolute bottom-2 right-2" />
               </div>
               <div className="p-5 flex flex-col flex-1">
                 <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>
@@ -131,7 +130,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
                       aria-label={`Ver ${product.name}`}
                       className="flex items-center justify-center p-3 border border-[#061748] text-[#061748] rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-[18px]">visibility</span>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
                     </button>
                   </div>
                 </div>
