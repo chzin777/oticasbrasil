@@ -19,7 +19,7 @@ export interface StoreSettings {
   };
   delivery: { homeEnabled: boolean; pickupEnabled: boolean };
   maintenance: { enabled: boolean; message: string };
-  seasonal: { christmasEnabled: boolean };
+  seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',
   },
-  seasonal: { christmasEnabled: true },
+  seasonal: { christmasEnabled: true, christmasCouponCode: 'BRILHONATAL' },
 };
 
 let current = DEFAULT_SETTINGS;

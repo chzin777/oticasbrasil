@@ -199,18 +199,77 @@
   box-shadow: 0 12px 30px #071b2533;
 }
 
-.christmas-bar-easter-egg-note p {
-  font-size: 12px;
-  line-height: 1.55;
+/* Cartão do cupom revelado pela estrela */
+.christmas-bar-easter-egg-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.christmas-bar-easter-egg-note button {
-  margin-top: 8px;
-  color: #061748;
-  font-size: 11px;
+.christmas-coupon-eyebrow {
+  color: #a92f3d;
+  font-size: 10px;
   font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.christmas-coupon-value {
+  color: #061748;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.christmas-coupon-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1.5px dashed #d3b465;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.christmas-coupon-code span {
+  color: #061748;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.christmas-coupon-code button {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #061748;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.christmas-coupon-terms {
+  color: #5b6680;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.christmas-coupon-cta {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #C4D600;
+  color: #061748;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 160ms ease;
+}
+
+.christmas-coupon-cta:hover {
+  filter: brightness(0.95);
 }
 
 .christmas-site {

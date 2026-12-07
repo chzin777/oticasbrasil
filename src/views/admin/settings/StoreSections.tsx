@@ -232,8 +232,21 @@ export const SeasonalSection: React.FC<SectionProps> = ({ settings, saving, onSa
         label="Exibir decoração natalina"
         description="Mostra neve, enfeites parallax e a surpresa de Natal nas páginas da loja."
         checked={draft.christmasEnabled}
-        onChange={(christmasEnabled) => setDraft({ christmasEnabled })}
+        onChange={(christmasEnabled) => setDraft({ ...draft, christmasEnabled })}
       />
+      <Field
+        label="Cupom da surpresa de Natal"
+        hint="Código revelado na estrela escondida da barra de anúncio. Cadastre-o em Marketing > Cupons com o desconto desejado; sem cupom ativo, a estrela não aparece."
+        className="mt-4"
+      >
+        <input
+          className={inputCls}
+          value={draft.christmasCouponCode}
+          maxLength={40}
+          placeholder="BRILHONATAL"
+          onChange={(event) => setDraft({ ...draft, christmasCouponCode: event.target.value.toUpperCase().replace(/\s+/g, '') })}
+        />
+      </Field>
       <SaveBar
         dirty={dirty}
         saving={saving}

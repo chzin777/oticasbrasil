@@ -314,6 +314,17 @@ export function ChristmasHeroDecorations({ enabled }: { enabled: boolean }) {
   );
 }
 
+type ChristmasCoupon = {
+  code: string;
+  discountPercent: number;
+  discountAmount: number;
+  minSubtotal: number;
+  expiresAt: string | null;
+};
+
+/* Código guardado ao clicar em "Usar agora"; o resumo do pedido preenche o campo de cupom com ele */
+export const PENDING_COUPON_KEY = 'oticas-pending-coupon';
+
 export function ChristmasSurprise({
   enabled,
   onOpenCatalog,
@@ -322,15 +333,52 @@ export function ChristmasSurprise({
   onOpenCatalog: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [coupon, setCoupon] = useState<ChristmasCoupon | null>(null);
 
-  if (!enabled) return null;
+  // Só existe surpresa se o cupom configurado estiver ativo no painel
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    fetch('/api/store/christmas-coupon')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result: { coupon?: ChristmasCoupon | null } | null) => {
+        if (active) setCoupon(result?.coupon ?? null);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [enabled]);
+
+  if (!enabled || !coupon) return null;
+
+  const brl = (value: number) => value.toFixed(2).replace('.', ',');
+  const discountLabel = coupon.discountPercent > 0
+    ? `${coupon.discountPercent.toString().replace('.', ',')}% OFF`
+    : `R$ ${brl(coupon.discountAmount)} OFF`;
+  const conditions = [
+    coupon.minSubtotal > 0 ? `Compras a partir de R$ ${brl(coupon.minSubtotal)}` : '',
+    coupon.expiresAt ? `Válido até ${coupon.expiresAt.split('-').reverse().join('/')}` : '',
+  ].filter(Boolean).join(' · ');
+
+  const copy = () => {
+    void navigator.clipboard?.writeText(coupon.code).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const useNow = () => {
+    // O checkout preenche o campo de cupom com este código
+    try { sessionStorage.setItem(PENDING_COUPON_KEY, coupon.code); } catch { /* navegador sem storage */ }
+    setOpen(false);
+    onOpenCatalog();
+  };
 
   return (
     <div className="christmas-bar-easter-egg">
       <button
         type="button"
         className="christmas-bar-easter-egg-trigger"
-        aria-label={open ? 'Fechar surpresa de Natal' : 'Descobrir surpresa de Natal'}
+        aria-label={open ? 'Fechar cupom de Natal' : 'Descobrir cupom de Natal'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
@@ -341,15 +389,15 @@ export function ChristmasSurprise({
       </button>
       {open && (
         <div className="christmas-bar-easter-egg-note" role="status">
-          <p>Você encontrou um brilho escondido. Que seu Natal venha cheio de bons olhares.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onOpenCatalog();
-            }}
-          >
-            Descobrir armações
+          <span className="christmas-coupon-eyebrow">Cupom de Natal liberado</span>
+          <strong className="christmas-coupon-value">{discountLabel}</strong>
+          <div className="christmas-coupon-code">
+            <span>{coupon.code}</span>
+            <button type="button" onClick={copy}>{copied ? 'Copiado!' : 'Copiar'}</button>
+          </div>
+          {conditions && <p className="christmas-coupon-terms">{conditions}</p>}
+          <button type="button" className="christmas-coupon-cta" onClick={useNow}>
+            Usar agora
           </button>
         </div>
       )}

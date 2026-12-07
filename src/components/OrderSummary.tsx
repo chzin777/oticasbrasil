@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
+import { PENDING_COUPON_KEY } from './ChristmasTheme';
 
 interface OrderSummaryProps {
   items: OrderItem[];
@@ -28,7 +29,11 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   isSubmitting,
   onOpenLensCustomizer
 }) => {
-  const [couponCodeInput, setCouponCodeInput] = useState('');
+  // Cupom revelado na surpresa de Natal ("Usar agora") já vem digitado
+  const [couponCodeInput, setCouponCodeInput] = useState(() => {
+    if (appliedCoupon) return '';
+    try { return sessionStorage.getItem(PENDING_COUPON_KEY) || ''; } catch { return ''; }
+  });
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
@@ -53,6 +58,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
       const result = await validateCoupon(code, subtotal);
       onApplyCoupon(result.code, Math.min(result.discount, subtotal));
       setCouponCodeInput('');
+      try { sessionStorage.removeItem(PENDING_COUPON_KEY); } catch { /* navegador sem storage */ }
     } catch (error) {
       setCouponError(error instanceof Error ? error.message : 'Não foi possível validar o cupom.');
     } finally {

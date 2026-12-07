@@ -321,6 +321,33 @@ app.get('/api/store/state', async (_req, res, next) => {
   }
 });
 
+/* Cupom da surpresa de Natal: só é revelado se estiver cadastrado, ativo e dentro da validade */
+app.get('/api/store/christmas-coupon', async (_req, res, next) => {
+  try {
+    const settings = await loadSettings(pool);
+    const code = normalizeCouponCode(settings.seasonal.christmasCouponCode);
+    if (!settings.seasonal.christmasEnabled || !code) return res.json({ coupon: null });
+    const state = await loadStoreState();
+    const coupon = state?.coupons && typeof state.coupons === 'object' ? state.coupons[code] : null;
+    if (!coupon || coupon.active === false) return res.json({ coupon: null });
+    if (coupon.expiresAt) {
+      const expiration = new Date(`${String(coupon.expiresAt).slice(0, 10)}T23:59:59`).getTime();
+      if (expiration < Date.now()) return res.json({ coupon: null });
+    }
+    res.json({
+      coupon: {
+        code,
+        discountPercent: Number(coupon.discountPercent) || 0,
+        discountAmount: Number(coupon.discountAmount) || 0,
+        minSubtotal: Number(coupon.minSubtotal) || 0,
+        expiresAt: coupon.expiresAt ? String(coupon.expiresAt).slice(0, 10) : null,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next) => {
   try {
     const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);

@@ -25,6 +25,8 @@ export const defaultSettings = {
   },
   seasonal: {
     christmasEnabled: true,
+    /* Cupom revelado pela estrela escondida da barra de anúncio (precisa existir em Cupons) */
+    christmasCouponCode: 'BRILHONATAL',
   },
 };
 
@@ -88,6 +90,7 @@ export const normalizeSettings = (input) => {
     },
     seasonal: {
       christmasEnabled: flag(seasonal.christmasEnabled, base.seasonal.christmasEnabled),
+      christmasCouponCode: text(seasonal.christmasCouponCode, base.seasonal.christmasCouponCode, 40).toUpperCase(),
     },
   };
   settings.payment.pix.discountPercent = Math.round(settings.payment.pix.discountPercent * 100) / 100;
