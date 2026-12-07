@@ -36,6 +36,22 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const similarRef = useRef<HTMLDivElement>(null);
   const mobileGalleryRef = useRef<HTMLDivElement>(null);
   const isScrollingProgrammatically = useRef(false);
+  // Botão "Comprar Agora" abaixo do preço: enquanto ele está na tela, a barra fixa do rodapé fica escondida
+  const [inlineCtaEl, setInlineCtaEl] = useState<HTMLElement | null>(null);
+  const [inlineCtaVisible, setInlineCtaVisible] = useState(false);
+
+  useEffect(() => {
+    if (!inlineCtaEl || typeof IntersectionObserver === 'undefined') {
+      setInlineCtaVisible(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setInlineCtaVisible(entry.isIntersecting),
+      { threshold: 0.6 },
+    );
+    observer.observe(inlineCtaEl);
+    return () => observer.disconnect();
+  }, [inlineCtaEl]);
 
   const navigate = useNavigate();
   const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
@@ -580,12 +596,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* CTA — esgotado vira "avise-me quando chegar" */}
             {outOfStock ? (
-              <div id="avise-me">
+              <div id="avise-me" ref={setInlineCtaEl}>
                 <StockAlertForm productId={product.id} />
               </div>
             ) : (
               <>
                 <button
+                  ref={setInlineCtaEl}
                   type="button"
                   onClick={handleBuyNow}
                   className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
@@ -621,7 +638,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       <PageBuilderRender data={pageEditor.puck.product} />
 
       {/* Mobile sticky buy bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eceef0] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_16px_rgba(6,23,72,0.08)]">
+      <div
+        aria-hidden={inlineCtaVisible}
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eceef0] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_16px_rgba(6,23,72,0.08)] transition-transform duration-300 ${
+          inlineCtaVisible ? 'translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
         <div className="flex flex-col leading-tight min-w-0">
           <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
           <span className="text-[10px] text-[#767680] truncate">no Pix · ou 10x de R$ {(totalPrice / 10).toFixed(2).replace('.', ',')}</span>
