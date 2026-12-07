@@ -34,6 +34,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const sectionOrder = (id: string) => pageLayout.order[id] ?? 0;
   const sectionHidden = (id: string) => pageLayout.isHidden(id);
   const similarRef = useRef<HTMLDivElement>(null);
+  const mobileGalleryRef = useRef<HTMLDivElement>(null);
   const isScrollingProgrammatically = useRef(false);
 
   const navigate = useNavigate();
@@ -103,6 +104,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
+
+  // Ao abrir outro produto (ex.: um similar), a galeria volta para a primeira foto
+  useEffect(() => {
+    setSelectedImageIndex(0);
+    mobileGalleryRef.current?.scrollTo({ left: 0 });
+  }, [product.id]);
   // O site vende só armações e óculos de sol: sem escolha de lente nem acréscimo no preço
   const totalPrice = product.price;
   const pixPrice = totalPrice * (1 - pixDiscountPercent / 100);
@@ -135,10 +142,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   };
 
   return (
-    <div className="w-full bg-[#f7f9fb] pb-16">
+    <div className="w-full bg-[#f7f9fb] pb-28 lg:pb-16">
       {/* Breadcrumb */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 py-4">
-        <nav className="text-xs text-[#767680] flex items-center gap-1.5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 py-2.5 sm:py-4">
+        <nav className="text-[11px] sm:text-xs text-[#767680] flex items-center gap-1.5 whitespace-nowrap overflow-hidden">
           <button type="button" onClick={() => navigate('/')} className="hover:text-[#061748] cursor-pointer">Início</button>
           <span>/</span>
           <button
@@ -155,12 +162,52 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
       {/* Main PDP Grid */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 xl:gap-12 items-start">
+        {/* Celular: fotos → compra (título, preço, opções) → detalhes. Desktop: fotos e detalhes à esquerda, compra fixa à direita */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-x-8 xl:gap-x-12 lg:gap-y-4 items-start">
 
           {/* LEFT: Product Gallery & Virtual Try-On (7 Cols) */}
-          <div className="lg:col-span-7 flex flex-col gap-4">
+          <div className="order-1 lg:col-span-7 lg:col-start-1 lg:row-start-1 flex flex-col gap-4">
+            {/* Celular: carrossel de fotos de deslizar, de ponta a ponta, com contador (como nos marketplaces) */}
+            <div className="sm:hidden relative -mx-4 bg-white">
+              <div
+                ref={mobileGalleryRef}
+                onScroll={(event) => {
+                  const el = event.currentTarget;
+                  const index = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+                  if (index !== selectedImageIndex) setSelectedImageIndex(index);
+                }}
+                className="flex overflow-x-auto snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {images.map((imgUrl, idx) => (
+                  <div key={idx} className="w-full shrink-0 snap-center aspect-square flex items-center justify-center p-6">
+                    <img src={imgUrl} alt={`${product.name} - foto ${idx + 1}`} className="w-full h-full object-contain" loading={idx === 0 ? 'eager' : 'lazy'} />
+                  </div>
+                ))}
+              </div>
+              {product.badge && (
+                <span className="absolute top-3 left-3 bg-[#061748] text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
+                  {product.badge}
+                </span>
+              )}
+              <div className="absolute top-3 right-3">
+                <WishlistToggle productId={product.id} />
+              </div>
+              {images.length > 1 && (
+                <>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    {selectedImageIndex + 1}/{images.length}
+                  </span>
+                  <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex gap-1.5">
+                    {images.map((_, idx) => (
+                      <span key={idx} className={`h-1.5 rounded-full transition-all ${idx === selectedImageIndex ? 'w-4 bg-[#061748]' : 'w-1.5 bg-[#c6c5d0]'}`} />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
             {/* Main Stage Image / Virtual Try-On Stage */}
-            <div className="relative w-full h-80 sm:h-96 md:h-[480px] bg-white rounded-3xl p-6 sm:p-10 flex items-center justify-center border border-[#eceef0] shadow-sm overflow-hidden group">
+            <div className="relative w-full h-80 sm:h-96 md:h-[480px] bg-white rounded-3xl p-6 sm:p-10 hidden sm:flex items-center justify-center border border-[#eceef0] shadow-sm overflow-hidden group">
               {product.badge && (
                 <span className="absolute top-5 left-5 bg-[#061748] text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm z-10">
                   {product.badge}
@@ -219,7 +266,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             </div>
 
             {/* Thumbnail Row */}
-            <div className="grid grid-cols-4 gap-3">
+            <div className="hidden sm:grid grid-cols-4 gap-3">
               {images.map((imgUrl, idx) => (
                 <button
                   key={idx}
@@ -238,6 +285,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Detalhes do produto: no celular vêm depois da compra; no desktop ficam abaixo das fotos */}
+          <div className="order-3 lg:col-span-7 lg:col-start-1 lg:row-start-2 flex flex-col gap-4">
 
             {/* Info Cards Row - Below Images */}
             {infoCardCount > 0 && (
@@ -417,16 +468,16 @@ export const ProductPage: React.FC<ProductPageProps> = ({
           </div>
 
           {/* RIGHT: Product Details & Configurator (5 Cols) */}
-          <div className="lg:col-span-5 flex flex-col gap-4 bg-white p-5 md:p-6 rounded-3xl border border-[#eceef0] shadow-sm lg:sticky lg:top-24">
+          <div className="order-2 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-24">
             {/* Title & Brand */}
             <div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#4156b8]">
                   {product.brand}
                 </span>
-                <WishlistToggle productId={product.id} />
+                <span className="hidden sm:inline-flex"><WishlistToggle productId={product.id} /></span>
               </div>
-              <h1 className="text-2xl font-bold text-[#061748] tracking-tight leading-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">
                 {product.name}
               </h1>
               {reviewData.summary.count > 0 && (
@@ -442,6 +493,14 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* Price */}
             <div className="bg-[#f7f9fb] px-4 py-3 rounded-2xl border border-[#eceef0] flex flex-col gap-1.5">
+              {product.originalPrice && product.originalPrice > totalPrice && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[#8a8d96] line-through">R$ {product.originalPrice.toFixed(2).replace('.', ',')}</span>
+                  <span className="font-black text-emerald-700">
+                    {Math.round((1 - totalPrice / product.originalPrice) * 100)}% OFF
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span className="text-3xl font-black text-[#061748] tracking-tight leading-none">
@@ -562,10 +621,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       <PageBuilderRender data={pageEditor.puck.product} />
 
       {/* Mobile sticky buy bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eceef0] px-4 py-3 flex items-center gap-3 shadow-[0_-4px_16px_rgba(6,23,72,0.08)]">
-        <div className="flex flex-col leading-tight">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#eceef0] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_16px_rgba(6,23,72,0.08)]">
+        <div className="flex flex-col leading-tight min-w-0">
           <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
-          <span className="text-[10px] text-[#767680]">no Pix</span>
+          <span className="text-[10px] text-[#767680] truncate">no Pix · ou 10x de R$ {(totalPrice / 10).toFixed(2).replace('.', ',')}</span>
         </div>
         {outOfStock ? (
           <a
