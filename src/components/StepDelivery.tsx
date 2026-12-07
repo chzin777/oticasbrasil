@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AddressData, DeliveryMethod, OrderItem } from '../types';
 import { useStoreSettings } from '../lib/storeSettings';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
@@ -15,6 +15,33 @@ interface StepDeliveryProps {
   pickupStoreId: string | null;
   onSelectPickupStore: (storeId: string | null) => void;
 }
+
+/* Campo de endereço com rótulo visível (no celular o placeholder some ao digitar e o usuário se perde) */
+const AddressField: React.FC<{
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+  autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  inputRef?: React.Ref<HTMLInputElement>;
+  highlight?: boolean;
+}> = ({ label, value, onChange, className = '', autoComplete, inputMode, inputRef, highlight }) => (
+  <label className={`flex flex-col gap-1 min-w-0 ${className}`}>
+    <span className="text-xs font-semibold text-[#45464f]">{label}</span>
+    <input
+      ref={inputRef}
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      autoComplete={autoComplete}
+      inputMode={inputMode}
+      className={`w-full bg-white px-3 py-2.5 rounded-xl text-sm font-medium text-[#191c1e] border focus:outline-none focus:ring-2 focus:ring-[#4156b8]/40 ${
+        highlight ? 'border-[#4156b8]' : 'border-[#c6c5d0]'
+      }`}
+    />
+  </label>
+);
 
 /* Lista de lojas com estoque de todos os itens do carrinho, as da cidade do cliente primeiro */
 const PickupStorePicker: React.FC<{
@@ -94,7 +121,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   const { delivery } = useStoreSettings();
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [cepInput, setCepInput] = useState(address.cep);
-  const [tempAddress, setTempAddress] = useState(address);
+  const numberRef = useRef<HTMLInputElement>(null);
   const [calculating, setCalculating] = useState(false);
   const [cepFeedback, setCepFeedback] = useState<string | null>(null);
 
@@ -117,7 +144,10 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
     const found = await lookupCepAddress(value);
     setCalculating(false);
     if (!found) {
-      setCepError('CEP não encontrado. Confira os números ou use "Não sei meu CEP".');
+      setCepError('CEP não encontrado. Confira os números ou preencha o endereço abaixo.');
+      // Deixa preencher à mão: o CEP digitado fica salvo e os campos aparecem
+      onUpdateAddress({ ...address, cep: formatCep(value) });
+      setIsEditingAddress(true);
       return;
     }
     const sameCep = cepDigits(address.cep) === cepDigits(value);
@@ -129,7 +159,6 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
       complement: sameCep ? address.complement : '',
     };
     onUpdateAddress(next);
-    setTempAddress(next);
     setIsEditingAddress(!next.number.trim() || !next.street.trim());
     setCepFeedback(next.number.trim() ? 'Endereço encontrado. Frete Correios grátis.' : 'Endereço encontrado. Agora informe o número.');
     setTimeout(() => setCepFeedback(null), 4000);
@@ -144,13 +173,23 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
     }
   };
 
-  const handleSaveAddress = () => {
-    onUpdateAddress({ ...tempAddress, cep: formatCep(cepInput) || tempAddress.cep });
-    setIsEditingAddress(false);
+  // Campos editam o endereço direto (sem botão "Salvar" escondido que, se esquecido, perdia o que foi digitado)
+  const updateField = (field: keyof AddressData, value: string) => {
+    onUpdateAddress({ ...address, [field]: value });
   };
 
+  const addressComplete = Boolean(
+    address.street.trim() && address.number.trim() && address.city.trim() && address.state.trim() && cepDigits(address.cep).length === 8,
+  );
+  const showAddressFields = isEditingAddress || Boolean(address.street.trim()) || Boolean(address.city.trim());
+
+  // Achou o CEP mas falta o número: leva o cursor direto para ele
+  useEffect(() => {
+    if (isEditingAddress && address.street.trim() && !address.number.trim()) numberRef.current?.focus();
+  }, [isEditingAddress, address.street, address.number]);
+
   return (
-    <section className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
+    <section className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
       {/* Title */}
       <div className="flex items-center gap-3">
         <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
@@ -166,53 +205,9 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
         </div>
       </div>
 
-      {/* CEP Row */}
-      <div className="pt-1 flex flex-col sm:flex-row gap-3 items-start sm:items-center max-w-md">
-        <div className="relative flex-1 w-full">
-          <input
-            type="text"
-            value={cepInput}
-            onChange={(e) => handleCepChange(e.target.value)}
-            placeholder="00000-000"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            aria-label="CEP"
-            className="w-full bg-[#f2f4f6] px-4 py-2.5 rounded-full text-sm text-[#191c1e] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#4156b8]/40 border border-transparent font-medium"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => void handleCalculateCep()}
-          disabled={calculating}
-          className="bg-[#061748] text-white text-xs font-semibold px-5 py-2.5 rounded-full hover:brightness-125 transition-all whitespace-nowrap cursor-pointer shadow-sm active:scale-95"
-        >
-          {calculating ? 'Buscando...' : 'Buscar CEP'}
-        </button>
-        <button
-          type="button"
-          onClick={onOpenCepModal}
-          className="text-xs text-[#4156b8] underline cursor-pointer hover:text-[#061748] whitespace-nowrap"
-        >
-          Não sei meu CEP
-        </button>
-      </div>
-
-      {cepError && (
-        <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
-          <span className="material-symbols-outlined text-[18px]">error</span>
-          <span>{cepError}</span>
-        </div>
-      )}
-
-      {cepFeedback && (
-        <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
-          <span className="material-symbols-outlined text-[18px]">check_circle</span>
-          <span>{cepFeedback}</span>
-        </div>
-      )}
-
-      {/* Shipping Options Selection */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+      {/* 1º: como receber. 2º: logo abaixo, só o que aquela opção pede (endereço completo ou loja) */}
+      <h3 className="text-sm font-bold text-[#061748] pt-1">Como você quer receber?</h3>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Option 1: Sedex Especial (Selected by default) */}
         {delivery.homeEnabled && (
         <label
@@ -293,97 +288,94 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
         />
       )}
 
-      {/* Street Address Confirmation Preview or Edit form */}
-      {!isEditingAddress ? (
-        <div className="bg-[#f2f4f6] p-4 rounded-xl flex items-center justify-between text-[#45464f] border border-[#e0e3e5]">
-          <div className="flex items-center gap-2 text-[#191c1e] text-xs sm:text-sm">
-            <span className="material-symbols-outlined text-[#4156b8] text-[20px] flex-shrink-0">
-              pin_drop
-            </span>
-            <span>
-              {address.street
-                ? `${address.street}, ${address.number || 's/n'}${address.complement ? `, ${address.complement}` : ''} - ${address.neighborhood}, ${address.city} - ${address.state}`
-                : 'Digite seu CEP acima para preencher o endereço.'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setTempAddress(address);
-              setIsEditingAddress(true);
-            }}
-            className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer ml-3 flex-shrink-0"
-          >
-            Editar
-          </button>
-        </div>
-      ) : (
-        <div className="bg-[#f2f4f6] p-4 rounded-xl border border-[#4156b8]/30 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#061748]">Editar Endereço de Entrega</span>
-            <button
-              type="button"
-              onClick={() => setIsEditingAddress(false)}
-              className="text-xs text-[#45464f] hover:text-[#191c1e]"
-            >
-              Cancelar
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              placeholder="Logradouro"
-              value={tempAddress.street}
-              onChange={(e) => setTempAddress({ ...tempAddress, street: e.target.value })}
-              className="sm:col-span-2 bg-white px-3 py-2 rounded-lg text-xs font-medium border border-[#c6c5d0]"
-            />
-            <input
-              type="text"
-              placeholder="Número"
-              value={tempAddress.number}
-              onChange={(e) => setTempAddress({ ...tempAddress, number: e.target.value })}
-              className="bg-white px-3 py-2 rounded-lg text-xs font-medium border border-[#c6c5d0]"
-            />
-            <input
-              type="text"
-              placeholder="Complemento"
-              value={tempAddress.complement}
-              onChange={(e) => setTempAddress({ ...tempAddress, complement: e.target.value })}
-              className="bg-white px-3 py-2 rounded-lg text-xs font-medium border border-[#c6c5d0]"
-            />
-            <input
-              type="text"
-              placeholder="Bairro"
-              value={tempAddress.neighborhood}
-              onChange={(e) => setTempAddress({ ...tempAddress, neighborhood: e.target.value })}
-              className="bg-white px-3 py-2 rounded-lg text-xs font-medium border border-[#c6c5d0]"
-            />
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Cidade"
-                value={tempAddress.city}
-                onChange={(e) => setTempAddress({ ...tempAddress, city: e.target.value })}
-                className="flex-1 bg-white px-3 py-2 rounded-lg text-xs font-medium border border-[#c6c5d0]"
-              />
-              <input
-                type="text"
-                placeholder="UF"
-                value={tempAddress.state}
-                onChange={(e) => setTempAddress({ ...tempAddress, state: e.target.value })}
-                className="w-14 bg-white px-2 py-2 rounded-lg text-xs font-medium text-center border border-[#c6c5d0]"
-              />
+      {/* Endereço de entrega: CEP e endereço juntos, um embaixo do outro */}
+      {deliveryMethod === 'sedex' && delivery.homeEnabled && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#e0e3e5] bg-[#f7f9fb] p-4">
+          <h3 className="text-sm font-bold text-[#061748] flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[20px] text-[#4156b8]">pin_drop</span>
+            Endereço de entrega
+          </h3>
+
+          {/* Endereço já completo: mostra resumido, com opção de alterar */}
+          {addressComplete && !isEditingAddress ? (
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-[#4156b8]/30 bg-white p-3">
+              <div className="min-w-0 text-sm text-[#191c1e] leading-snug">
+                <p className="font-semibold">{address.street}, {address.number}{address.complement ? ` - ${address.complement}` : ''}</p>
+                <p className="text-xs text-[#45464f] mt-0.5">{address.neighborhood ? `${address.neighborhood}, ` : ''}{address.city} - {address.state} · CEP {address.cep}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditingAddress(true)}
+                className="shrink-0 text-xs font-bold text-[#4156b8] hover:underline cursor-pointer"
+              >
+                Alterar
+              </button>
             </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handleSaveAddress}
-              className="bg-[#061748] text-white text-xs font-bold px-4 py-1.5 rounded-full hover:brightness-110 cursor-pointer"
-            >
-              Salvar Endereço
-            </button>
-          </div>
+          ) : (
+            <>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="checkout-cep" className="text-xs font-semibold text-[#45464f]">CEP</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="checkout-cep"
+                    type="text"
+                    value={cepInput}
+                    onChange={(e) => handleCepChange(e.target.value)}
+                    placeholder="00000-000"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    className="w-full max-w-[11rem] bg-white px-4 py-3 rounded-xl text-sm text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/40 border border-[#c6c5d0] font-medium"
+                  />
+                  {calculating ? (
+                    <span className="text-xs text-[#4156b8] font-semibold">Buscando...</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onOpenCepModal}
+                      className="text-xs text-[#4156b8] underline cursor-pointer hover:text-[#061748] whitespace-nowrap"
+                    >
+                      Não sei meu CEP
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {cepError && (
+                <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
+                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <span>{cepError}</span>
+                </div>
+              )}
+
+              {cepFeedback && (
+                <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
+                  <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                  <span>{cepFeedback}</span>
+                </div>
+              )}
+
+              {/* Campos aparecem logo abaixo do CEP, já preenchidos pela busca */}
+              {showAddressFields && (
+                <div className="grid grid-cols-6 gap-2 animate-fadeIn">
+                  <AddressField className="col-span-6" label="Rua / Avenida" value={address.street} onChange={(v) => updateField('street', v)} autoComplete="address-line1" />
+                  <AddressField className="col-span-2" label="Número" value={address.number} onChange={(v) => updateField('number', v)} inputRef={numberRef} inputMode="numeric" highlight={!address.number.trim()} />
+                  <AddressField className="col-span-4" label="Complemento (opcional)" value={address.complement} onChange={(v) => updateField('complement', v)} autoComplete="address-line2" />
+                  <AddressField className="col-span-6" label="Bairro" value={address.neighborhood} onChange={(v) => updateField('neighborhood', v)} />
+                  <AddressField className="col-span-4" label="Cidade" value={address.city} onChange={(v) => updateField('city', v)} autoComplete="address-level2" />
+                  <AddressField className="col-span-2" label="UF" value={address.state} onChange={(v) => updateField('state', v.toUpperCase().slice(0, 2))} autoComplete="address-level1" />
+                  {addressComplete && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingAddress(false)}
+                      className="col-span-6 mt-1 justify-self-end bg-[#061748] text-white text-xs font-bold px-5 py-2 rounded-full hover:brightness-110 cursor-pointer"
+                    >
+                      Usar este endereço
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </section>
