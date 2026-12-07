@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
         onMouseLeave={() => setHoveringTop(false)}
       >
         {/* Top Bar Announcement */}
-      <div className={`text-[11px] font-bold tracking-wider uppercase py-2 px-4 sm:px-8 text-center select-none transition-colors duration-300 ${christmasEnabled ? 'christmas-announcement' : isBlackFriday ? 'bg-black text-[#C4D600]' : isHome(currentPage) ? 'bg-[#061748]/80 backdrop-blur-md text-white' : 'bg-[#061748] text-[#ffffff]'}`}>
+      <div className={`hidden sm:block text-[11px] font-bold tracking-wider uppercase py-2 px-4 sm:px-8 text-center select-none transition-colors duration-300 ${christmasEnabled ? 'christmas-announcement' : isBlackFriday ? 'bg-black text-[#C4D600]' : isHome(currentPage) ? 'bg-[#061748]/80 backdrop-blur-md text-white' : 'bg-[#061748] text-[#ffffff]'}`}>
         {christmasEnabled ? (
           <div className="christmas-announcement-content">
             <div className="christmas-announcement-copy">

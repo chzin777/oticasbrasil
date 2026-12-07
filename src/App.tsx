@@ -734,7 +734,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content Area based on Current Page */}
-      <main className={`w-full min-w-0 min-h-screen ${currentPage === 'home' ? '' : 'pt-32 sm:pt-36 bg-[#f7f9fb]'}`}>
+      <main className={`w-full min-w-0 min-h-screen ${currentPage === 'home' ? '' : 'pt-20 sm:pt-36 bg-[#f7f9fb]'}`}>
         <SiteRoutesContext.Provider value={{
           home: (
             <HomePage

@@ -227,7 +227,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
   return (
     <div className="min-h-screen bg-[#f7f9fb] pb-20">
       {/* Breadcrumb / Navigation Bar (No Hero) */}
-      <div className="bg-white border-b border-[#eceef0] py-3 px-4 sm:px-6 md:px-8 lg:px-12 sticky top-[7rem] z-30">
+      <div className="bg-white border-b border-[#eceef0] py-3 px-4 sm:px-6 md:px-8 lg:px-12 sticky top-16 sm:top-[7rem] z-30">
         <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
