@@ -100,6 +100,9 @@ const TILTS = [-90, -45, -30, -10, 10, 30, 45, 90];
 
 export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
+  const pushRefs = useRef<(HTMLDivElement | null)[]>([]);
+  /* Posição vertical atual de cada bola na tela (atualizada pelo parallax), usada pela reação ao mouse */
+  const tops = useRef<number[]>([]);
   // Sorteio só no navegador (depois de montar) para não divergir da renderização do servidor
   const [tilts, setTilts] = useState<number[] | null>(null);
   useEffect(() => {
@@ -121,6 +124,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
         // Cada bola cruza o meio da tela no seu ponto da página, mas anda numa velocidade própria (parallax).
         const anchor = ornament.vh !== undefined ? ornament.vh * window.innerHeight : ornament.y * pageHeight;
         const top = half + (anchor - scrollY - half) * ornament.depth;
+        tops.current[index] = top;
         const visible = top > -ornament.size * 3 && top < window.innerHeight + ornament.size * 3;
         element.style.visibility = visible ? 'visible' : 'hidden';
         if (visible) element.style.transform = `translate3d(0, ${top.toFixed(1)}px, 0)`;
@@ -147,6 +151,63 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
     };
   }, [enabled]);
 
+  /* Mouse por perto empurra a bola levemente para o lado oposto; ela volta sozinha quando o mouse se afasta */
+  useEffect(() => {
+    if (!enabled) return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const RADIUS = 170;
+    const MAX_PUSH = 14;
+    let frame = 0;
+    let mouseX = -9999;
+    let mouseY = -9999;
+
+    const apply = () => {
+      frame = 0;
+      ORNAMENTS.forEach((ornament, index) => {
+        const element = pushRefs.current[index];
+        if (!element) return;
+        const centerX = (ornament.x / 100) * window.innerWidth;
+        const centerY = (tops.current[index] ?? -9999) + ornament.size / 2;
+        const dx = centerX - mouseX;
+        const dy = centerY - mouseY;
+        const distance = Math.hypot(dx, dy);
+        let x = 0;
+        let y = 0;
+        if (distance < RADIUS && distance > 0.5) {
+          const strength = (1 - distance / RADIUS) * MAX_PUSH;
+          x = (dx / distance) * strength;
+          y = (dy / distance) * strength;
+        }
+        const next = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        if (element.style.transform !== next) element.style.transform = next;
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const onMove = (event: PointerEvent) => {
+      mouseX = event.clientX;
+      mouseY = event.clientY;
+      schedule();
+    };
+    const onLeave = () => {
+      mouseX = -9999;
+      mouseY = -9999;
+      schedule();
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('scroll', schedule, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', schedule);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [enabled]);
+
   if (!enabled) return null;
 
   return (
@@ -158,6 +219,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
           className="christmas-ornament-track"
           style={{ left: `${ornament.x}%`, visibility: 'hidden' }}
         >
+          <div ref={(element) => { pushRefs.current[index] = element; }} className="christmas-ornament-push">
           <div
             className={`christmas-ornament christmas-ornament--${ornament.color}${ornament.falling ? ' christmas-ornament--falling' : ''}`}
             style={{
@@ -170,6 +232,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
             }}
           >
             <span className="christmas-ornament-cap" />
+          </div>
           </div>
         </div>
       ))}

@@ -350,6 +350,12 @@
   will-change: transform;
 }
 
+/* Desvio suave quando o mouse chega perto (valor definido pelo script) */
+.christmas-ornament-push {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
 .christmas-ornament {
   --ornament-light: #ff8a8f;
   --ornament-base: #b8323c;
