@@ -4,7 +4,8 @@ import { EyewearProduct } from '../types';
 import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
 import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
-import { getPageEditorConfig, SITE_CONFIG, useSiteData } from '../lib/siteStore';
+import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData } from '../lib/siteStore';
+import { HomeShelf } from '../components/HomeShelf';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { useStoreSettings } from '../lib/storeSettings';
 import '../components/HeroCapa.css';
@@ -32,6 +33,15 @@ export const HomePage: React.FC<HomePageProps> = ({
   /* Vitrine mostra apenas produtos ativados no painel */
   const { products: CATALOG_PRODUCTS, loading: catalogLoading, error: catalogError } = useCatalogProducts();
   const hasProducts = CATALOG_PRODUCTS.length > 0;
+  /* Vitrines configuradas no painel; listas vazias não aparecem */
+  const homeLists = getHomeLists().filter((list) => list.active);
+  const shelves = homeLists
+    .map((list) => ({ list, items: resolveHomeList(list, CATALOG_PRODUCTS) }))
+    .filter(({ items }) => items.length > 0);
+  /* Só repete os cards (rolagem infinita) quando há produtos suficientes; senão cada um aparece uma vez */
+  const LOOP_MIN = 8;
+  const loopItems = <T,>(items: T[]): T[] => (items.length >= LOOP_MIN ? [...items, ...items] : items);
+  const rowTrackCls = (count: number) => (count >= LOOP_MIN ? '' : ' [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto');
   /* Linhas sem produto somem; seção inteira vazia mostra aviso no lugar */
   const rowEmpty = {
     row1: CATALOG_PRODUCTS.slice(0, 20).length === 0,
@@ -305,7 +315,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   const useInfiniteScrollHandler = useCallback((ref: React.RefObject<HTMLDivElement | null>) => {
     return useCallback(() => {
       const el = ref.current;
-      if (!el) return;
+      // Fileira sem cópias (poucos produtos): não há "volta" a fazer
+      if (!el || el.dataset.loop !== 'true') return;
       const children = Array.from(el.children);
       const totalChildren = children.length;
       if (totalChildren === 0) return;
@@ -356,242 +367,33 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Botão de alternância de tema do Hero */}
               </div>
 
-      {/* 2. CURADORIA DE ALTA MODA ÓPTICA */}
+      {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
       <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-white py-16 sm:py-20 relative z-0">
         <SectionShapes variant="diamonds" bg="white" />
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">
-              Os Mais Desejados do Momento
-            </h2>
-            <p className="text-xs text-[#45464f] mt-2">
-              As peças que estão conquistando nossos clientes, com estilo, conforto e qualidade em alta demanda.
-            </p>
-          </div>
-        </div>
 
-        {!hasProducts && renderShowcaseState()}
-
-        {/* Row 1 — Armações */}
-        <div hidden={rowEmpty.row1} className="mb-10 max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Armações em Destaque</h3>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => scrollRow(row1Ref, 'left')}
-                  className="w-8 h-8 rounded-full bg-[#f2f4f6] hover:bg-[#061748] hover:text-white text-[#061748] flex items-center justify-center transition-all cursor-pointer"
-                  aria-label="Rolar para esquerda"
-                >
-                  <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollRow(row1Ref, 'right')}
-                  className="w-8 h-8 rounded-full bg-[#f2f4f6] hover:bg-[#061748] hover:text-white text-[#061748] flex items-center justify-center transition-all cursor-pointer"
-                  aria-label="Rolar para direita"
-                >
-                  <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenCatalog('armacoes')}
-                className="text-xs font-bold text-[#4156b8] hover:text-[#061748] transition-colors cursor-pointer flex items-center gap-1"
-              >
-                Ver todas <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              </button>
+        {!hasProducts && (
+          <>
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 text-center">
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">{homeLists[0]?.title || 'Os Mais Desejados do Momento'}</h2>
             </div>
-          </div>
-          <div ref={row1Ref} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[...CATALOG_PRODUCTS.slice(0, 20), ...CATALOG_PRODUCTS.slice(0, 20)].map((product, idx) => {
-              const realIdx = idx % 20;
-              const original = product.originalPrice || product.price;
-              const effectivePrice = getEffectivePrice(product, original);
-              const pixPrice = Math.round(effectivePrice * 0.9);
-              const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
-              const showBFBadge = heroTheme === 'blackfriday' && realIdx % 3 === 0;
-              const freeShipping = isFreeShipping(product, realIdx);
-              const discountPctR1 = Math.round(((original - product.price) / original) * 100);
-              const bfHighlightR1 = heroTheme === 'blackfriday' && (customDiscounts[product.id] ?? discountPctR1) >= 30;
-              return (
-                <div
-                  key={`row1-${idx}-${product.id}`}
-                  className={`group flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start bg-white rounded-2xl overflow-hidden border ${bfHighlightR1 ? 'border-[#C4D600] border-2 shadow-[0_0_12px_rgba(196,214,0,0.4)]' : 'border-[#eceef0] hover:border-[#C4D600]/40'} hover:shadow-xl transition-all duration-300 flex flex-col`}
-                >
-                  <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
-                    {showBFBadge && (
-                      <span className="absolute top-0 right-0 z-20 overflow-hidden w-28 h-28 pointer-events-none">
-                        <span className="absolute top-4 -right-8 w-36 bg-[#C4D600] text-[#061748] text-[10px] font-black uppercase tracking-wider text-center py-1.5 rotate-45 shadow-md">
-                          Black Friday
-                        </span>
-                      </span>
-                    )}
-                    {freeShipping && (
-                      <span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                        Frete Grátis
-                      </span>
-                    )}
-                    <DiscountBadge product={product} original={original} freeShipping={freeShipping} />
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      loading="lazy" decoding="async" className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="p-5 flex flex-col flex-1">
-                    <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>
-                    <h3
-                      className="text-base font-bold text-[#061748] mb-3 truncate cursor-pointer hover:text-[#4156b8] transition-colors"
-                      onClick={() => onSelectProduct(product)}
-                    >
-                      {product.name}
-                    </h3>
-                    <div className="mt-auto space-y-2">
-                      {original > effectivePrice && (
-                        <p className="text-xs text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
-                      )}
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-xl font-black text-[#061748]">R$ {effectivePrice.toFixed(2).replace('.', ',')}</span>
-                        <span className="text-[11px] text-[#45464f]">à vista no PIX</span>
-                      </div>
-                      <p className="text-xs text-[#4156b8] font-semibold">
-                        ou 10x de R$ {installment} sem juros
-                      </p>
-                      <div className="flex gap-2 pt-3">
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct?.(product); }}
-                          className="flex-[2] bg-[#061748] text-white text-sm font-bold py-3 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
-                        >
-                          Comprar Agora
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-                          className="flex items-center justify-center p-3 border border-[#061748] text-[#061748] rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+            {renderShowcaseState()}
+          </>
+        )}
 
-        {/* Row 2 — Óculos de Sol */}
-        <div hidden={rowEmpty.row2} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative group/row">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="text-sm font-bold text-[#061748] uppercase tracking-wide">Óculos de Sol</h3>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => scrollRow(row2Ref, 'left')}
-                  className="w-8 h-8 rounded-full bg-[#f2f4f6] hover:bg-[#061748] hover:text-white text-[#061748] flex items-center justify-center transition-all cursor-pointer"
-                  aria-label="Rolar para esquerda"
-                >
-                  <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollRow(row2Ref, 'right')}
-                  className="w-8 h-8 rounded-full bg-[#f2f4f6] hover:bg-[#061748] hover:text-white text-[#061748] flex items-center justify-center transition-all cursor-pointer"
-                  aria-label="Rolar para direita"
-                >
-                  <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenCatalog('oculos-de-sol')}
-                className="text-xs font-bold text-[#4156b8] hover:text-[#061748] transition-colors cursor-pointer flex items-center gap-1"
-              >
-                Ver todos <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              </button>
-            </div>
+        {hasProducts && (
+          <div className="flex flex-col gap-16 sm:gap-20">
+            {shelves.map(({ list, items }) => (
+              <HomeShelf
+                key={list.id}
+                list={list}
+                products={items}
+                pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+                onSelectProduct={onSelectProduct}
+                onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+              />
+            ))}
           </div>
-          <div ref={row2Ref} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[...[...CATALOG_PRODUCTS].reverse().slice(0, 20), ...[...CATALOG_PRODUCTS].reverse().slice(0, 20)].map((product, idx) => {
-              const realIdx = idx % 20;
-              const original = product.originalPrice || product.price;
-              const effectivePrice = getEffectivePrice(product, original);
-              const installment = (effectivePrice / 10).toFixed(2).replace('.', ',');
-              const freeShipping = isFreeShipping(product, realIdx);
-              const showBFBadgeR2 = heroTheme === 'blackfriday' && realIdx % 3 === 0;
-              const discountPctR2 = Math.round(((original - product.price) / original) * 100);
-              const bfHighlightR2 = heroTheme === 'blackfriday' && (customDiscounts[product.id] ?? discountPctR2) >= 30;
-              return (
-                <div
-                  key={`row2-${idx}-${product.id}`}
-                  className={`group flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start bg-white rounded-2xl overflow-hidden border ${bfHighlightR2 ? 'border-[#C4D600] border-2 shadow-[0_0_12px_rgba(196,214,0,0.4)]' : 'border-[#eceef0] hover:border-[#C4D600]/40'} hover:shadow-xl transition-all duration-300 flex flex-col`}
-                >
-                  <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
-                    {showBFBadgeR2 && (
-                      <span className="absolute top-0 right-0 z-20 overflow-hidden w-28 h-28 pointer-events-none">
-                        <span className="absolute top-4 -right-8 w-36 bg-[#C4D600] text-[#061748] text-[10px] font-black uppercase tracking-wider text-center py-1.5 rotate-45 shadow-md">
-                          Black Friday
-                        </span>
-                      </span>
-                    )}
-                    {freeShipping && (
-                      <span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                        Frete Grátis
-                      </span>
-                    )}
-                    <DiscountBadge product={product} original={original} freeShipping={freeShipping} />
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      loading="lazy" decoding="async" className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="p-5 flex flex-col flex-1">
-                    <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>
-                    <h3
-                      className="text-base font-bold text-[#061748] mb-3 truncate cursor-pointer hover:text-[#4156b8] transition-colors"
-                      onClick={() => onSelectProduct(product)}
-                    >
-                      {product.name}
-                    </h3>
-                    <div className="mt-auto space-y-2">
-                      {original > effectivePrice && (
-                        <p className="text-xs text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
-                      )}
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-xl font-black text-[#061748]">R$ {effectivePrice.toFixed(2).replace('.', ',')}</span>
-                        <span className="text-[11px] text-[#45464f]">à vista no PIX</span>
-                      </div>
-                      <p className="text-xs text-[#4156b8] font-semibold">
-                        ou 10x de R$ {installment} sem juros
-                      </p>
-                      <div className="flex gap-2 pt-3">
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct?.(product); }}
-                          className="flex-[2] bg-[#061748] text-white text-sm font-bold py-3 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
-                        >
-                          Comprar Agora
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-                          className="flex items-center justify-center p-3 border border-[#061748] text-[#061748] rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        )}
 
         <div className="mt-12 text-center">
           <button
@@ -711,8 +513,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          <div ref={exclusiveRowRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[...CATALOG_PRODUCTS.slice(5, 15), ...CATALOG_PRODUCTS.slice(5, 15)].map((product, idx) => {
+          <div ref={exclusiveRowRef} data-loop={CATALOG_PRODUCTS.slice(5, 15).length >= LOOP_MIN ? 'true' : undefined} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${rowTrackCls(CATALOG_PRODUCTS.slice(5, 15).length)}`}>
+            {loopItems(CATALOG_PRODUCTS.slice(5, 15)).map((product, idx) => {
               const realIdx = idx % 10;
               const original = product.originalPrice || product.price;
               const effectivePrice = getEffectivePrice(product, original);
@@ -873,8 +675,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
           </div>
         </div>
-        <div ref={newProductsRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[...CATALOG_PRODUCTS.slice(5, 25), ...CATALOG_PRODUCTS.slice(5, 25)].map((product, idx) => {
+        <div ref={newProductsRef} data-loop={CATALOG_PRODUCTS.slice(5, 25).length >= LOOP_MIN ? 'true' : undefined} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${rowTrackCls(CATALOG_PRODUCTS.slice(5, 25).length)}`}>
+          {loopItems(CATALOG_PRODUCTS.slice(5, 25)).map((product, idx) => {
             const realIdx = idx % 20;
             const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
@@ -973,8 +775,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button type="button" onClick={() => onOpenCatalog('armacoes')} className="text-xs font-bold text-[#4156b8] hover:text-[#061748] transition-colors cursor-pointer flex items-center gap-1">Ver todos <span className="material-symbols-outlined text-[14px]">chevron_right</span></button>
           </div>
         </div>
-        <div ref={newProductsRef2} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[...CATALOG_PRODUCTS.slice(10, 30), ...CATALOG_PRODUCTS.slice(10, 30)].map((product, idx) => {
+        <div ref={newProductsRef2} data-loop={CATALOG_PRODUCTS.slice(10, 30).length >= LOOP_MIN ? 'true' : undefined} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${rowTrackCls(CATALOG_PRODUCTS.slice(10, 30).length)}`}>
+          {loopItems(CATALOG_PRODUCTS.slice(10, 30)).map((product, idx) => {
             const realIdx = idx % 20;
             const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
@@ -1024,8 +826,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button type="button" onClick={() => onOpenCatalog('oculos-de-sol')} className="text-xs font-bold text-[#4156b8] hover:text-[#061748] transition-colors cursor-pointer flex items-center gap-1">Ver todos <span className="material-symbols-outlined text-[14px]">chevron_right</span></button>
           </div>
         </div>
-        <div ref={newProductsRef3} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[...CATALOG_PRODUCTS.slice(15, 35), ...CATALOG_PRODUCTS.slice(15, 35)].map((product, idx) => {
+        <div ref={newProductsRef3} data-loop={CATALOG_PRODUCTS.slice(15, 35).length >= LOOP_MIN ? 'true' : undefined} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${rowTrackCls(CATALOG_PRODUCTS.slice(15, 35).length)}`}>
+          {loopItems(CATALOG_PRODUCTS.slice(15, 35)).map((product, idx) => {
             const realIdx = idx % 20;
             const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);
@@ -1075,8 +877,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button type="button" onClick={() => onOpenCatalog('lentes-de-grau')} className="text-xs font-bold text-[#4156b8] hover:text-[#061748] transition-colors cursor-pointer flex items-center gap-1">Ver todos <span className="material-symbols-outlined text-[14px]">chevron_right</span></button>
           </div>
         </div>
-        <div ref={newProductsRef4} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[...CATALOG_PRODUCTS.slice(20, 40), ...CATALOG_PRODUCTS.slice(20, 40)].map((product, idx) => {
+        <div ref={newProductsRef4} data-loop={CATALOG_PRODUCTS.slice(20, 40).length >= LOOP_MIN ? 'true' : undefined} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${rowTrackCls(CATALOG_PRODUCTS.slice(20, 40).length)}`}>
+          {loopItems(CATALOG_PRODUCTS.slice(20, 40)).map((product, idx) => {
             const realIdx = idx % 20;
             const original = product.originalPrice || product.price;
             const effectivePrice = getEffectivePrice(product, original);

@@ -16,6 +16,7 @@ import {
   useSiteData,
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
+import { HomeListsPanel } from './HomeListsPanel';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
 const CATEGORIES: { value: EyewearProduct['category']; label: string }[] = [
@@ -746,6 +747,7 @@ export const ProductsTab: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [storeFilter, setStoreFilter] = useState('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
+  const [homeListsOpen, setHomeListsOpen] = useState(false);
   const storeLabel = useStoreLabel();
   /* Ordenação pelo título da coluna: números começam do maior pro menor, SKU em ordem crescente; 3º clique desliga */
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
@@ -998,6 +1000,7 @@ export const ProductsTab: React.FC = () => {
   return (
     <div className="space-y-5">
       {editorModals}
+      {homeListsOpen && <HomeListsPanel products={catalogProducts} onClose={() => setHomeListsOpen(false)} />}
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((kpi) => {
@@ -1036,10 +1039,16 @@ export const ProductsTab: React.FC = () => {
         title="Produtos"
         subtitle={`${products.length} ${products.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
         action={
-          <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
-            <span className="material-symbols-outlined text-[18px]">add</span>
-            Novo produto
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setHomeListsOpen(true)} className={ghostBtn}>
+              <span className="material-symbols-outlined text-[18px]">view_carousel</span>
+              Vitrines da home
+            </button>
+            <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              Novo produto
+            </button>
+          </div>
         }
       >
         <div className="mb-5 overflow-hidden rounded-xl border border-[#e8ebf1] bg-white">

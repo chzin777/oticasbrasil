@@ -201,6 +201,41 @@ export interface DiscountPolicy {
   createdAt: string;
 }
 
+/* Vitrines da home: cada lista vira uma seção de produtos na página inicial */
+export type HomeListSource = 'manual' | 'all' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
+
+export interface HomeProductList {
+  id: string;
+  title: string;
+  subtitle: string;
+  /** manual = produtos escolhidos a dedo; demais = automático pela categoria */
+  source: HomeListSource;
+  productIds: string[];
+  limit: number;
+  active: boolean;
+}
+
+export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
+  { value: 'manual', label: 'Produtos escolhidos a dedo' },
+  { value: 'all', label: 'Automático: todos os produtos ativos' },
+  { value: 'armacoes', label: 'Automático: armações' },
+  { value: 'oculos-de-sol', label: 'Automático: óculos de sol' },
+  { value: 'lentes-de-grau', label: 'Automático: lentes de grau' },
+  { value: 'rayban-meta', label: 'Automático: Ray-Ban Meta' },
+];
+
+export const DEFAULT_HOME_LISTS: HomeProductList[] = [
+  {
+    id: 'mais-desejados',
+    title: 'Os Mais Desejados do Momento',
+    subtitle: 'As peças que estão conquistando nossos clientes, com estilo, conforto e qualidade em alta demanda.',
+    source: 'all',
+    productIds: [],
+    limit: 20,
+    active: true,
+  },
+];
+
 interface StoredData {
   overrides: Record<string, EyewearProduct>;
   custom: EyewearProduct[];
@@ -210,6 +245,8 @@ interface StoredData {
   coupons: Record<string, Coupon> | null;
   pageEditor: PageEditorConfig;
   config: SiteConfig;
+  /** null = ainda não personalizado no painel (usa DEFAULT_HOME_LISTS) */
+  homeLists: HomeProductList[] | null;
 }
 
 const DEFAULT_CONFIG: SiteConfig = {
@@ -239,7 +276,29 @@ const emptyData = (): StoredData => ({
   coupons: null,
   pageEditor: defaultPageEditorConfig(),
   config: clone(DEFAULT_CONFIG),
+  homeLists: null,
 });
+
+const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
+  if (!Array.isArray(value)) return null;
+  const sources = HOME_LIST_SOURCES.map((s) => s.value);
+  const ids = new Set<string>();
+  return value.flatMap((item): HomeProductList[] => {
+    if (!item || typeof item !== 'object') return [];
+    const list = item as Partial<HomeProductList>;
+    if (typeof list.id !== 'string' || !list.id || ids.has(list.id)) return [];
+    ids.add(list.id);
+    return [{
+      id: list.id.slice(0, 80),
+      title: typeof list.title === 'string' ? list.title.slice(0, 120) : '',
+      subtitle: typeof list.subtitle === 'string' ? list.subtitle.slice(0, 300) : '',
+      source: sources.includes(list.source as HomeListSource) ? list.source as HomeListSource : 'manual',
+      productIds: normalizeStringList(list.productIds).slice(0, 60),
+      limit: Math.min(40, Math.max(1, Math.round(Number(list.limit) || 20))),
+      active: list.active !== false,
+    }];
+  });
+};
 
 const normalizeStringList = (value: unknown) =>
   Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string'))] : [];
@@ -597,6 +656,7 @@ const load = (): StoredData => {
           }))
         : base.discountPolicies,
       coupons: parsed.coupons ?? null,
+      homeLists: normalizeHomeLists(parsed.homeLists),
       pageEditor: normalizePageEditorConfig(parsed.pageEditor),
       config: {
         announcements: { ...base.config.announcements, ...(parsed.config?.announcements ?? {}) },
@@ -685,6 +745,24 @@ export const subscribe = (cb: () => void) => {
 export const useSiteData = () => useSyncExternalStore(subscribe, () => version);
 
 export const getPageEditorConfig = (): PageEditorConfig => data.pageEditor;
+
+export const getHomeLists = (): HomeProductList[] => clone(data.homeLists ?? DEFAULT_HOME_LISTS);
+
+export const saveHomeLists = (lists: HomeProductList[]): boolean => {
+  data.homeLists = normalizeHomeLists(lists) ?? [];
+  return commit();
+};
+
+/* Produtos de uma vitrine, na ordem em que aparecem na home (só ativos) */
+export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearProduct[]): EyewearProduct[] => {
+  if (list.source === 'manual') {
+    const byId = new Map(activeProducts.map((p) => [p.id, p]));
+    return list.productIds.map((id) => byId.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, list.limit);
+  }
+  return activeProducts
+    .filter((p) => list.source === 'all' || p.category === list.source)
+    .slice(0, list.limit);
+};
 
 export const getEditableFilterOptions = (key: EditableFilterKey, available: string[]): string[] => {
   const customization = data.pageEditor.filterOptions[key];
