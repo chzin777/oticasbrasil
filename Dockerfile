@@ -6,7 +6,10 @@ COPY . .
 RUN npm run build
 
 FROM node:22-alpine AS runtime
-ENV NODE_ENV=production
+# Commit e versão aparecem no /api/health: o deploy blue/green só vira o tráfego quando a cor nova responde com eles
+ARG GIT_COMMIT=dev
+ARG APP_VERSION=dev
+ENV NODE_ENV=production GIT_COMMIT=$GIT_COMMIT APP_VERSION=$APP_VERSION
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force

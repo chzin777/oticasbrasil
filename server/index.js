@@ -305,7 +305,8 @@ const enqueueOrder = async (queryable, orderId) => {
 app.get('/api/health', async (_req, res, next) => {
   try {
     await Promise.all([pool.query('SELECT 1'), redis.ping()]);
-    res.json({ status: 'ok' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ status: 'ok', commit: process.env.GIT_COMMIT || 'dev', version: process.env.APP_VERSION || 'dev' });
   } catch (error) {
     next(error);
   }

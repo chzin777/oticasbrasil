@@ -12,3 +12,6 @@ server/catalog-seed.json
 next-env.d.ts
 *.tsbuildinfo
 AGENTS.md
+
+# Estado do deploy blue/green no servidor (cor ativa, releases)
+/runtime/

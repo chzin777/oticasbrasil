@@ -18,6 +18,19 @@ ADMIN_EMAIL=admin@exemplo.com sh deploy/generate-env.sh
 
 O script cria `.env` com permissão `600`, sem sobrescrever um arquivo existente. Para obter a senha inicial do painel diretamente no servidor, use `grep '^ADMIN_PASSWORD=' .env` e guarde-a em um gerenciador de senhas. O PgBouncer e o Redis ficam somente na rede interna do Docker; apenas a porta indicada por `SITE_PORT` é publicada. A porta padrão é `8080`.
 
+## Deploy sem queda (blue/green)
+
+Igual ao CRM: o Cloudflare Tunnel aponta para a porta `SITE_PORT` (8080), onde fica o `oticas-site-proxy` (nginx). Ele encaminha para `oticas-site-app-blue` (127.0.0.1:8081) ou `oticas-site-app-green` (127.0.0.1:8082).
+
+- **Deploy automático:** o push na `main` aciona o webhook (`deploy/webhook.py`, serviço `oticas-webhook`), que roda `deploy/auto-deploy.sh`. Esse script faz `git pull` e depois `deploy/deploy-zero-downtime.sh`.
+- **Como o deploy funciona:** constrói `oticas-site-app:<commit>` sem tocar na versão no ar e sobe a cor parada. Só vira o tráfego quando `/api/health` responde com o commit novo, e confere de novo pela porta 8080. Se algo falhar, o tráfego volta sozinho para a cor anterior.
+- **Releases guardadas:** ficam as 3 últimas, listadas em `runtime/releases`.
+- **Rollback:** `bash deploy/rollback.sh` volta para a release anterior. Use `--list` para ver as releases ou `<sha>` para escolher uma.
+- **Log:** `/var/log/oticas-deploy.log`.
+- **Ver a cor ativa:** `cat runtime/active-color`.
+- **Logs da cor ativa:** `docker logs --tail 30 oticas-site-app-$(cat runtime/active-color)`.
+- **O que não fazer:** não rode `docker compose up -d --build`, porque as cores só sobem pelo script, já que estão em profiles. O schema do banco deve continuar aditivo, porque as duas versões convivem por alguns segundos.
+
 ## Inicialização e verificações
 
 Na raiz do projeto:
