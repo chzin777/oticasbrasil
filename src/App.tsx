@@ -309,7 +309,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         if (!product) return [];
         const color = cartItem.options?.color || product.colorName || 'Padrão';
         const size = cartItem.options?.size || product.calibre || 'Único';
-        const lensType = cartItem.options?.lensType || 'Sem personalização';
+        const lensType = cartItem.options?.lensType || '';
         const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
         return [{
           id: product.id,
@@ -607,7 +607,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleGoToCheckoutWithProduct = (product: EyewearProduct, lensType = 'Lentes HD Antirreflexo + Blue Light') => {
+  // O site não vende lentes: o item vai sem tipo de lente
+  const handleGoToCheckoutWithProduct = (product: EyewearProduct, lensType = '') => {
     if (!account) {
       // Depois do login a pessoa volta para o produto em que clicou, não para a vitrine
       redirectToLoginWithTransition(`/produto/${product.id}`);

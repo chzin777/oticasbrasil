@@ -74,7 +74,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-bold text-[#061748] truncate">{item.name}</h4>
                   <span className="text-[11px] text-[#45464f] block">{item.subtitle}</span>
-                  <span className="text-[11px] text-[#4156b8] block truncate font-medium">{item.lensType}</span>
+                  {item.lensType && (
+                    <span className="text-[11px] text-[#4156b8] block truncate font-medium">{item.lensType}</span>
+                  )}
                   <span className="text-xs font-bold text-[#061748] block mt-1">
                     R$ {(item.price * item.quantity).toFixed(2).replace('.', ',')}
                   </span>

@@ -40,7 +40,6 @@ const INITIAL_FILTERS: Filters = {
 
 const GENDER_OPTIONS = ['Masculino', 'Feminino', 'Unissex'];
 const FACE_SHAPE_OPTIONS = ['Redondo', 'Oval', 'Quadrado', 'Coração', 'Triangular'];
-const LENS_PROTECTION_OPTIONS = ['UV400', 'Blue Light', 'Polarizado', 'Antirreflexo', 'Fotossensível'];
 
 export const SunglassesPage: React.FC<SunglassesPageProps> = ({
   onSelectProductForCheckout,
@@ -213,13 +212,6 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
       <FilterSection title="Material">
         {filterOptions.materials.map((m) => (
           <CheckboxItem key={m} label={m} checked={filters.material.includes(m)} onClick={() => toggleFilter('material', m)} />
-        ))}
-      </FilterSection>
-
-      {/* Lens Protection */}
-      <FilterSection title="Proteção da Lente">
-        {LENS_PROTECTION_OPTIONS.map((l) => (
-          <CheckboxItem key={l} label={l} checked={filters.lensProtection.includes(l)} onClick={() => toggleFilter('lensProtection', l)} />
         ))}
       </FilterSection>
 

@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
-import { LENS_OPTIONS } from '../data/mockData';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { getPageEditorConfig, useSiteData } from '../lib/siteStore';
@@ -101,15 +100,18 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState(product.availableColors?.[0] || { name: product.colorName, hex: product.colorHex });
   const [selectedCalibre, setSelectedCalibre] = useState(product.calibre);
-  const [selectedLens, setSelectedLens] = useState(LENS_OPTIONS[0]);
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
-  const totalPrice = product.price + selectedLens.includedPrice;
+  // O site vende só armações e óculos de sol: sem escolha de lente nem acréscimo no preço
+  const totalPrice = product.price;
   const pixPrice = totalPrice * (1 - pixDiscountPercent / 100);
   // Produtos do ERP chegam com "N/A" nos campos técnicos: não exibe valores vazios
   const hasValue = (value?: string) => !!value && value.trim() !== '' && value.trim().toUpperCase() !== 'N/A';
   const calibreOptions = (product.availableCalibres || []).filter(hasValue);
+  // Garantia vem do cadastro do produto no painel; sem valor, não é exibida
+  const warranty = hasValue(product.specs?.warranty) ? product.specs.warranty!.trim() : '';
+  const infoCardCount = [hasValue(product.material), hasValue(product.specs?.weight), !!warranty].filter(Boolean).length;
   const itemSubtitle = [selectedColor.name, selectedCalibre].filter(hasValue).join(' • ');
 
   // Título, descrição, link canônico e dados estruturados vêm do servidor (app/produto/[slug]/page.tsx)
@@ -124,7 +126,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       subtitle: itemSubtitle,
       color: selectedColor.name,
       size: selectedCalibre,
-      lensType: selectedLens.name,
+      lensType: '',
       price: totalPrice,
       image: images[0],
       quantity: 1
@@ -238,7 +240,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             </div>
 
             {/* Info Cards Row - Below Images */}
-            <div className={`grid gap-3 mt-2 ${[hasValue(product.material), hasValue(product.specs?.weight)].filter(Boolean).length === 2 ? 'grid-cols-3' : [hasValue(product.material), hasValue(product.specs?.weight)].some(Boolean) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {infoCardCount > 0 && (
+            <div className={`grid gap-3 mt-2 ${infoCardCount === 3 ? 'grid-cols-3' : infoCardCount === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {hasValue(product.material) && (
                 <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
                   <span className="material-symbols-outlined text-[#4156b8] text-[24px]">precision_manufacturing</span>
@@ -253,12 +256,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   <span className="text-xs font-bold text-[#061748]">{product.specs.weight}</span>
                 </div>
               )}
-              <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
-                <span className="material-symbols-outlined text-[#4156b8] text-[24px]">verified</span>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Garantia</span>
-                <span className="text-xs font-bold text-[#061748]">2 Anos</span>
-              </div>
+              {warranty && (
+                <div className="bg-white p-4 rounded-2xl border border-[#eceef0] flex flex-col items-center text-center gap-1">
+                  <span className="material-symbols-outlined text-[#4156b8] text-[24px]">verified</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#767680]">Garantia</span>
+                  <span className="text-xs font-bold text-[#061748]">{warranty}</span>
+                </div>
+              )}
             </div>
+            )}
 
             {/* Description Block - Below Info Cards */}
             <section style={{ order: sectionOrder('description') }} hidden={sectionHidden('description')} className="flex flex-col gap-3 mt-6 bg-white p-6 rounded-2xl border border-[#eceef0]">
@@ -513,30 +519,6 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               )}
             </div>
 
-            {/* Lens Type Selector */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Tipo de Lente</span>
-              <div className="flex flex-col gap-1.5">
-                {LENS_OPTIONS.map((lens) => (
-                  <button
-                    key={lens.id}
-                    type="button"
-                    onClick={() => setSelectedLens(lens)}
-                    className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer flex justify-between items-center gap-2 ${
-                      selectedLens.id === lens.id
-                        ? 'bg-[#f0f4ff] border-[#4156b8] text-[#061748] font-bold'
-                        : 'bg-white border-[#e0e3e5] text-[#45464f] hover:border-[#c6c5d0]'
-                    }`}
-                  >
-                    <span>{lens.name}</span>
-                    {lens.includedPrice > 0 && (
-                      <span className="shrink-0 text-[10px] opacity-60">+ R$ {lens.includedPrice}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* CTA — esgotado vira "avise-me quando chegar" */}
             {outOfStock ? (
               <div id="avise-me">
@@ -557,10 +539,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* Trust + shipping */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#45464f]">
-              <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified</span>
-                Garantia de 2 anos
-              </span>
+              {warranty && (
+                <span className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified</span>
+                  Garantia de {warranty}
+                </span>
+              )}
               <CompareToggle productId={product.id} />
               <button
                 type="button"

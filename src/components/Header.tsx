@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useLayoutEffect, useState } from 'react';
 import { AppPage } from '../types';
 import { TextMarquee } from './TextMarquee';
 import { useWishlist } from './WishlistContext';
-import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
+import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
 import { ChristmasNavLights, ChristmasSurprise } from './ChristmasTheme';
 
@@ -60,6 +60,9 @@ export const Header: React.FC<HeaderProps> = ({
     : activeCustomBanner?.announcements ?? SITE_CONFIG.announcements[isBlackFriday ? 'blackfriday' : 'default'];
   const wishlistCount = useWishlist().ids.length;
   useSiteData();
+  // Sem nenhuma armação ativa, "Armações" sai do menu (enquanto o catálogo carrega, continua aparecendo)
+  const { products: activeProducts, loading: catalogLoading } = useCatalogProducts();
+  const showFrames = catalogLoading || activeProducts.length === 0 || activeProducts.some((p) => p.category === 'armacoes');
 
   useEffect(() => {
     if (!isBannerRotation || SITE_CONFIG.customBanners.length < 2) return;
@@ -238,9 +241,8 @@ export const Header: React.FC<HeaderProps> = ({
                   <div role="menu" className="min-w-[210px] bg-white border border-[#eceef0] rounded-2xl shadow-xl p-2 animate-fadeIn">
                     {[
                       { label: 'Todos os produtos', icon: 'grid_view', action: () => onNavigate('allProducts'), active: currentPage === 'allProducts' },
-                      { label: 'Armações', icon: 'eyeglasses', action: () => onOpenCatalog?.('armacoes'), active: activeCategory === 'armacoes' },
+                      ...(showFrames ? [{ label: 'Armações', icon: 'eyeglasses', action: () => onOpenCatalog?.('armacoes'), active: activeCategory === 'armacoes' }] : []),
                       { label: 'Óculos de Sol', icon: 'sunny', action: () => onOpenCatalog?.('oculos-de-sol'), active: activeCategory === 'oculos-de-sol' },
-                      { label: 'Lentes de Grau', icon: 'lens_blur', action: () => onOpenCatalog?.('lentes-de-grau'), active: activeCategory === 'lentes-de-grau' },
                     ].map((item) => (
                       <button
                         key={item.label}
@@ -417,9 +419,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="material-symbols-outlined text-[20px]">grid_view</span>Todos os produtos
             </button>
             {[
-              { label: 'Armações', category: 'armacoes' as const, icon: 'eyeglasses' },
+              ...(showFrames ? [{ label: 'Armações', category: 'armacoes' as const, icon: 'eyeglasses' }] : []),
               { label: 'Óculos de Sol', category: 'oculos-de-sol' as const, icon: 'sunny' },
-              { label: 'Lentes de Grau', category: 'lentes-de-grau' as const, icon: 'lens_blur' },
             ].map((item) => (
               <button key={item.category} type="button" onClick={() => { onOpenCatalog?.(item.category); setMobileMenuOpen(false); }} className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#061748] hover:bg-[#f2f4f6]">
                 <span className="material-symbols-outlined text-[20px]">{item.icon}</span>{item.label}

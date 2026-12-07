@@ -135,7 +135,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                   <div>
                     <h5 className="font-bold text-[#061748]">{i.name}</h5>
                     <span className="text-[#45464f] block">{i.subtitle}</span>
-                    <span className="text-[#4156b8] font-semibold text-[11px]">{i.lensType}</span>
+                    {i.lensType && <span className="text-[#4156b8] font-semibold text-[11px]">{i.lensType}</span>}
                   </div>
                 </div>
               ))}

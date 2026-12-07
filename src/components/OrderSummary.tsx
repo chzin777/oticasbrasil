@@ -29,7 +29,6 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   policyDiscount = 0,
   onCheckout,
   isSubmitting,
-  onOpenLensCustomizer
 }) => {
   // Cupom revelado na surpresa de Natal ("Usar agora") já vem digitado
   const [couponCodeInput, setCouponCodeInput] = useState(() => {
@@ -121,20 +120,6 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                   </span>
                 )}
 
-                <div className="mt-1 flex items-center gap-1 text-[11px] text-[#4156b8] font-medium">
-                  <span className="material-symbols-outlined text-[14px]">lens</span>
-                  <span className="truncate">{item.lensType}</span>
-                </div>
-
-                {onOpenLensCustomizer && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenLensCustomizer(item)}
-                    className="text-[10px] text-left text-[#4156b8] underline font-semibold mt-1 hover:text-[#061748] cursor-pointer"
-                  >
-                    Personalizar Lentes
-                  </button>
-                )}
               </div>
             </div>
           ))}
@@ -186,7 +171,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
         {/* Price Breakdown Table */}
         <div className="flex flex-col gap-2 pt-3 border-t border-[#eceef0] text-xs">
           <div className="flex justify-between text-[#45464f]">
-            <span>Subtotal Armação + Lentes</span>
+            <span>Subtotal</span>
             <span className="text-[#191c1e] font-medium">
               R$ {subtotal.toFixed(2).replace('.', ',')}
             </span>

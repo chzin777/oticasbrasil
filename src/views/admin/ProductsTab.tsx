@@ -72,7 +72,7 @@ const blankProduct = (): EyewearProduct => ({
   fullStory: '',
   seoTitle: '',
   seoDescription: '',
-  specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '' },
+  specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '', warranty: '' },
 });
 
 type SortKey = 'sku' | 'cost' | 'stock' | 'price';
@@ -643,6 +643,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             <Field label="Peso"><input className={inputCls} value={p.specs.weight} onChange={(e) => setSpec('weight', e.target.value)} /></Field>
             <Field label="Charneira"><input className={inputCls} value={p.specs.hingeType} onChange={(e) => setSpec('hingeType', e.target.value)} /></Field>
             <Field label="Origem"><input className={inputCls} value={p.specs.origin} onChange={(e) => setSpec('origin', e.target.value)} /></Field>
+            <Field label="Garantia"><input className={inputCls} placeholder="Ex.: 1 ano" value={p.specs.warranty ?? ''} onChange={(e) => setSpec('warranty', e.target.value)} /></Field>
           </div>
         </div>
 

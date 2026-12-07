@@ -116,15 +116,6 @@ export const Footer: React.FC<FooterProps> = ({
                 <li>
                   <button
                     type="button"
-                    onClick={() => onOpenCatalog && onOpenCatalog('lentes-de-grau')}
-                    className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
-                  >
-                    Lentes de Grau
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     onClick={() => onOpenCatalog && onOpenCatalog('armacoes')}
                     className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
                   >

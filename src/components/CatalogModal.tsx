@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { LENS_OPTIONS } from '../data/mockData';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { EyewearProduct, OrderItem } from '../types';
 
@@ -18,12 +17,12 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<'armacoes' | 'oculos-de-sol' | 'lentes-de-grau'>(initialCategory);
   const [selectedProduct, setSelectedProduct] = useState<EyewearProduct | null>(null);
-  const [chosenLens, setChosenLens] = useState(LENS_OPTIONS[0]);
 
   if (!isOpen) return null;
 
+  // O site vende só armações e óculos de sol: lentes não aparecem mais aqui
   const filteredProducts = CATALOG_PRODUCTS.filter(
-    (p) => p.active === true && (selectedCategory === 'lentes-de-grau' || p.category === selectedCategory)
+    (p) => p.active === true && p.category === (selectedCategory === 'lentes-de-grau' ? 'armacoes' : selectedCategory)
   );
 
   const handleChooseProduct = (prod: EyewearProduct) => {
@@ -32,7 +31,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
 
   const handleApplyToCheckout = () => {
     if (selectedProduct) {
-      onSelectProductForCheckout(selectedProduct, chosenLens.name);
+      onSelectProductForCheckout(selectedProduct, '');
       onClose();
     }
   };
@@ -85,19 +84,6 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
             }`}
           >
             Óculos de Sol &amp; Polarizados
-          </button>
-          <button
-            onClick={() => {
-              setSelectedCategory('lentes-de-grau');
-              setSelectedProduct(null);
-            }}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'lentes-de-grau'
-                ? 'bg-[#061748] text-white shadow-xs'
-                : 'bg-white text-[#45464f] hover:bg-[#eceef0]'
-            }`}
-          >
-            Tecnologia de Lentes
           </button>
         </div>
 
@@ -189,34 +175,8 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                     {selectedProduct.colorName} • {selectedProduct.calibre}
                   </span>
                   <span className="text-2xl font-extrabold text-[#061748] block mt-2">
-                    R$ {(selectedProduct.price + chosenLens.includedPrice).toFixed(2).replace('.', ',')}
+                    R$ {selectedProduct.price.toFixed(2).replace('.', ',')}
                   </span>
-                </div>
-
-                {/* Lens Selection */}
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-bold text-[#061748] uppercase tracking-wider">
-                    Escolha a Tecnologia de Lentes:
-                  </label>
-                  {LENS_OPTIONS.map((lens) => (
-                    <label
-                      key={lens.id}
-                      onClick={() => setChosenLens(lens)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col gap-1 ${
-                        chosenLens.id === lens.id
-                          ? 'bg-[#dde1ff]/30 border-[#4156b8] ring-1 ring-[#4156b8]'
-                          : 'bg-[#f2f4f6] border-[#e0e3e5] hover:bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#061748]">{lens.name}</span>
-                        <span className="text-xs font-bold text-[#4156b8]">
-                          {lens.includedPrice === 0 ? 'Incluso' : `+ R$ ${lens.includedPrice},00`}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[#45464f] leading-snug">{lens.description}</p>
-                    </label>
-                  ))}
                 </div>
 
                 <button

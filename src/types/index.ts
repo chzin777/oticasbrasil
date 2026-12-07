@@ -96,6 +96,8 @@ export interface EyewearProduct {
     weight: string;
     hingeType: string;
     origin: string;
+    /** Garantia informada no cadastro do produto (ex.: "1 ano"); vazio não aparece na loja */
+    warranty?: string;
   };
   badge?: string;
   active?: boolean;
