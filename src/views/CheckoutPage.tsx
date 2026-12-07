@@ -279,6 +279,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             onCheckout={onCheckout}
             isSubmitting={isSubmitting}
             onOpenLensCustomizer={onOpenLensCustomizer}
+            canCheckout={activeStep === STEPS.length - 1}
           />
         </div>
       </div>

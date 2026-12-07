@@ -17,6 +17,8 @@ interface OrderSummaryProps {
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenLensCustomizer?: (item: OrderItem) => void;
+  /** Só mostra "Finalizar Pedido" quando todas as etapas do checkout foram preenchidas */
+  canCheckout?: boolean;
 }
 
 export const OrderSummary: React.FC<OrderSummaryProps> = ({
@@ -29,6 +31,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   policyDiscount = 0,
   onCheckout,
   isSubmitting,
+  canCheckout = true,
 }) => {
   // Cupom revelado na surpresa de Natal ("Usar agora") já vem digitado
   const [couponCodeInput, setCouponCodeInput] = useState(() => {
@@ -248,7 +251,8 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
           )}
         </div>
 
-        {/* High-Converting Primary CTA Button (Electric Lime #C4D600) */}
+        {/* High-Converting Primary CTA Button (Electric Lime #C4D600) — só na última etapa */}
+        {canCheckout && (
         <button
           type="button"
           onClick={onCheckout}
@@ -270,6 +274,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             </>
           )}
         </button>
+        )}
 
         {/* Optic Guarantee Badges */}
         <div className="pt-1 flex flex-col gap-2">
