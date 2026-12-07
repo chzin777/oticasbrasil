@@ -27,8 +27,6 @@ const STYLES = `
 const FLOATING_CARDS = [
   { icon: 'shopping_bag', title: 'Sacola pronta', detail: 'Seus óculos favoritos', delay: '0s', top: '14%', left: '6%' },
   { icon: 'favorite', title: 'Lista de desejos', detail: 'Itens salvos por você', delay: '1.2s', top: '36%', left: '16%' },
-  { icon: 'local_shipping', title: 'Frete grátis', detail: 'Acima de R$ 299', delay: '2.4s', top: '58%', left: '5%' },
-  { icon: 'verified', title: 'Garantia estendida', detail: '2 anos em todos os produtos', delay: '3.6s', top: '76%', left: '12%' },
 ];
 
 interface AccountUser {
