@@ -406,6 +406,21 @@ app.get('/api/store/best-sellers', async (_req, res, next) => {
   }
 });
 
+/* Lojas fechadas: todas as 1xx (100 a 199) e a 2202. Não aparecem no site e o estoque delas não conta */
+const isClosedStore = (code) => {
+  const number = Number(String(code ?? '').trim());
+  return Number.isFinite(number) && ((number >= 100 && number <= 199) || number === 2202);
+};
+
+/* Catálogo do ERP com o estoque das lojas fechadas zerado (o produto continua no catálogo pelas outras lojas) */
+const withoutClosedStoreStock = (payload) => {
+  if (!payload || !Array.isArray(payload.data)) return payload;
+  return {
+    ...payload,
+    data: payload.data.map((row) => (isClosedStore(row?.LOJA) ? { ...row, QTDE_EST_DISP: 0 } : row)),
+  };
+};
+
 app.get('/api/stores', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -414,7 +429,8 @@ app.get('/api/stores', async (_req, res, next) => {
        WHERE active = true
        ORDER BY number`,
     );
-    res.json({ stores: result.rows });
+    // O código da loja no ERP vem do nome ("LJ 129 ..."); a coluna number é só a ordem do cadastro
+    res.json({ stores: result.rows.filter((store) => !isClosedStore(storeCodeOf(store.name))) });
   } catch (error) {
     next(error);
   }
@@ -498,7 +514,7 @@ app.get('/api/integration/products', async (req, res, next) => {
     }
 
     if (cached && typeof cached === 'object') {
-      return res.json(cached);
+      return res.json(withoutClosedStoreStock(cached));
     }
 
     // Cache miss: busca na API externa
@@ -519,7 +535,7 @@ app.get('/api/integration/products', async (req, res, next) => {
       console.warn('[products-cache] Falha ao escrever cache Redis:', cacheErr.message);
     }
 
-    res.json(data);
+    res.json(withoutClosedStoreStock(data));
   } catch (error) {
     next(error);
   }
@@ -564,7 +580,7 @@ const getCatalogStock = async () => {
     const sku = String(row?.SKU || '').trim();
     if (!sku) continue;
     const store = String(row.LOJA ?? '').trim();
-    const quantity = Number(row.QTDE_EST_DISP) || 0;
+    const quantity = isClosedStore(store) ? 0 : Number(row.QTDE_EST_DISP) || 0;
     let entry = map.get(sku);
     if (!entry) {
       entry = { total: 0, byStore: new Map() };
@@ -581,7 +597,7 @@ app.get('/api/integration/products/all', async (req, res, next) => {
   if (!INTEGRATION_API_KEY) return jsonError(res, 503, 'Chave da API de integração não configurada.');
   try {
     const cached = await readCachedCatalog(ALL_PRODUCTS_CACHE_KEY);
-    if (cached) return res.json(cached);
+    if (cached) return res.json(withoutClosedStoreStock(cached));
 
     // Cache vencido: responde na hora com o último catálogo válido e atualiza em segundo plano
     const backup = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
@@ -589,10 +605,10 @@ app.get('/api/integration/products/all', async (req, res, next) => {
       refreshAllProducts().catch((error) => {
         console.error('[products-all] Falha ao atualizar catálogo em segundo plano:', error.message);
       });
-      return res.json(backup);
+      return res.json(withoutClosedStoreStock(backup));
     }
 
-    res.json(await refreshAllProducts());
+    res.json(withoutClosedStoreStock(await refreshAllProducts()));
   } catch (error) {
     next(error);
   }
@@ -1511,8 +1527,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         [pickupStoreId],
       );
       const store = storeRows[0];
-      if (!store) return jsonError(res, 400, 'A loja escolhida para retirada não está disponível.');
-      const code = storeCodeOf(store.name);
+      const code = storeCodeOf(store?.name);
+      if (!store || isClosedStore(code)) return jsonError(res, 400, 'A loja escolhida para retirada não está disponível.');
       const stock = await getCatalogStock();
       for (const item of orderItems) {
         const entry = stock?.get(item.product.id);
