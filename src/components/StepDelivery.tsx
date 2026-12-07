@@ -3,6 +3,7 @@ import { AddressData, DeliveryMethod, OrderItem } from '../types';
 import { useStoreSettings } from '../lib/storeSettings';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
 import { storesWithStock, usePickupStores } from './StoreAvailability';
+import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 
 interface StepDeliveryProps {
   address: AddressData;
@@ -97,18 +98,54 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   const [calculating, setCalculating] = useState(false);
   const [cepFeedback, setCepFeedback] = useState<string | null>(null);
 
-  const handleCalculateCep = () => {
-    setCalculating(true);
+  const [cepError, setCepError] = useState<string | null>(null);
+
+  // CEP escolhido em "Não sei meu CEP" ou carregado da conta aparece no campo
+  useEffect(() => {
+    setCepInput((current) => (cepDigits(current) === cepDigits(address.cep) ? current : formatCep(address.cep)));
+  }, [address.cep]);
+
+  /* Busca o endereço do CEP e abre o formulário já preenchido, faltando só número e complemento */
+  const handleCalculateCep = async (value = cepInput) => {
     setCepFeedback(null);
-    setTimeout(() => {
-      setCalculating(false);
-      setCepFeedback('Frete Correios gratuito aplicado com sucesso!');
-      setTimeout(() => setCepFeedback(null), 4000);
-    }, 600);
+    setCepError(null);
+    if (cepDigits(value).length !== 8) {
+      setCepError('Digite os 8 números do CEP.');
+      return;
+    }
+    setCalculating(true);
+    const found = await lookupCepAddress(value);
+    setCalculating(false);
+    if (!found) {
+      setCepError('CEP não encontrado. Confira os números ou use "Não sei meu CEP".');
+      return;
+    }
+    const sameCep = cepDigits(address.cep) === cepDigits(value);
+    const next = {
+      ...address,
+      ...found,
+      cep: formatCep(value),
+      number: sameCep ? address.number : '',
+      complement: sameCep ? address.complement : '',
+    };
+    onUpdateAddress(next);
+    setTempAddress(next);
+    setIsEditingAddress(!next.number.trim() || !next.street.trim());
+    setCepFeedback(next.number.trim() ? 'Endereço encontrado. Frete Correios grátis.' : 'Endereço encontrado. Agora informe o número.');
+    setTimeout(() => setCepFeedback(null), 4000);
+  };
+
+  const handleCepChange = (value: string) => {
+    const formatted = formatCep(value);
+    setCepInput(formatted);
+    setCepError(null);
+    if (cepDigits(formatted).length === 8 && cepDigits(formatted) !== cepDigits(cepInput)) {
+      void handleCalculateCep(formatted);
+    }
   };
 
   const handleSaveAddress = () => {
-    onUpdateAddress(tempAddress);
+    onUpdateAddress({ ...tempAddress, cep: formatCep(cepInput) || tempAddress.cep });
     setIsEditingAddress(false);
   };
 
@@ -135,18 +172,21 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
           <input
             type="text"
             value={cepInput}
-            onChange={(e) => setCepInput(e.target.value)}
+            onChange={(e) => handleCepChange(e.target.value)}
             placeholder="00000-000"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            aria-label="CEP"
             className="w-full bg-[#f2f4f6] px-4 py-2.5 rounded-full text-sm text-[#191c1e] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#4156b8]/40 border border-transparent font-medium"
           />
         </div>
         <button
           type="button"
-          onClick={handleCalculateCep}
+          onClick={() => void handleCalculateCep()}
           disabled={calculating}
           className="bg-[#061748] text-white text-xs font-semibold px-5 py-2.5 rounded-full hover:brightness-125 transition-all whitespace-nowrap cursor-pointer shadow-sm active:scale-95"
         >
-          {calculating ? 'Calculando...' : 'Calcular Frete'}
+          {calculating ? 'Buscando...' : 'Buscar CEP'}
         </button>
         <button
           type="button"
@@ -156,6 +196,13 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
           Não sei meu CEP
         </button>
       </div>
+
+      {cepError && (
+        <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
+          <span className="material-symbols-outlined text-[18px]">error</span>
+          <span>{cepError}</span>
+        </div>
+      )}
 
       {cepFeedback && (
         <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl flex items-center gap-2 animate-fadeIn">
@@ -254,7 +301,9 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
               pin_drop
             </span>
             <span>
-              {address.street}, {address.number}{address.complement ? `, ${address.complement}` : ''} - {address.neighborhood}, {address.city} - {address.state}
+              {address.street
+                ? `${address.street}, ${address.number || 's/n'}${address.complement ? `, ${address.complement}` : ''} - ${address.neighborhood}, ${address.city} - ${address.state}`
+                : 'Digite seu CEP acima para preencher o endereço.'}
             </span>
           </div>
           <button

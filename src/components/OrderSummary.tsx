@@ -4,6 +4,8 @@ import { validateCoupon } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
 
+const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+
 interface OrderSummaryProps {
   items: OrderItem[];
   paymentMethod: PaymentMethod;
@@ -46,6 +48,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const pixDiscount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (payment.pix.discountPercent / 100) : 0;
   const finalTotal = baseSubtotalAfterDiscounts - pixDiscount;
   const totalRegular = baseSubtotalAfterDiscounts;
+  const totalSavings = Math.min(subtotal, totalAutomaticDiscount) + pixDiscount;
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,12 +109,17 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                     {item.name}
                   </h4>
                   <span className="text-xs font-bold text-[#061748] whitespace-nowrap shrink-0">
-                    R$ {item.price.toFixed(2).replace('.', ',')}
+                    {formatBRL(item.price * item.quantity)}
                   </span>
                 </div>
                 <span className="text-xs text-[#45464f] mt-0.5">
                   {item.subtitle}
                 </span>
+                {item.quantity > 1 && (
+                  <span className="text-[11px] text-[#6b6e76] mt-0.5">
+                    {item.quantity} x {formatBRL(item.price)}
+                  </span>
+                )}
 
                 <div className="mt-1 flex items-center gap-1 text-[11px] text-[#4156b8] font-medium">
                   <span className="material-symbols-outlined text-[14px]">lens</span>
@@ -160,6 +168,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               <button
                 type="button"
                 onClick={handleRemoveCoupon}
+                aria-label="Remover cupom"
                 className="text-emerald-700 hover:text-red-600 font-bold ml-2 cursor-pointer"
               >
                 ✕
@@ -175,7 +184,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
         </form>
 
         {/* Price Breakdown Table */}
-        <div className="flex flex-col gap-1.5 pt-1 text-xs">
+        <div className="flex flex-col gap-2 pt-3 border-t border-[#eceef0] text-xs">
           <div className="flex justify-between text-[#45464f]">
             <span>Subtotal Armação + Lentes</span>
             <span className="text-[#191c1e] font-medium">
@@ -200,12 +209,10 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             </div>
           )}
 
-          {deliveryMethod !== 'boutique' && (
-            <div className="flex justify-between text-[#45464f]">
-              <span>Frete Correios com Seguro</span>
-              <span className="text-[#4156b8] font-bold">Grátis</span>
-            </div>
-          )}
+          <div className="flex justify-between text-[#45464f]">
+            <span>{deliveryMethod === 'boutique' ? 'Retirada na loja' : 'Frete Correios com Seguro'}</span>
+            <span className="text-[#4156b8] font-bold">Grátis</span>
+          </div>
 
           {paymentMethod === 'pix' && pixDiscount > 0 && (
             <div className="flex justify-between items-center text-[#F7915E] font-semibold">
@@ -219,20 +226,40 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
         </div>
 
         {/* Prominent Totals */}
-        <div className="pt-2 bg-[#f2f4f6] p-4 rounded-xl flex flex-col gap-1 border border-[#e0e3e5]">
-          <div className="flex items-baseline justify-between">
+        <div className="bg-[#f2f4f6] p-4 rounded-xl flex flex-col border border-[#e0e3e5]">
+          <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-bold text-[#061748]">
-              {paymentMethod === 'pix' ? 'Total no Pix:' : 'Total do Pedido:'}
+              {paymentMethod === 'pix' ? 'Total no Pix' : 'Total do Pedido'}
             </span>
-            <span className="text-3xl font-extrabold text-[#061748] tracking-tight">
-              R$ {finalTotal.toFixed(2).replace('.', ',')}
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#061748] tracking-tight whitespace-nowrap">
+              {formatBRL(finalTotal)}
             </span>
           </div>
+          {totalSavings > 0 && (
+            <div className="mt-2 flex items-center justify-between gap-3 text-xs font-semibold text-emerald-700">
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[16px]">savings</span>
+                Você economiza
+              </span>
+              <span className="whitespace-nowrap">{formatBRL(totalSavings)}</span>
+            </div>
+          )}
           {payment.card.enabled && installmentsMax > 1 && (
-            <p className="text-xs text-[#45464f] text-right">
-              ou <strong className="text-[#191c1e]">R$ {totalRegular.toFixed(2).replace('.', ',')}</strong> em até{' '}
-              <strong className="text-[#191c1e]">{installmentsMax}x de R$ {(totalRegular / installmentsMax).toFixed(2).replace('.', ',')}</strong> sem juros no cartão
-            </p>
+            <div className="mt-3 pt-3 border-t border-[#e0e3e5] flex items-center justify-between gap-3 text-xs text-[#45464f]">
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[16px] text-[#4156b8]">credit_card</span>
+                {paymentMethod === 'pix' ? 'Ou no cartão' : 'No cartão'}
+              </span>
+              <span className="text-right">
+                <strong className="text-[#191c1e]">
+                  {installmentsMax}x de {formatBRL(totalRegular / installmentsMax)}
+                </strong>{' '}
+                sem juros
+                {paymentMethod === 'pix' && (
+                  <span className="block text-[11px] text-[#6b6e76]">total {formatBRL(totalRegular)}</span>
+                )}
+              </span>
+            </div>
           )}
         </div>
 

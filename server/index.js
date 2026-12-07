@@ -1150,7 +1150,8 @@ app.post('/api/auth/google/callback', requireSameOrigin, limitAttempts, async (r
         role: 'customer',
       };
       await req.resetLoginAttempts();
-      await createSession(res, user);
+      // Quem entrou pelo Google não troca senha nesta sessão
+      await createSession(res, { ...user, loginMethod: 'google' });
       res.json({
         user: {
           id: user.id,
@@ -1242,6 +1243,10 @@ app.patch('/api/auth/profile', requireSameOrigin, requireCustomer, async (req, r
 });
 
 /* Dados de segurança da conta: se há senha própria, se o Google está vinculado e desde quando é cliente */
+/* Sessões antigas não guardam o método: sem senha cadastrada, só pode ter sido pelo Google */
+const sessionLoginMethod = (session, hasPassword) =>
+  session.loginMethod === 'google' || !hasPassword ? 'google' : 'password';
+
 app.get('/api/auth/account', requireCustomer, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
@@ -1253,6 +1258,7 @@ app.get('/api/auth/account', requireCustomer, async (req, res, next) => {
     res.json({
       hasPassword: rows[0].has_password,
       googleLinked: rows[0].google_linked,
+      loginMethod: sessionLoginMethod(req.session, rows[0].has_password),
       createdAt: rows[0].created_at,
     });
   } catch (error) {
@@ -1270,6 +1276,9 @@ app.post('/api/auth/password', requireSameOrigin, requireCustomer, limitAttempts
     }
     const { rows } = await pool.query('SELECT password_hash FROM customers WHERE id = $1', [req.session.id]);
     if (!rows[0]) return jsonError(res, 404, 'Conta não encontrada.');
+    if (sessionLoginMethod(req.session, !!rows[0].password_hash) === 'google') {
+      return jsonError(res, 403, 'Você entrou com o Google. A senha é gerenciada pela sua conta Google.');
+    }
     if (rows[0].password_hash) {
       if (!currentPassword || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
         return jsonError(res, 401, 'A senha atual está incorreta.');

@@ -5,6 +5,7 @@ import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
 import { useToast } from '../components/ToastContext';
 import { ProfileOrders } from '../components/ProfileOrders';
+import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 
 interface ProfilePageProps {
   customer: CustomerData;
@@ -82,6 +83,7 @@ const SectionHeader = ({ title, subtitle, action }: { title: string; subtitle?: 
 interface AccountInfo {
   hasPassword: boolean;
   googleLinked: boolean;
+  loginMethod?: 'google' | 'password';
   createdAt: string | null;
 }
 
@@ -147,6 +149,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     ? new Date(accountInfo.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
     : null;
 
+  const signedInWithGoogle = !!accountInfo && (accountInfo.loginMethod === 'google' || !accountInfo.hasPassword);
+
   /* O que falta para comprar sem preencher nada no checkout */
   const missing = [
     !customer.cpf && { label: 'CPF', tab: 'dados' as Tab },
@@ -201,24 +205,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
-  /* Preenche rua, bairro, cidade e UF a partir do CEP */
-  const lookupCep = async () => {
-    const cep = draftAddress.cep.replace(/\D/g, '');
-    if (cep.length !== 8) return;
-    try {
-      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-      const data = await response.json() as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (!response.ok || data.erro) return;
-      setDraftAddress((current) => ({
-        ...current,
-        street: data.logradouro || current.street,
-        neighborhood: data.bairro || current.neighborhood,
-        city: data.localidade || current.city,
-        state: data.uf || current.state,
-      }));
-    } catch {
-      // Sem internet ou serviço fora: a pessoa preenche à mão
+  /* Ao completar os 8 dígitos do CEP, preenche rua, bairro, cidade e UF sozinho */
+  const [cepStatus, setCepStatus] = useState<'idle' | 'loading' | 'notfound'>('idle');
+  const changeCep = async (value: string) => {
+    const cep = formatCep(value);
+    setDraftAddress((current) => ({ ...current, cep }));
+    if (cepDigits(cep).length !== 8) {
+      setCepStatus('idle');
+      return;
     }
+    setCepStatus('loading');
+    const found = await lookupCepAddress(cep);
+    if (!found) {
+      setCepStatus('notfound');
+      return;
+    }
+    setCepStatus('idle');
+    setDraftAddress((current) => current.cep !== cep ? current : ({
+      ...current,
+      street: found.street || current.street,
+      neighborhood: found.neighborhood || current.neighborhood,
+      city: found.city || current.city,
+      state: found.state || current.state,
+    }));
   };
 
   const changePassword = async (e: React.FormEvent) => {
@@ -362,7 +371,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <StatCard icon="receipt_long" value={status ? status.orderCount : '—'} label="Pedidos" onClick={() => selectTab('pedidos')} />
                 <StatCard icon="shopping_bag" value={cartCount} label="Na sacola" onClick={() => selectTab('sacola')} />
                 <StatCard icon="favorite" value={ids.length} label="Favoritos" onClick={() => selectTab('favoritos')} />
-                <StatCard icon="lock" value={accountInfo?.hasPassword ? 'Ativa' : accountInfo ? 'Sem senha' : '—'} label="Senha" onClick={() => selectTab('seguranca')} />
+                <StatCard
+                  icon="lock"
+                  value={!accountInfo ? '—' : signedInWithGoogle ? 'Google' : 'E-mail'}
+                  label="Acesso"
+                  onClick={() => selectTab('seguranca')}
+                />
               </div>
 
               {missing.length > 0 && (
@@ -569,7 +583,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <SectionHeader title="Endereço de entrega" subtitle="Usado como padrão no cálculo de frete e no checkout." action={editButton} />
               <form onSubmit={save}>
                 <div className="grid md:grid-cols-6 gap-x-5 gap-y-4">
-                  <Field label="CEP" value={a.cep || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, cep: v })} onBlur={lookupCep} span="md:col-span-2" placeholder="00000-000" inputMode="numeric" autoComplete="postal-code" />
+                  <Field label="CEP" value={a.cep || ''} disabled={!editing} onChange={(v) => void changeCep(v)} span="md:col-span-2" placeholder="00000-000" inputMode="numeric" autoComplete="postal-code" />
                   <Field label="Rua" value={a.street || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, street: v })} span="md:col-span-3" placeholder="Nome da rua" autoComplete="address-line1" />
                   <Field label="Número" value={a.number || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, number: v })} span="md:col-span-1" placeholder="000" />
                   <Field label="Complemento" value={a.complement || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, complement: v })} span="md:col-span-3" placeholder="Apto, bloco, etc." autoComplete="address-line2" />
@@ -577,7 +591,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <Field label="Cidade" value={a.city || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, city: v })} span="md:col-span-4" placeholder="Sua cidade" autoComplete="address-level2" />
                   <Field label="UF" value={a.state || ''} disabled={!editing} onChange={(v) => setDraftAddress({ ...draftAddress, state: v })} span="md:col-span-2" placeholder="SP" autoComplete="address-level1" />
                 </div>
-                {editing && <p className="text-xs text-[#6b7280] mt-3">Digite o CEP e saia do campo para preencher rua, bairro e cidade automaticamente.</p>}
+                {editing && (
+                  <p className={`text-xs mt-3 ${cepStatus === 'notfound' ? 'text-red-600' : 'text-[#6b7280]'}`}>
+                    {cepStatus === 'loading'
+                      ? 'Buscando endereço...'
+                      : cepStatus === 'notfound'
+                        ? 'CEP não encontrado. Confira os números ou preencha o endereço à mão.'
+                        : 'Digite o CEP para preencher rua, bairro e cidade automaticamente.'}
+                  </p>
+                )}
                 {formActions('Salvar endereço')}
               </form>
             </div>
@@ -610,26 +632,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
               </div>
 
-              <form onSubmit={changePassword} className="rounded-2xl border border-[#eceef0] p-5 sm:p-6">
-                <h3 className="text-base font-bold text-[#061748]">{accountInfo && !accountInfo.hasPassword ? 'Criar senha' : 'Alterar senha'}</h3>
-                <p className="text-sm text-[#6b7280] mt-1 mb-5">
-                  {accountInfo && !accountInfo.hasPassword
-                    ? 'Você entra pelo Google. Crie uma senha para também poder entrar com e-mail e senha.'
-                    : 'Use pelo menos 10 caracteres. Evite repetir senhas de outros sites.'}
-                </p>
-                <div className="grid md:grid-cols-2 gap-x-5 gap-y-4">
-                  {accountInfo?.hasPassword !== false && (
+              {signedInWithGoogle ? (
+                /* Quem entrou pelo Google cuida da senha na própria conta Google */
+                <div className="rounded-2xl border border-[#eceef0] bg-[#f7f9fb] p-5 sm:p-6 flex items-start gap-3">
+                  <span className="material-symbols-outlined text-[22px] text-[#4156b8]">verified_user</span>
+                  <div>
+                    <h3 className="text-base font-bold text-[#061748]">Você entrou com o Google</h3>
+                    <p className="text-sm text-[#6b7280] mt-1">
+                      Sua senha e a segurança do acesso são gerenciadas pela sua conta Google, por isso não há senha para alterar aqui.
+                    </p>
+                  </div>
+                </div>
+              ) : accountInfo && (
+                <form onSubmit={changePassword} className="rounded-2xl border border-[#eceef0] p-5 sm:p-6">
+                  <h3 className="text-base font-bold text-[#061748]">Alterar senha</h3>
+                  <p className="text-sm text-[#6b7280] mt-1 mb-5">
+                    Use pelo menos 10 caracteres. Evite repetir senhas de outros sites.
+                  </p>
+                  <div className="grid md:grid-cols-2 gap-x-5 gap-y-4">
                     <Field label="Senha atual" type="password" value={currentPassword} onChange={setCurrentPassword} span="md:col-span-2" autoComplete="current-password" />
-                  )}
-                  <Field label="Nova senha" type="password" value={newPassword} onChange={setNewPassword} autoComplete="new-password" placeholder="Mínimo de 10 caracteres" />
-                  <Field label="Confirmar nova senha" type="password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
-                </div>
-                <div className="flex justify-end mt-5">
-                  <button type="submit" disabled={changingPassword || !newPassword} className={primaryBtn}>
-                    {changingPassword ? 'Salvando...' : accountInfo && !accountInfo.hasPassword ? 'Criar senha' : 'Alterar senha'}
-                  </button>
-                </div>
-              </form>
+                    <Field label="Nova senha" type="password" value={newPassword} onChange={setNewPassword} autoComplete="new-password" placeholder="Mínimo de 10 caracteres" />
+                    <Field label="Confirmar nova senha" type="password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+                  </div>
+                  <div className="flex justify-end mt-5">
+                    <button type="submit" disabled={changingPassword || !newPassword} className={primaryBtn}>
+                      {changingPassword ? 'Salvando...' : 'Alterar senha'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="rounded-2xl border border-[#eceef0] p-5 sm:p-6">
                 <h3 className="text-base font-bold text-[#061748]">Privacidade</h3>
