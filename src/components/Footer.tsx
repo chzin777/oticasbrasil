@@ -177,12 +177,12 @@ export const Footer: React.FC<FooterProps> = ({
               </h3>
               <ul className="flex flex-col gap-3 text-sm text-[#8b9dc3]">
                 <li>
-                  <Link href="/quem-somos" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
+                  <Link href="/quem-somos" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Quem Somos
                   </Link>
                 </li>
                 <li>
-                  <Link href="/politica-de-privacidade" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
+                  <Link href="/politica-de-privacidade" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Política de Privacidade
                   </Link>
                 </li>

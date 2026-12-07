@@ -147,6 +147,22 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const settings = useStoreSettings();
   const currentPage = getPageFromPath(location.pathname);
 
+  // Vai para o topo só depois que a página nova abriu (antes rolava a página atual para o topo e só então trocava).
+  // No voltar/avançar do navegador a posição anterior é mantida.
+  const poppedRef = React.useRef(false);
+  useEffect(() => {
+    const onPop = () => { poppedRef.current = true; };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    if (poppedRef.current) {
+      poppedRef.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
+
   const [customer, setCustomer] = useState<CustomerData>({ name: '', cpf: '', email: '', phone: '' });
   const [account, setAccount] = useState<AccountUser | null>(null);
   const requiresAccount = location.pathname === '/checkout' || location.pathname === '/minha-conta';
@@ -382,7 +398,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       case 'privacy': path = '/politica-de-privacidade'; break;
     }
     navigate(path);
-    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   // Automatic policy discount calculation
@@ -604,7 +619,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   const redirectToLoginWithTransition = (returnPath: string = location.pathname) => {
     navigate(`/login?from=${encodeURIComponent(returnPath)}`);
-    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   // O site não vende lentes: o item vai sem tipo de lente
@@ -640,7 +654,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         setAccountHint(null);
         try { localStorage.removeItem(ACCOUNT_HINT_KEY); } catch { /* sem localStorage */ }
         navigate('/');
-        window.scrollTo({ top: 0, behavior: 'instant' });
       });
   };
 
@@ -713,8 +726,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onOpenSearch={() => setIsSearchOpen(true)}
         cartCount={items.reduce((acc, i) => acc + i.quantity, 0)}
         onOpenCart={() => setIsCartDrawerOpen(true)}
-        onOpenWishlist={() => { navigate('/lista-de-desejos'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
-        onOpenProfile={() => { navigate('/minha-conta'); window.scrollTo({ top: 0, behavior: 'instant' }); }}
+        onOpenWishlist={() => navigate('/lista-de-desejos')}
+        onOpenProfile={() => navigate('/minha-conta')}
         userName={account?.name ?? (sessionChecked ? null : accountHint)}
         onLogout={handleLogout}
       />
