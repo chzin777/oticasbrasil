@@ -22,7 +22,7 @@ const VALUES = [
 const STEPS = [
   { icon: 'search', title: 'Escolha', text: 'Explore armações e óculos de sol com filtros e provador virtual.' },
   { icon: 'medical_information', title: 'Receita', text: 'Envie sua receita e personalize as lentes ideais para você.' },
-  { icon: 'local_shipping', title: 'Entrega', text: 'Receba em casa com frete grátis acima de R$ 299,00 ou retire em loja.' },
+  { icon: 'local_shipping', title: 'Entrega', text: 'Receba em casa ou retire em uma de nossas lojas.' },
 ];
 
 export const AboutPage: React.FC<AboutPageProps> = ({ onOpenStores }) => {

@@ -16,6 +16,7 @@ import { FramesPage } from './views/FramesPage';
 import { CheckoutPage } from './views/CheckoutPage';
 import { NotFoundPage } from './views/NotFoundPage';
 import { TaxasAsaasPage } from './views/TaxasAsaasPage';
+import { PrivacyPolicyPage } from './views/PrivacyPolicyPage';
 import { RayBanMetaPage } from './views/RayBanMetaPage';
 import { SunglassesPage } from './views/SunglassesPage';
 import { LensesPage } from './views/LensesPage';
@@ -70,6 +71,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/minha-conta') return 'profile';
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
+  if (pathname === '/politica-de-privacidade') return 'privacy';
   return 'home';
 };
 
@@ -351,6 +353,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       case 'about': path = '/quem-somos'; break;
       case 'checkout': path = '/checkout'; break;
       case 'taxas': path = '/taxas'; break;
+      case 'privacy': path = '/politica-de-privacidade'; break;
     }
     navigate(path);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -782,6 +785,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
           compare: <ComparePage onBuy={(product) => handleGoToCheckoutWithProduct(product)} />,
           taxas: <TaxasAsaasPage />,
+          privacy: <PrivacyPolicyPage />,
           login: <LoginPage />,
 
           notFound: <NotFoundPage />,

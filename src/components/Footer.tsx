@@ -191,9 +191,9 @@ export const Footer: React.FC<FooterProps> = ({
                   </Link>
                 </li>
                 <li>
-                  <span className="hover:text-white hover:translate-x-1 transition-all cursor-default">
+                  <Link href="/politica-de-privacidade" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Política de Privacidade
-                  </span>
+                  </Link>
                 </li>
                 <li>
                   <span className="hover:text-white hover:translate-x-1 transition-all cursor-default">

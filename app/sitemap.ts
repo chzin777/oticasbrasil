@@ -11,6 +11,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: 'daily' |
   { path: '/todos-os-produtos', priority: 0.8, changeFrequency: 'daily' },
   { path: '/rayban-meta', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/quem-somos', priority: 0.4, changeFrequency: 'monthly' },
+  { path: '/politica-de-privacidade', priority: 0.2, changeFrequency: 'monthly' },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

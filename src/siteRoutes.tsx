@@ -15,6 +15,7 @@ export type SiteRouteName =
   | 'wishlist'
   | 'profile'
   | 'taxas'
+  | 'privacy'
   | 'login'
   | 'checkout'
   | 'compare'
