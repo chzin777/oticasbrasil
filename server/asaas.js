@@ -53,7 +53,9 @@ const dueDateIn = (days) => {
 export const ensureAsaasCustomer = async (queryable, customer) => {
   if (customer.asaas_customer_id) return customer.asaas_customer_id;
   const cpf = String(customer.cpf || '').replace(/\D/g, '');
-  const found = await request('GET', `/customers?cpfCnpj=${cpf}&limit=1`);
+  // Cadastro próprio da loja (pela referência), sem os avisos do Asaas: a loja avisa por e-mail e WhatsApp com o próprio texto.
+  // Não reaproveita o cadastro do mesmo CPF feito por outros sistemas, para não mudar os avisos deles.
+  const found = await request('GET', `/customers?externalReference=${encodeURIComponent(customer.id)}&limit=1`);
   let asaasId = found?.data?.find((item) => !item.deleted)?.id;
   if (!asaasId) {
     const address = customer.address || {};
@@ -68,6 +70,7 @@ export const ensureAsaasCustomer = async (queryable, customer) => {
       complement: address.complement || undefined,
       province: address.neighborhood || undefined,
       externalReference: customer.id,
+      notificationDisabled: true,
     });
     asaasId = created.id;
   }

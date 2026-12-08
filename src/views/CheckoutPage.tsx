@@ -520,7 +520,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               disabled={isSubmitting}
               className="flex-1 h-12 rounded-full bg-[#C4D600] text-[#061748] text-sm font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
             >
-              {isSubmitting ? 'Processando...' : 'Finalizar pedido'}
+              {isSubmitting ? 'Processando...' : 'Confirmar compra'}
               {!isSubmitting && <span className="material-symbols-outlined text-[18px]">lock</span>}
             </button>
           ) : (
