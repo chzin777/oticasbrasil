@@ -196,15 +196,6 @@ export const Footer: React.FC<FooterProps> = ({
                     Trocas e Devoluções
                   </span>
                 </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/taxas')}
-                    className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
-                  >
-                    Taxas de Pagamento
-                  </button>
-                </li>
               </ul>
             </div>
 
