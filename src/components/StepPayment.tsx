@@ -131,7 +131,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
       {/* Title */}
       <div className="flex items-center gap-3">
         <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
-          4
+          3
         </span>
         <div>
           <h2 className="text-xl text-[#061748] font-semibold tracking-tight">

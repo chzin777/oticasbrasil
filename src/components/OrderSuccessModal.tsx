@@ -111,10 +111,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                 <span className="text-[10px] font-bold text-[#4156b8] bg-[#dde1ff] px-2 py-0.5 rounded-full">
                   Etapa 2 • Pendente
                 </span>
-                <span className="font-bold text-[#061748]">Conferência da Receita</span>
-                <span className="text-[11px] text-[#45464f]">
-                  {prescription.fileName ? 'Receita em análise' : prescription.sendViaWhatsApp ? 'Aguardando envio via WhatsApp' : 'Grau manual conferido'}
-                </span>
+                <span className="font-bold text-[#061748]">Conferência do Pedido</span>
+                <span className="text-[11px] text-[#45464f]">Nossa equipe confere seu pedido</span>
               </div>
               <div className="flex flex-col gap-1 items-start bg-white/60 p-2.5 rounded-xl text-[#767680]">
                 <span className="text-[10px] font-bold bg-[#eceef0] px-2 py-0.5 rounded-full">

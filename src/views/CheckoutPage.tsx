@@ -3,7 +3,6 @@ import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount
 import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
 import { StepDelivery } from '../components/StepDelivery';
-import { StepPrescription } from '../components/StepPrescription';
 import { CardFormData, StepPayment } from '../components/StepPayment';
 import { OrderSummary } from '../components/OrderSummary';
 import { useStoreSettings } from '../lib/storeSettings';
@@ -19,7 +18,6 @@ import {
 const STEPS = [
   { id: 'identification', label: 'Identificação' },
   { id: 'delivery', label: 'Entrega' },
-  { id: 'prescription', label: 'Receita' },
   { id: 'payment', label: 'Pagamento' },
 ] as const;
 
@@ -263,13 +261,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             )}
 
             {activeStep === 2 && (
-              <StepPrescription
-                prescription={prescription}
-                onChange={onUpdatePrescription}
-              />
-            )}
-
-            {activeStep === 3 && (
               <StepPayment
                 paymentMethod={paymentMethod}
                 onSelectPaymentMethod={onSelectPaymentMethod}
