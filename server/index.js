@@ -77,6 +77,18 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 
 const jsonError = (res, status, message) => res.status(status).json({ error: message });
+// CPF com dígitos verificadores válidos (o Asaas recusa a cobrança de CPF inválido)
+const isValidCpf = (value) => {
+  const cpf = String(value || '').replace(/\D/g, '');
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const digit = (length) => {
+    let sum = 0;
+    for (let i = 0; i < length; i += 1) sum += Number(cpf[i]) * (length + 1 - i);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+};
 // IP real do cliente (Cloudflare Tunnel -> nginx -> app), exigido pelo Asaas na cobrança de cartão
 const clientIp = (req) => String(
   req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '',
@@ -1477,6 +1489,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     ) {
       return jsonError(res, 400, 'Complete seu nome, CPF e telefone antes de finalizar o pedido.');
     }
+    if (!isValidCpf(customerRows[0].cpf)) {
+      return jsonError(res, 400, 'O CPF informado é inválido. Corrija na etapa Identificação.');
+    }
     const safeAddress = {
       cep: String(address.cep || '').slice(0, 16),
       street: String(address.street || '').slice(0, 180),
@@ -1743,7 +1758,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     if (error instanceof AsaasError) {
       return req.body?.paymentMethod === 'card'
         ? jsonError(res, 402, `Pagamento não aprovado. ${error.message}`)
-        : jsonError(res, 502, `Não foi possível gerar a cobrança. ${error.message}`);
+        : jsonError(res, 422, `Não foi possível gerar a cobrança. ${error.message}`);
     }
     next(error);
   } finally {

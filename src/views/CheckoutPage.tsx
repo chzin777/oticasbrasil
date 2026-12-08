@@ -6,6 +6,7 @@ import { StepDelivery } from '../components/StepDelivery';
 import { CardFormData, StepPayment } from '../components/StepPayment';
 import { OrderSummary } from '../components/OrderSummary';
 import { useStoreSettings } from '../lib/storeSettings';
+import { isValidCpf } from '../lib/utils';
 import {
   CustomerData,
   AddressData,
@@ -102,6 +103,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (activeStep === 0) {
       if (!customer.name.trim() || !customer.email.trim() || customer.cpf.replace(/\D/g, '').length !== 11 || customer.phone.replace(/\D/g, '').length < 10) {
         toast.error('Confira seus dados', 'Informe nome, CPF e telefone válidos para continuar.');
+        return;
+      }
+      if (!isValidCpf(customer.cpf)) {
+        toast.error('CPF inválido', 'Confira os números do CPF para continuar.');
         return;
       }
     }

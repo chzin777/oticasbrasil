@@ -34,6 +34,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { SpecialistChat } from './components/SpecialistChat';
 import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
 import type { PaymentInfo } from './components/PaymentInstructions';
+import { readJsonResponse } from './lib/utils';
 import { CardFormData, EMPTY_CARD, validateCardForm } from './components/StepPayment';
 import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts } from './lib/siteStore';
 import { LENS_OPTIONS } from './data/mockData';
@@ -546,7 +547,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(customer),
       });
-      const profileResult = await profileResponse.json() as { user?: AccountUser; error?: string };
+      const profileResult = await readJsonResponse<{ user?: AccountUser }>(profileResponse);
       if (!profileResponse.ok || !profileResult.user) {
         throw new Error(profileResult.error || 'Não foi possível salvar seus dados.');
       }
@@ -595,10 +596,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           },
         }),
       });
-      const orderResult = await orderResponse.json() as {
+      const orderResult = await readJsonResponse<{
         order?: PaymentInfo & { id: string; paymentDemo?: boolean };
-        error?: string;
-      };
+      }>(orderResponse);
       if (!orderResponse.ok || !orderResult.order) {
         throw new Error(orderResult.error || 'Não foi possível registrar o pedido.');
       }
