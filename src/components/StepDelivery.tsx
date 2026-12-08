@@ -6,6 +6,7 @@ import { storesWithStock, usePickupStores } from './StoreAvailability';
 import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 
 interface StepDeliveryProps {
+  stepNumber?: number;
   address: AddressData;
   onUpdateAddress: (updated: AddressData) => void;
   deliveryMethod: DeliveryMethod;
@@ -109,6 +110,7 @@ const PickupStorePicker: React.FC<{
 };
 
 export const StepDelivery: React.FC<StepDeliveryProps> = ({
+  stepNumber = 2,
   address,
   onUpdateAddress,
   deliveryMethod,
@@ -193,7 +195,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
       {/* Title */}
       <div className="flex items-center gap-3">
         <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
-          2
+          {stepNumber}
         </span>
         <div>
           <h2 className="text-xl text-[#061748] font-semibold tracking-tight">

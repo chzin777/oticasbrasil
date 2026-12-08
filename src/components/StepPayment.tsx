@@ -57,6 +57,7 @@ const formatCep = (value: string) => {
 const cardInputCls = 'w-full bg-white px-4 py-2.5 rounded-full text-sm text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/40 border border-[#e0e3e5] font-medium';
 
 interface StepPaymentProps {
+  stepNumber?: number;
   paymentMethod: PaymentMethod;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   installments: number;
@@ -74,6 +75,7 @@ const brl = (value: number) => value.toFixed(2).replace('.', ',');
 /* Os dados de pagamento (cartão, QR Code do Pix e boleto) são informados na página segura do Asaas,
    aberta logo após finalizar o pedido. Aqui o cliente escolhe a forma e as parcelas. */
 export const StepPayment: React.FC<StepPaymentProps> = ({
+  stepNumber = 3,
   paymentMethod,
   onSelectPaymentMethod,
   installments,
@@ -131,7 +133,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
       {/* Title */}
       <div className="flex items-center gap-3">
         <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
-          3
+          {stepNumber}
         </span>
         <div>
           <h2 className="text-xl text-[#061748] font-semibold tracking-tight">

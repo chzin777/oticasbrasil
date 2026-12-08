@@ -26,3 +26,29 @@ export async function readJsonResponse<T>(response: Response): Promise<T & { err
     return { error: `O servidor não respondeu corretamente (erro ${response.status}). Tente novamente em instantes.` } as T & { error?: string };
   }
 }
+
+/* Máscaras de exibição: os dados continuam guardados só com números */
+export function formatCpf(value: string): string {
+  const d = String(value || '').replace(/\D/g, '').slice(0, 11);
+  if (d.length > 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  if (d.length > 6) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  if (d.length > 3) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  return d;
+}
+
+export function formatPhone(value: string): string {
+  const d = String(value || '').replace(/\D/g, '').slice(0, 11);
+  if (d.length > 10) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length > 6) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length > 0) return `(${d}`;
+  return d;
+}
+
+/* Dados mínimos do comprador para cobrar: nome, e-mail, CPF válido e WhatsApp */
+export function isCustomerComplete(customer: { name: string; email: string; cpf: string; phone: string }): boolean {
+  return customer.name.trim().length >= 2
+    && Boolean(customer.email.trim())
+    && isValidCpf(customer.cpf)
+    && customer.phone.replace(/\D/g, '').length >= 10;
+}

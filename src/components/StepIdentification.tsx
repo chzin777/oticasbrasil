@@ -1,45 +1,29 @@
 import React from 'react';
 import { CustomerData } from '../types';
-
-/* Só exibição: o estado guarda apenas os números */
-const formatCpf = (value: string) => {
-  const d = value.replace(/\D/g, '').slice(0, 11);
-  if (d.length > 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
-  if (d.length > 6) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
-  if (d.length > 3) return `${d.slice(0, 3)}.${d.slice(3)}`;
-  return d;
-};
-
-const formatPhone = (value: string) => {
-  const d = value.replace(/\D/g, '').slice(0, 11);
-  if (d.length > 10) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length > 6) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  if (d.length > 2) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length > 0) return `(${d}`;
-  return d;
-};
+import { formatCpf, formatPhone } from '../lib/utils';
 
 interface StepIdentificationProps {
   customer: CustomerData;
   onChange: (updated: Partial<CustomerData>) => void;
+  /* Versão sem número de etapa, aberta pelo "Alterar" do cartão de dados */
+  compact?: boolean;
 }
 
-export const StepIdentification: React.FC<StepIdentificationProps> = ({ customer, onChange }) => {
+export const StepIdentification: React.FC<StepIdentificationProps> = ({ customer, onChange, compact = false }) => {
   return (
-    <section className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4">
+    <section className={`bg-white ${compact ? 'p-4 sm:p-6' : 'p-6 md:p-8'} rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-4`}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
-            1
-          </span>
-          <h2 className="text-xl text-[#061748] font-semibold tracking-tight">
-            Identificação &amp; Contato
+          {!compact && (
+            <span className="w-8 h-8 rounded-full bg-[#061748] text-white text-xs flex items-center justify-center font-bold">
+              1
+            </span>
+          )}
+          <h2 className={`${compact ? 'text-base' : 'text-xl'} text-[#061748] font-semibold tracking-tight`}>
+            {compact ? 'Seus dados' : <>Identificação &amp; Contato</>}
           </h2>
         </div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#4156b8] flex items-center gap-1 bg-[#dde1ff]/40 px-2.5 py-1 rounded-full">
-          <span className="material-symbols-outlined text-[16px]">check_circle</span> Pronto
-        </span>
       </div>
 
       {/* Inputs Grid */}

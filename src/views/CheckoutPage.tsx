@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount';
 import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
@@ -6,7 +6,7 @@ import { StepDelivery } from '../components/StepDelivery';
 import { CardFormData, StepPayment } from '../components/StepPayment';
 import { OrderSummary } from '../components/OrderSummary';
 import { useStoreSettings } from '../lib/storeSettings';
-import { isValidCpf } from '../lib/utils';
+import { formatCpf, formatPhone, isCustomerComplete, isValidCpf } from '../lib/utils';
 import {
   CustomerData,
   AddressData,
@@ -99,35 +99,62 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterCoupon * (payment.pix.discountPercent / 100) : 0;
   const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount;
 
-  const goToNext = () => {
-    if (activeStep === 0) {
-      if (!customer.name.trim() || !customer.email.trim() || customer.cpf.replace(/\D/g, '').length !== 11 || customer.phone.replace(/\D/g, '').length < 10) {
-        toast.error('Confira seus dados', 'Informe nome, CPF e telefone válidos para continuar.');
-        return;
-      }
-      if (!isValidCpf(customer.cpf)) {
-        toast.error('CPF inválido', 'Confira os números do CPF para continuar.');
-        return;
-      }
+  // Como no ML/Shopee: logado com dados completos começa direto na entrega.
+  // Decide pelos dados salvos na conta (o formulário é preenchido logo depois), uma vez ao abrir
+  const [needsIdentification, setNeedsIdentification] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!account || needsIdentification !== null) return;
+    setNeedsIdentification(!isCustomerComplete({
+      name: account.name || '',
+      email: account.email || '',
+      cpf: account.cpf || '',
+      phone: account.phone || '',
+    }));
+  }, [account, needsIdentification]);
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const steps = needsIdentification === false ? STEPS.filter((step) => step.id !== 'identification') : STEPS;
+  const currentStep = steps[Math.min(activeStep, steps.length - 1)].id;
+  const stepNumber = (id: typeof STEPS[number]['id']) => steps.findIndex((step) => step.id === id) + 1;
+
+  const checkCustomer = () => {
+    if (!customer.name.trim() || !customer.email.trim() || customer.cpf.replace(/\D/g, '').length !== 11 || customer.phone.replace(/\D/g, '').length < 10) {
+      toast.error('Confira seus dados', 'Informe nome, CPF e telefone válidos para continuar.');
+      setEditingCustomer(true);
+      return false;
     }
-    if (activeStep === 1 && deliveryMethod === 'sedex') {
+    if (!isValidCpf(customer.cpf)) {
+      toast.error('CPF inválido', 'Confira os números do CPF para continuar.');
+      setEditingCustomer(true);
+      return false;
+    }
+    return true;
+  };
+
+  const goToNext = () => {
+    if (!checkCustomer()) return;
+    if (currentStep === 'delivery' && deliveryMethod === 'sedex') {
       if (!address.cep.trim() || !address.street.trim() || !address.number.trim() || !address.city.trim() || !address.state.trim()) {
         toast.error('Endereço incompleto', 'Preencha o endereço de entrega antes de continuar.');
         return;
       }
     }
-    if (activeStep === 1 && deliveryMethod === 'boutique' && !pickupStoreId) {
+    if (currentStep === 'delivery' && deliveryMethod === 'boutique' && !pickupStoreId) {
       toast.error('Escolha a loja', 'Selecione a loja onde você vai retirar o pedido.');
       return;
     }
-    setActiveStep((step) => Math.min(step + 1, STEPS.length - 1));
+    setActiveStep((step) => Math.min(step + 1, steps.length - 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const finishOrder = () => {
+    if (!checkCustomer()) return;
+    onCheckout();
   };
   const goToPrev = () => {
     setActiveStep((s) => Math.max(s - 1, 0));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const isLastStep = activeStep === STEPS.length - 1;
+  const isLastStep = activeStep >= steps.length - 1;
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const formatMoney = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
 
@@ -163,14 +190,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           </button>
         </div>
 
-        {/* Celular: progresso compacto "Etapa X de 4" com barra */}
+        {/* Celular: progresso compacto "Etapa X de N" com barra */}
         <div className="sm:hidden mb-3">
           <div className="flex items-baseline justify-between">
-            <span className="text-base font-bold text-[#061748]">{STEPS[activeStep].label}</span>
-            <span className="text-xs font-semibold text-[#767680]">Etapa {activeStep + 1} de {STEPS.length}</span>
+            <span className="text-base font-bold text-[#061748]">{steps[Math.min(activeStep, steps.length - 1)].label}</span>
+            <span className="text-xs font-semibold text-[#767680]">Etapa {Math.min(activeStep, steps.length - 1) + 1} de {steps.length}</span>
           </div>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {STEPS.map((step, idx) => (
+          <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+            {steps.map((step, idx) => (
               <span
                 key={step.id}
                 className={`h-1.5 rounded-full transition-colors duration-300 ${idx <= activeStep ? 'bg-[#4156b8]' : 'bg-[#e0e3e5]'}`}
@@ -182,7 +209,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         {/* Stepper indicator */}
         <div className="hidden sm:block mb-6">
           <div className="flex items-center justify-between max-w-2xl mx-auto w-full">
-            {STEPS.map((step, idx) => {
+            {steps.map((step, idx) => {
               const isActive = idx === activeStep;
               const isCompleted = idx < activeStep;
               return (
@@ -211,7 +238,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       {step.label}
                     </span>
                   </div>
-                  {idx < STEPS.length - 1 && (
+                  {idx < steps.length - 1 && (
                     <div
                       className={`flex-1 h-0.5 mx-1 sm:mx-2 mb-6 rounded transition-colors duration-300 ${
                         idx < activeStep ? 'bg-[#C4D600]' : 'bg-[#e8eaed]'
@@ -245,15 +272,47 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* LEFT COLUMN: Active Step (8 Cols) — altura fixa para evitar pulo de layout entre steps */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-6 min-w-0 lg:min-h-[520px]">
-            {activeStep === 0 && (
+            {currentStep === 'identification' && (
               <StepIdentification
                 customer={customer}
                 onChange={onUpdateCustomer}
               />
             )}
 
-            {activeStep === 1 && (
+            {/* Dados já completos: cartão compacto com "Alterar" no lugar da etapa de identificação */}
+            {needsIdentification === false && (
+              editingCustomer ? (
+                <div className="flex flex-col gap-2">
+                  <StepIdentification customer={customer} onChange={onUpdateCustomer} compact />
+                  <button
+                    type="button"
+                    onClick={() => { if (checkCustomer()) setEditingCustomer(false); }}
+                    className="self-end px-5 py-2 rounded-full bg-[#061748] text-white text-xs font-bold hover:brightness-125 cursor-pointer"
+                  >
+                    Salvar dados
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-[#eceef0] shadow-sm px-4 py-3 sm:px-6 flex items-center gap-3 min-w-0">
+                  <span className="material-symbols-outlined text-[22px] text-[#4156b8]">person</span>
+                  <div className="flex-1 min-w-0 text-xs leading-5 text-[#45464f]">
+                    <p className="text-sm font-bold text-[#061748] truncate">{customer.name}</p>
+                    <p className="break-words">CPF {formatCpf(customer.cpf)} · {formatPhone(customer.phone)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingCustomer(true)}
+                    className="shrink-0 text-xs font-bold text-[#4156b8] hover:underline cursor-pointer"
+                  >
+                    Alterar
+                  </button>
+                </div>
+              )
+            )}
+
+            {currentStep === 'delivery' && (
               <StepDelivery
+                stepNumber={stepNumber('delivery')}
                 address={address}
                 onUpdateAddress={onUpdateAddress}
                 deliveryMethod={deliveryMethod}
@@ -265,8 +324,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               />
             )}
 
-            {activeStep === 2 && (
+            {currentStep === 'payment' && (
               <StepPayment
+                stepNumber={stepNumber('payment')}
                 paymentMethod={paymentMethod}
                 onSelectPaymentMethod={onSelectPaymentMethod}
                 installments={installments}
@@ -296,7 +356,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 Voltar
               </button>
 
-              {activeStep < STEPS.length - 1 ? (
+              {!isLastStep ? (
                 <button
                   type="button"
                   onClick={goToNext}
@@ -308,7 +368,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={onCheckout}
+                  onClick={finishOrder}
                   disabled={isSubmitting}
                   className="flex items-center gap-1.5 px-6 py-2.5 rounded-lg bg-[#C4D600] text-[#061748] text-sm font-black hover:bg-[#b3c400] transition-colors duration-200 cursor-pointer shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 >
@@ -329,7 +389,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               onApplyCoupon={onApplyCoupon}
               couponDiscount={couponDiscount}
               policyDiscount={policyDiscount}
-              onCheckout={onCheckout}
+              onCheckout={finishOrder}
               isSubmitting={isSubmitting}
               onOpenLensCustomizer={onOpenLensCustomizer}
               canCheckout={isLastStep}
@@ -358,7 +418,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {isLastStep ? (
             <button
               type="button"
-              onClick={onCheckout}
+              onClick={finishOrder}
               disabled={isSubmitting}
               className="flex-1 h-12 rounded-full bg-[#C4D600] text-[#061748] text-sm font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
             >
