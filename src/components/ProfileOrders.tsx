@@ -3,6 +3,7 @@ import { useNavigate } from '../lib/navigation';
 import { useToast } from './ToastContext';
 import { ReviewStars } from './ProductReviews';
 import { PaymentInstructions } from './PaymentInstructions';
+import { useStoreSettings } from '../lib/storeSettings';
 
 interface OrderLine {
   productId: string;
@@ -209,13 +210,138 @@ const PendingPayment: React.FC<{ order: CustomerOrder }> = ({ order }) => {
   );
 };
 
+const CANCEL_REASONS = [
+  'Desisti da compra',
+  'Comprei o produto errado',
+  'Encontrei um preço melhor',
+  'Vou comprar na loja física',
+  'Demora no pagamento ou na entrega',
+  'Outro motivo',
+];
+
+/* Cancelamento pelo cliente: até o pedido entrar em preparação. Cartão e Pix são estornados na hora. */
+const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => void }> = ({ order, onCanceled }) => {
+  const toast = useToast();
+  const whatsapp = useStoreSettings().store.whatsapp.replace(/\D/g, '');
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState(CANCEL_REASONS[0]);
+  const [busy, setBusy] = useState(false);
+  const paid = ['paid', 'partially_paid'].includes(order.payment_status || '');
+
+  if (!['awaiting_payment', 'payment_confirmed'].includes(order.status)) {
+    if (!['processing', 'shipped'].includes(order.status) || !whatsapp) return null;
+    return (
+      <a
+        href={`https://wa.me/${whatsapp.length <= 11 ? `55${whatsapp}` : whatsapp}?text=${encodeURIComponent(`Olá! Preciso de ajuda com o pedido #${order.id.slice(0, 8).toUpperCase()}.`)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="self-start text-xs font-semibold text-[#4b5563] hover:text-[#061748] hover:underline"
+      >
+        Precisa cancelar ou trocar? Fale com a gente
+      </a>
+    );
+  }
+
+  const refundText = !paid
+    ? 'Nada foi cobrado: a cobrança em aberto é cancelada junto.'
+    : order.payment_method === 'card'
+      ? 'O valor é estornado no seu cartão. Dependendo do banco, aparece na fatura em até 2 faturas.'
+      : order.payment_method === 'pix'
+        ? 'O valor volta para a conta que fez o Pix, normalmente no mesmo dia.'
+        : 'Boleto pago: nossa equipe entra em contato para devolver o valor na sua conta.';
+
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/orders/${order.id}/cancel`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; refund?: string | null };
+      if (!response.ok) {
+        toast.error('Não foi possível cancelar', result.error || 'Tente novamente.');
+        return;
+      }
+      toast.success('Pedido cancelado', result.refund === 'manual'
+        ? 'Vamos falar com você para devolver o valor do boleto.'
+        : result.refund ? 'O estorno já foi solicitado.' : 'A cobrança em aberto foi cancelada.');
+      setOpen(false);
+      onCanceled();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="self-start text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+      >
+        Cancelar pedido
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50/60 px-3 py-3">
+      <p className="text-sm font-bold text-[#061748]">Cancelar o pedido #{order.id.slice(0, 8).toUpperCase()}?</p>
+      <p className="text-xs text-[#4b5563]">{refundText}</p>
+      <label className="flex flex-col gap-1 text-xs font-semibold text-[#4b5563]">
+        Motivo
+        <select
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className="rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-sm text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/30"
+        >
+          {CANCEL_REASONS.map((item) => <option key={item}>{item}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          disabled={busy}
+          className="rounded-full border border-[#e5e7eb] bg-white px-4 py-2 text-xs font-bold text-[#4b5563] hover:bg-[#f9fafb] cursor-pointer disabled:opacity-60"
+        >
+          Manter pedido
+        </button>
+        <button
+          type="button"
+          onClick={() => void confirm()}
+          disabled={busy}
+          className="rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-800 cursor-pointer disabled:opacity-60"
+        >
+          {busy ? 'Cancelando...' : 'Confirmar cancelamento'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => {
   if (order.status === 'canceled') {
+    const refund = order.payment_status === 'refunded'
+      ? (order.payment_method === 'pix' ? 'Valor devolvido no Pix.' : 'Valor estornado no cartão.')
+      : order.payment_status === 'refund_pending'
+        ? 'Devolução do boleto em andamento: nossa equipe entra em contato.'
+        : null;
     return (
-      <p className="flex items-center gap-2 text-xs font-bold text-red-700 bg-red-50 px-3 py-2 rounded-lg w-fit">
-        <span className="material-symbols-outlined text-[16px]">cancel</span>
-        Pedido cancelado
-      </p>
+      <div className="flex flex-col gap-1.5">
+        <p className="flex items-center gap-2 text-xs font-bold text-red-700 bg-red-50 px-3 py-2 rounded-lg w-fit">
+          <span className="material-symbols-outlined text-[16px]">cancel</span>
+          Pedido cancelado
+        </p>
+        {refund && (
+          <p className="flex items-center gap-1.5 text-xs text-[#4b5563]">
+            <span className="material-symbols-outlined text-[16px] text-emerald-600">currency_exchange</span>
+            {refund}
+          </p>
+        )}
+      </div>
     );
   }
   const steps = stepsFor(order.delivery_method === 'boutique');
@@ -330,6 +456,8 @@ export const ProfileOrders: React.FC = () => {
             {order.status !== 'canceled' && ['pending', 'partially_paid', 'overdue'].includes(order.payment_status || '') && (
               <PendingPayment order={order} />
             )}
+
+            <CancelOrder order={order} onCanceled={() => void load()} />
 
             {pickup && store?.address && order.status !== 'canceled' && (
               <p className="text-xs text-[#4b5563] bg-[#f9fafb] rounded-lg px-3 py-2 break-words">

@@ -1971,6 +1971,7 @@ registerShopExtras(app, {
   limitByIp: engagement.limitByIp,
   publicName: engagement.publicName,
   siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+  onOrderChanged: (orderId) => enqueueOrder(pool, orderId),
 });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));

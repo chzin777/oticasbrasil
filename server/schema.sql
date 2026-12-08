@@ -344,3 +344,11 @@ CREATE TABLE IF NOT EXISTS product_views (
   PRIMARY KEY (visitor_id, product_id)
 );
 CREATE INDEX IF NOT EXISTS product_views_product_idx ON product_views (product_id, viewed_at DESC);
+
+-- Cancelamento pelo cliente ou pela equipe
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS canceled_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS canceled_by TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+
+-- Sino de notificações da loja: até quando o cliente já viu
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS notifications_read_at TIMESTAMPTZ;

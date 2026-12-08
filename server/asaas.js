@@ -151,6 +151,27 @@ export const cancelAsaasCharge = async ({ paymentId, installmentId, approved }) 
   }
 };
 
+/* Pedido cancelado: cobrança em aberto é removida; paga no cartão ou Pix é estornada pelo Asaas.
+   Boleto pago não tem estorno automático (devolução por transferência): fica para a equipe. Devolve o novo payment_status. */
+export const settleCanceledPayment = async ({ paymentMethod, paymentId, installmentId, paymentStatus }) => {
+  if (!paymentId || ['refunded', 'canceled'].includes(paymentStatus)) return paymentStatus;
+  const target = installmentId ? `/installments/${encodeURIComponent(installmentId)}` : `/payments/${encodeURIComponent(paymentId)}`;
+  if (!['paid', 'partially_paid'].includes(paymentStatus)) {
+    try {
+      await request('DELETE', target);
+      return 'canceled';
+    } catch (error) {
+      // Pode ter sido pago nesse meio tempo: confere antes de desistir
+      const current = await request('GET', `/payments/${encodeURIComponent(paymentId)}`).catch(() => null);
+      if (!current || !PAID_STATUSES.includes(current.status)) throw error;
+      paymentStatus = 'paid';
+    }
+  }
+  if (paymentMethod === 'boleto') return 'refund_pending';
+  await request('POST', `${target}/refund`, {});
+  return 'refunded';
+};
+
 /* Pix vencido sem pagamento: nova validade de 1 dia para gerar outro QR Code */
 export const renewPixPayment = async (paymentId) => {
   await request('PUT', `/payments/${encodeURIComponent(paymentId)}`, { dueDate: dueDateIn(1) });

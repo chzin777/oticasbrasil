@@ -1,4 +1,4 @@
-import { AsaasError, renewPixPayment, getPaymentInstructions, asaasConfigured } from './asaas.js';
+import { AsaasError, renewPixPayment, getPaymentInstructions, asaasConfigured, settleCanceledPayment } from './asaas.js';
 
 /* Recursos de conta e vitrine: endereços e cartões salvos, Pix renovado, perguntas dos produtos e "quem viu também viu" */
 
@@ -45,7 +45,7 @@ export const rememberAddress = async (queryable, customerId, rawAddress) => {
 export const registerShopExtras = (app, deps) => {
   const {
     pool, jsonError, requireSameOrigin, requireCustomer, requireAdmin,
-    loadStoreState, currentProducts, sendEmail, emailLayout, escapeHtml, limitByIp, publicName, siteUrl,
+    loadStoreState, currentProducts, sendEmail, emailLayout, escapeHtml, limitByIp, publicName, siteUrl, onOrderChanged,
   } = deps;
 
   /* ---------- Endereços salvos ---------- */
@@ -358,6 +358,129 @@ export const registerShopExtras = (app, deps) => {
         [productId],
       );
       res.json({ productIds: rows.map((row) => row.product_id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* Cancelamento pelo cliente: enquanto o pedido não entrou em preparação. Estorno automático no cartão e no Pix. */
+  const CANCELABLE = ['awaiting_payment', 'payment_confirmed'];
+  app.post('/api/orders/:id/cancel', requireSameOrigin, requireCustomer, async (req, res, next) => {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const reason = String(req.body?.reason || '').trim().slice(0, 300) || null;
+    const client = await pool.connect().catch(next);
+    if (!client) return;
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `SELECT id, status, payment_status, payment_method, asaas_payment_id, asaas_installment_id
+         FROM orders WHERE id = $1 AND customer_id = $2 FOR UPDATE`,
+        [req.params.id, req.session.id],
+      );
+      const order = rows[0];
+      if (!order) {
+        await client.query('ROLLBACK');
+        return jsonError(res, 404, 'Pedido não encontrado.');
+      }
+      if (!CANCELABLE.includes(order.status)) {
+        await client.query('ROLLBACK');
+        return jsonError(res, 409, order.status === 'canceled'
+          ? 'Este pedido já foi cancelado.'
+          : 'Este pedido já está em preparação e não pode mais ser cancelado por aqui. Fale com a gente pelo WhatsApp.');
+      }
+      const paymentStatus = asaasConfigured
+        ? await settleCanceledPayment({
+          paymentMethod: order.payment_method,
+          paymentId: order.asaas_payment_id,
+          installmentId: order.asaas_installment_id,
+          paymentStatus: order.payment_status,
+        })
+        : order.payment_status;
+      await client.query(
+        `UPDATE orders SET status = 'canceled', payment_status = $1, canceled_at = NOW(), canceled_by = 'customer',
+                cancel_reason = $2, updated_at = NOW()
+         WHERE id = $3`,
+        [paymentStatus, reason, order.id],
+      );
+      await client.query('COMMIT');
+      if (onOrderChanged) await onOrderChanged(order.id).catch((error) => console.error('[pedido] falha ao sincronizar cancelamento:', error.message));
+      if (paymentStatus === 'refund_pending') console.warn(`[pedido] ${order.id} cancelado com boleto pago: fazer a devolução manual.`);
+      res.json({ order: { id: order.id, status: 'canceled', paymentStatus }, refund: paymentStatus === 'refunded' ? order.payment_method : paymentStatus === 'refund_pending' ? 'manual' : null });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (error instanceof AsaasError) return jsonError(res, 422, `Não foi possível cancelar agora. ${error.message}`);
+      next(error);
+    } finally {
+      client.release();
+    }
+  });
+
+  /* Sino de notificações: situação dos pedidos e respostas às perguntas (montado a partir dos dados, sem tabela própria) */
+  const ORDER_NOTICES = {
+    awaiting_payment: { icon: 'schedule', title: 'Pagamento pendente', text: 'Conclua o pagamento para confirmarmos o pedido' },
+    payment_confirmed: { icon: 'check_circle', title: 'Pagamento aprovado', text: 'Já estamos preparando seu pedido' },
+    processing: { icon: 'inventory_2', title: 'Pedido em preparação', text: 'Estamos separando e conferindo tudo' },
+    shipped: { icon: 'local_shipping', title: 'Pedido enviado', text: 'Seu pedido está a caminho' },
+    completed: { icon: 'verified', title: 'Pedido concluído', text: 'Obrigado pela compra! Conte o que achou' },
+    canceled: { icon: 'cancel', title: 'Pedido cancelado', text: 'Fale com a gente se tiver alguma dúvida' },
+  };
+
+  app.get('/api/account/notifications', requireCustomer, async (req, res, next) => {
+    try {
+      const [orders, questions, customer] = await Promise.all([
+        pool.query(
+          `SELECT id, status, payment_status, payment_method, delivery_method, updated_at
+           FROM orders WHERE customer_id = $1 AND updated_at > NOW() - INTERVAL '60 days'
+           ORDER BY updated_at DESC LIMIT 20`,
+          [req.session.id],
+        ),
+        pool.query(
+          `SELECT id, product_id, question, answered_at FROM product_questions
+           WHERE customer_id = $1 AND status = 'answered' AND answered_at > NOW() - INTERVAL '60 days'
+           ORDER BY answered_at DESC LIMIT 10`,
+          [req.session.id],
+        ),
+        pool.query('SELECT notifications_read_at FROM customers WHERE id = $1', [req.session.id]),
+      ]);
+      const readAt = customer.rows[0]?.notifications_read_at ? new Date(customer.rows[0].notifications_read_at).getTime() : 0;
+      const items = [];
+      for (const order of orders.rows) {
+        // Cartão recusado/estornado ou Pix vencido: o pedido aguardando só vira aviso se ainda dá para pagar
+        if (order.status === 'awaiting_payment' && !['pending', 'overdue'].includes(order.payment_status)) continue;
+        const notice = ORDER_NOTICES[order.status];
+        if (!notice) continue;
+        const pickupReady = order.status === 'shipped' && order.delivery_method === 'boutique';
+        items.push({
+          id: `order:${order.id}:${order.status}`,
+          icon: pickupReady ? 'storefront' : notice.icon,
+          title: `${pickupReady ? 'Pronto para retirada' : notice.title} · #${order.id.slice(0, 8).toUpperCase()}`,
+          text: pickupReady ? 'Já pode retirar na loja escolhida' : notice.text,
+          url: '/minha-conta?aba=pedidos',
+          at: order.updated_at,
+        });
+      }
+      for (const question of questions.rows) {
+        items.push({
+          id: `question:${question.id}`,
+          icon: 'forum',
+          title: 'A loja respondeu sua pergunta',
+          text: question.question.length > 80 ? `${question.question.slice(0, 80)}...` : question.question,
+          url: `/produto/${encodeURIComponent(question.product_id)}`,
+          at: question.answered_at,
+        });
+      }
+      items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+      const list = items.slice(0, 20).map((item) => ({ ...item, unread: new Date(item.at).getTime() > readAt }));
+      res.json({ notifications: list, unread: list.filter((item) => item.unread).length });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/notifications/read', requireSameOrigin, requireCustomer, async (req, res, next) => {
+    try {
+      await pool.query('UPDATE customers SET notifications_read_at = NOW() WHERE id = $1', [req.session.id]);
+      res.status(204).end();
     } catch (error) {
       next(error);
     }

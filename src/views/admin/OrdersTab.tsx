@@ -50,6 +50,8 @@ const paymentLabel: Record<string, string> = {
   paid: 'Pago',
   overdue: 'Vencido',
   refunded: 'Reembolsado',
+  refund_pending: 'Devolver ao cliente (boleto pago)',
+  canceled: 'Cobrança cancelada',
 };
 
 const statusStyle: Record<string, string> = {

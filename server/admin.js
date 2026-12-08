@@ -1,4 +1,5 @@
 import { loadSettings, normalizeSettings, SettingsError, validateSettings } from './settings.js';
+import { settleCanceledPayment } from './asaas.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
 export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'];
@@ -12,7 +13,7 @@ const ROLE_SLUG = (name) =>
   name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'cargo';
 
 const ORDER_STATUSES = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed', 'canceled'];
-const PAYMENT_STATUSES = ['demo_unpaid', 'pending', 'partially_paid', 'paid', 'overdue', 'refunded'];
+const PAYMENT_STATUSES = ['demo_unpaid', 'pending', 'partially_paid', 'paid', 'overdue', 'refunded', 'refund_pending', 'canceled'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -750,6 +751,28 @@ export const registerAdminRoutes = (app, deps) => {
       if (status !== undefined) {
         if (!ORDER_STATUSES.includes(status)) return jsonError(res, 400, 'Situação do pedido inválida.');
         push('status', status);
+        // Cancelar pelo painel também cancela a cobrança em aberto ou estorna o pagamento (cartão e Pix)
+        if (status === 'canceled' && paymentStatus === undefined) {
+          const { rows: current } = await pool.query(
+            'SELECT status, payment_status, payment_method, asaas_payment_id, asaas_installment_id FROM orders WHERE id = $1',
+            [req.params.id],
+          );
+          if (current[0] && current[0].status !== 'canceled') {
+            try {
+              const settled = await settleCanceledPayment({
+                paymentMethod: current[0].payment_method,
+                paymentId: current[0].asaas_payment_id,
+                installmentId: current[0].asaas_installment_id,
+                paymentStatus: current[0].payment_status,
+              });
+              if (settled !== current[0].payment_status) push('payment_status', settled);
+            } catch (error) {
+              return jsonError(res, 422, `Não foi possível cancelar a cobrança no Asaas: ${error.message}`);
+            }
+            push('canceled_at', new Date());
+            push('canceled_by', 'admin');
+          }
+        }
       }
       if (paymentStatus !== undefined) {
         if (!PAYMENT_STATUSES.includes(paymentStatus)) return jsonError(res, 400, 'Situação do pagamento inválida.');

@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { AppPage } from '../types';
 import { TextMarquee } from './TextMarquee';
 import { useWishlist } from './WishlistContext';
+import { NotificationBell } from './NotificationBell';
+import { useNavigate } from '../lib/navigation';
 import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
 import { ChristmasNavLights, ChristmasSurprise } from './ChristmasTheme';
@@ -46,6 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   userName,
   onLogout,
 }) => {
+  const navigate = useNavigate();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [bannerRotationIndex, setBannerRotationIndex] = useState(0);
@@ -355,6 +358,8 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </button>
 
+                <NotificationBell path={currentPage} />
+
                 <button
                   onClick={onOpenCart}
                   aria-label="Sacola de Compras"
@@ -425,6 +430,15 @@ export const Header: React.FC<HeaderProps> = ({
                       >
                         <span className="material-symbols-outlined text-[18px]">person</span>
                         Minha Conta
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setUserMenuOpen(false); navigate('/minha-conta?aba=pedidos'); }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#45464f] hover:bg-[#f2f4f6] hover:text-[#061748] transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                        Minhas compras
                       </button>
                       <button
                         type="button"
@@ -510,6 +524,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
   open, onClose, userName, cartCount, wishlistCount, showFrames, currentPage, activeCategory, isStoresActive,
   onNavigate, onOpenCatalog, onOpenStores, onOpenSearch, onOpenCart, onOpenProfile, onOpenWishlist, onLogout,
 }) => {
+  const navigate = useNavigate();
   const go = (action?: () => void) => () => { onClose(); action?.(); };
   const initials = userName ? userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : '';
   const firstName = userName ? userName.split(/\s+/)[0] : '';
@@ -617,6 +632,15 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
           {userName && (
             <>
               <p className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a8c96]">Minhas compras</p>
+              <button
+                type="button"
+                onClick={go(() => navigate('/minha-conta?aba=pedidos'))}
+                className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]"
+              >
+                <span className="material-symbols-outlined text-[22px] text-[#4156b8]">receipt_long</span>
+                <span className="flex-1 text-sm font-bold text-[#061748]">Meus pedidos</span>
+                <span className="material-symbols-outlined text-[18px] text-[#c6c5d0]">chevron_right</span>
+              </button>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={go(onOpenCart)} className="flex flex-col items-start gap-1 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]">
                   <span className="material-symbols-outlined text-[22px] text-[#4156b8]">shopping_bag</span>
