@@ -104,9 +104,12 @@ const InstallmentRulesFields: React.FC<{
 
 export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSave }) => {
   const toast = useToast();
-  const source = useMemo(() => ({ payment: settings.payment, delivery: settings.delivery }), [settings.payment, settings.delivery]);
+  const source = useMemo(
+    () => ({ payment: settings.payment, delivery: settings.delivery, policies: settings.policies }),
+    [settings.payment, settings.delivery, settings.policies],
+  );
   const { draft, setDraft, dirty } = useDraft(source);
-  const { payment, delivery } = draft;
+  const { payment, delivery, policies } = draft;
 
   const save = () => {
     if (!payment.pix.enabled && !payment.card.enabled && !payment.boleto.enabled) {
@@ -117,7 +120,7 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
       toast.error('Nenhuma forma de entrega ativa', 'Mantenha pelo menos uma forma de entrega.');
       return;
     }
-    void onSave({ ...settings, payment, delivery }, 'Checkout atualizado');
+    void onSave({ ...settings, payment, delivery, policies }, 'Checkout atualizado');
   };
 
   return (
@@ -181,6 +184,30 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
                 />
               </Field>
             </InstallmentRulesFields>
+          )}
+        </div>
+      </Card>
+      <Card title="Trocas" subtitle="Aparece perto do botão de compra. A garantia é configurada em cada produto.">
+        <div className="space-y-3">
+          <div className="max-w-xs">
+            <Field label="Prazo de troca (dias)" hint="Use 0 para não exibir.">
+              <input
+                type="number"
+                min={0}
+                max={90}
+                className={inputCls}
+                value={policies.exchangeDays}
+                onChange={(e) => setDraft({ ...draft, policies: { ...policies, exchangeDays: Number(e.target.value) } })}
+              />
+            </Field>
+          </div>
+          {policies.exchangeDays > 0 && (
+            <Toggle
+              label="Troca grátis"
+              description={`Exibe "Troca grátis em ${policies.exchangeDays} dias"; desligado exibe "Troca em ${policies.exchangeDays} dias".`}
+              checked={policies.exchangeFree}
+              onChange={(exchangeFree) => setDraft({ ...draft, policies: { ...policies, exchangeFree } })}
+            />
           )}
         </div>
       </Card>

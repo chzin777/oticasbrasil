@@ -17,6 +17,20 @@ interface StepDeliveryProps {
   onSelectPickupStore: (storeId: string | null) => void;
 }
 
+interface SavedAddress {
+  id: string;
+  label: string;
+  address: Pick<AddressData, 'cep' | 'street' | 'number' | 'complement' | 'neighborhood' | 'city' | 'state'>;
+}
+
+const isCompleteAddress = (address: AddressData) =>
+  cepDigits(address.cep).length === 8 && !!address.street.trim() && !!address.number.trim() && !!address.city.trim() && !!address.state.trim();
+
+const sameAddress = (a: SavedAddress['address'], b: AddressData) =>
+  cepDigits(a.cep) === cepDigits(b.cep)
+  && a.number.trim().toLowerCase() === b.number.trim().toLowerCase()
+  && a.complement.trim().toLowerCase() === (b.complement || '').trim().toLowerCase();
+
 /* Campo de endereço com rótulo visível (no celular o placeholder some ao digitar e o usuário se perde) */
 const AddressField: React.FC<{
   label: string;
@@ -128,6 +142,67 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   const [cepFeedback, setCepFeedback] = useState<string | null>(null);
 
   const [cepError, setCepError] = useState<string | null>(null);
+
+  /* Endereços salvos da conta */
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [newLabel, setNewLabel] = useState('');
+  const previousAddress = useRef<AddressData | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/account/addresses', { credentials: 'same-origin' })
+      .then((response) => (response.ok ? response.json() : { addresses: [] }))
+      .then((result: { addresses: SavedAddress[] }) => {
+        if (cancelled) return;
+        setSavedAddresses(result.addresses || []);
+        // Sem endereço completo no checkout: já começa com o último usado
+        if (result.addresses?.[0] && !isCompleteAddress(address)) {
+          onUpdateAddress({ ...address, ...result.addresses[0].address, cep: formatCep(result.addresses[0].address.cep) });
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectSaved = (saved: SavedAddress) => {
+    onUpdateAddress({ ...address, ...saved.address, cep: formatCep(saved.address.cep) });
+  };
+
+  const startNewAddress = () => {
+    previousAddress.current = address;
+    setNewLabel('');
+    onUpdateAddress({ ...address, cep: '', street: '', number: '', complement: '', neighborhood: '', city: '', state: '' });
+    setCepInput('');
+    setIsEditingAddress(true);
+  };
+
+  const cancelNewAddress = () => {
+    if (previousAddress.current) onUpdateAddress(previousAddress.current);
+    setIsEditingAddress(false);
+  };
+
+  const useThisAddress = async () => {
+    setIsEditingAddress(false);
+    try {
+      const response = await fetch('/api/account/addresses', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address, label: newLabel }),
+      });
+      if (!response.ok) return;
+      const result = await response.json() as { address: SavedAddress };
+      setSavedAddresses((current) => [result.address, ...current.filter((item) => item.id !== result.address.id)]);
+    } catch {
+      // o endereço vale para este pedido mesmo sem salvar na lista
+    }
+  };
+
+  const removeSaved = async (id: string) => {
+    if (!window.confirm('Remover este endereço salvo?')) return;
+    const response = await fetch(`/api/account/addresses/${id}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
+    if (response?.ok) setSavedAddresses((current) => current.filter((item) => item.id !== id));
+  };
 
   // CEP escolhido em "Não sei meu CEP" ou carregado da conta aparece no campo
   useEffect(() => {
@@ -298,8 +373,50 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
             Endereço de entrega
           </h3>
 
-          {/* Endereço já completo: mostra resumido, com opção de alterar */}
-          {addressComplete && !isEditingAddress ? (
+          {/* Endereços salvos (como no ML): escolhe com um toque ou adiciona outro */}
+          {savedAddresses.length > 0 && !isEditingAddress ? (
+            <div className="flex flex-col gap-2">
+              {savedAddresses.map((saved) => {
+                const selected = sameAddress(saved.address, address);
+                return (
+                  <label
+                    key={saved.id}
+                    className={`flex items-start gap-3 rounded-xl border bg-white p-3 cursor-pointer min-w-0 ${
+                      selected ? 'border-[#4156b8] ring-2 ring-[#4156b8]/20' : 'border-[#e0e3e5]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="saved-address"
+                      checked={selected}
+                      onChange={() => selectSaved(saved)}
+                      className="mt-1 accent-[#4156b8]"
+                    />
+                    <div className="flex-1 min-w-0 text-sm text-[#191c1e] leading-snug break-words">
+                      {saved.label && <p className="text-[11px] font-bold uppercase tracking-wide text-[#4156b8]">{saved.label}</p>}
+                      <p className="font-semibold">{saved.address.street}, {saved.address.number}{saved.address.complement ? ` - ${saved.address.complement}` : ''}</p>
+                      <p className="text-xs text-[#45464f] mt-0.5">{saved.address.neighborhood ? `${saved.address.neighborhood}, ` : ''}{saved.address.city} - {saved.address.state} · CEP {formatCep(saved.address.cep)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); void removeSaved(saved.id); }}
+                      className="shrink-0 text-[11px] font-semibold text-[#767680] hover:text-red-700 cursor-pointer"
+                    >
+                      Remover
+                    </button>
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                onClick={startNewAddress}
+                className="flex items-center gap-2 rounded-xl border border-dashed border-[#4156b8]/50 bg-white p-3 text-sm font-semibold text-[#4156b8] hover:bg-[#f0f2ff] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[20px]">add_location_alt</span>
+                Adicionar outro endereço
+              </button>
+            </div>
+          ) : addressComplete && !isEditingAddress ? (
             <div className="flex items-start justify-between gap-3 rounded-xl border border-[#4156b8]/30 bg-white p-3">
               <div className="min-w-0 text-sm text-[#191c1e] leading-snug">
                 <p className="font-semibold">{address.street}, {address.number}{address.complement ? ` - ${address.complement}` : ''}</p>
@@ -366,13 +483,34 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
                   <AddressField className="col-span-4" label="Cidade" value={address.city} onChange={(v) => updateField('city', v)} autoComplete="address-level2" />
                   <AddressField className="col-span-2" label="UF" value={address.state} onChange={(v) => updateField('state', v.toUpperCase().slice(0, 2))} autoComplete="address-level1" />
                   {addressComplete && (
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingAddress(false)}
-                      className="col-span-6 mt-1 justify-self-end bg-[#061748] text-white text-xs font-bold px-5 py-2 rounded-full hover:brightness-110 cursor-pointer"
-                    >
-                      Usar este endereço
-                    </button>
+                    <div className="col-span-6 mt-1 flex flex-wrap items-end justify-end gap-2">
+                      <label className="flex flex-col gap-1 mr-auto min-w-0">
+                        <span className="text-[11px] font-semibold text-[#45464f]">Nome do endereço (opcional)</span>
+                        <input
+                          type="text"
+                          value={newLabel}
+                          onChange={(e) => setNewLabel(e.target.value.slice(0, 40))}
+                          placeholder="Casa, Trabalho..."
+                          className="w-40 bg-white px-3 py-2 rounded-xl text-sm border border-[#c6c5d0] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/40"
+                        />
+                      </label>
+                      {savedAddresses.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={cancelNewAddress}
+                          className="text-xs font-semibold text-[#45464f] px-4 py-2 rounded-full hover:bg-[#eceef0] cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void useThisAddress()}
+                        className="bg-[#061748] text-white text-xs font-bold px-5 py-2 rounded-full hover:brightness-110 cursor-pointer"
+                      >
+                        Usar este endereço
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

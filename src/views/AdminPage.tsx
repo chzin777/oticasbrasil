@@ -13,6 +13,7 @@ const CustomersTab = React.lazy(() => import('./admin/CustomersTab').then((m) =>
 const ProductsTab = React.lazy(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
 const TagsTab = React.lazy(() => import('./admin/TagsTab'));
 const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
+const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
 const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
 const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
 const BannersTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
@@ -61,6 +62,7 @@ const TABS: TabDef[] = [
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', el: <ProductsTab /> },
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
   { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', el: <ReviewsTab /> },
+  { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', el: <QuestionsTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
@@ -71,7 +73,7 @@ const TABS: TabDef[] = [
 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'customers'] },
-  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'tags', 'reviews'] },
+  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'tags', 'reviews', 'questions'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'banners', 'page-editor'] },
 ];
 

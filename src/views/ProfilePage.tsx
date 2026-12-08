@@ -5,6 +5,7 @@ import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
 import { useToast } from '../components/ToastContext';
 import { ProfileOrders } from '../components/ProfileOrders';
+import { SavedCardsManager } from '../components/SavedCardsManager';
 import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 
 interface ProfilePageProps {
@@ -619,6 +620,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           {/* Segurança */}
           {tab === 'seguranca' && (
             <div className="space-y-8">
+              <SavedCardsManager />
               <div>
                 <SectionHeader title="Segurança" subtitle="Senha e formas de acesso à sua conta." />
                 <div className="grid sm:grid-cols-2 gap-3">

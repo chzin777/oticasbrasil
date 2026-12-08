@@ -3,9 +3,10 @@ import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount
 import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
 import { StepDelivery } from '../components/StepDelivery';
-import { CardFormData, StepPayment } from '../components/StepPayment';
+import { CardFormData, SavedCard, StepPayment } from '../components/StepPayment';
+import { usePickupStores } from '../components/StoreAvailability';
 import { OrderSummary } from '../components/OrderSummary';
-import { useStoreSettings } from '../lib/storeSettings';
+import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
 import { formatCpf, formatPhone, isCustomerComplete, isValidCpf } from '../lib/utils';
 import {
   CustomerData,
@@ -21,6 +22,22 @@ const STEPS = [
   { id: 'delivery', label: 'Entrega' },
   { id: 'payment', label: 'Pagamento' },
 ] as const;
+
+/* Linha do quadro "Revise e confirme" */
+const ReviewRow: React.FC<{ icon: string; title: string; detail: string; onChange?: () => void }> = ({ icon, title, detail, onChange }) => (
+  <div className="flex items-start gap-3 rounded-xl bg-[#f7f9fb] px-3 py-2.5 min-w-0">
+    <span className="material-symbols-outlined text-[20px] text-[#4156b8] mt-0.5">{icon}</span>
+    <div className="flex-1 min-w-0">
+      <p className="text-sm font-bold text-[#061748] break-words">{title}</p>
+      <p className="text-xs text-[#45464f] break-words">{detail}</p>
+    </div>
+    {onChange && (
+      <button type="button" onClick={onChange} className="shrink-0 text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">
+        Alterar
+      </button>
+    )}
+  </div>
+);
 
 interface CheckoutPageProps {
   customer: CustomerData;
@@ -112,6 +129,52 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }));
   }, [account, needsIdentification]);
   const [editingCustomer, setEditingCustomer] = useState(false);
+
+  /* Cartões salvos da conta (só bandeira, final e validade; o token fica no servidor) */
+  const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
+  useEffect(() => {
+    if (!account) return;
+    let cancelled = false;
+    fetch('/api/account/cards', { credentials: 'same-origin' })
+      .then((response) => (response.ok ? response.json() : { cards: [] }))
+      .then((result: { cards: SavedCard[] }) => {
+        if (cancelled) return;
+        const cards = result.cards || [];
+        setSavedCards(cards);
+        // Como no ML: o último cartão usado já vem escolhido
+        if (cards[0] && !cardData.number && !cardData.savedCardId) onUpdateCardData({ ...cardData, savedCardId: cards[0].id });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account]);
+  const removeSavedCard = async (id: string) => {
+    const response = await fetch(`/api/account/cards/${id}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
+    if (response?.ok) setSavedCards((current) => current.filter((card) => card.id !== id));
+  };
+
+  const pickupStores = usePickupStores();
+  const pickupStore = pickupStores?.find((store) => store.id === pickupStoreId);
+  const selectedSavedCard = savedCards.find((card) => card.id === cardData.savedCardId);
+  const chosenInstallments = Math.min(Math.max(1, installments), paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterCoupon, payment[paymentMethod]));
+  const paymentSummary = paymentMethod === 'pix'
+    ? 'Pix'
+    : paymentMethod === 'card'
+      ? `Cartão de crédito${chosenInstallments > 1 ? ` em ${chosenInstallments}x` : ' à vista'}`
+      : chosenInstallments > 1 ? `Boleto em ${chosenInstallments}x (carnê)` : 'Boleto à vista';
+  const paymentDetail = paymentMethod === 'card'
+    ? (selectedSavedCard
+      ? `${selectedSavedCard.brand || 'Cartão'} final ${selectedSavedCard.last4}`
+      : cardData.number.length >= 4 ? `Cartão final ${cardData.number.slice(-4)}` : 'Preencha os dados do cartão acima')
+    : paymentMethod === 'pix'
+      ? 'O QR Code aparece logo depois de finalizar'
+      : 'A linha digitável aparece logo depois de finalizar';
+
+  const goToStep = (id: typeof STEPS[number]['id']) => {
+    const index = steps.findIndex((step) => step.id === id);
+    if (index >= 0) setActiveStep(index);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const steps = needsIdentification === false ? STEPS.filter((step) => step.id !== 'identification') : STEPS;
   const currentStep = steps[Math.min(activeStep, steps.length - 1)].id;
   const stepNumber = (id: typeof STEPS[number]['id']) => steps.findIndex((step) => step.id === id) + 1;
@@ -333,11 +396,46 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 onSelectInstallments={onSelectInstallments}
                 cardData={cardData}
                 onUpdateCardData={onUpdateCardData}
+                savedCards={savedCards}
+                onRemoveSavedCard={removeSavedCard}
                 billingAddress={deliveryMethod === 'sedex' ? { cep: address.cep, number: address.number } : { cep: '', number: '' }}
                 pixDiscountAmount={pixDiscountAmount}
                 totalWithPix={totalAmount}
                 totalRegular={baseSubtotalAfterCoupon}
               />
+            )}
+
+            {/* Revise e confirme (como no ML): tudo do pedido num lugar, cada parte com "Alterar" */}
+            {currentStep === 'payment' && (
+              <section className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-[#eceef0] flex flex-col gap-3">
+                <h2 className="text-base font-bold text-[#061748] flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-[#4156b8]">fact_check</span>
+                  Revise e confirme
+                </h2>
+                <ReviewRow
+                  icon={deliveryMethod === 'boutique' ? 'storefront' : 'local_shipping'}
+                  title={deliveryMethod === 'boutique' ? 'Retirada na loja' : 'Entrega pelos Correios'}
+                  detail={deliveryMethod === 'boutique'
+                    ? (pickupStore ? `${pickupStore.label}${pickupStore.address ? ` · ${pickupStore.address}` : ''}` : 'Loja escolhida')
+                    : `${address.street}, ${address.number}${address.complement ? ` - ${address.complement}` : ''} · ${address.city}/${address.state} · CEP ${address.cep}`}
+                  onChange={() => goToStep('delivery')}
+                />
+                <ReviewRow
+                  icon={paymentMethod === 'pix' ? 'qr_code_2' : paymentMethod === 'card' ? 'credit_card' : 'barcode'}
+                  title={paymentSummary}
+                  detail={paymentDetail}
+                />
+                <ReviewRow
+                  icon="person"
+                  title={customer.name}
+                  detail={`CPF ${formatCpf(customer.cpf)} · ${formatPhone(customer.phone)} · ${customer.email}`}
+                  onChange={() => (needsIdentification ? goToStep('identification') : setEditingCustomer(true))}
+                />
+                <div className="flex items-baseline justify-between border-t border-[#eceef0] pt-3">
+                  <span className="text-sm font-semibold text-[#45464f]">Total{paymentMethod === 'pix' ? ' no Pix' : ''}</span>
+                  <span className="text-xl font-black text-[#061748]">{formatMoney(totalAmount)}</span>
+                </div>
+              </section>
             )}
 
             {/* Navigation buttons — no celular ficam na barra fixa do rodapé */}

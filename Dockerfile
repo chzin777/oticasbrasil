@@ -24,5 +24,6 @@ COPY --from=build /app/server/integration.js ./server/integration.js
 COPY --from=build /app/server/settings.js ./server/settings.js
 COPY --from=build /app/server/engagement.js ./server/engagement.js
 COPY --from=build /app/server/asaas.js ./server/asaas.js
+COPY --from=build /app/server/shop-extras.js ./server/shop-extras.js
 EXPOSE 3000
 CMD ["node", "server/index.js"]

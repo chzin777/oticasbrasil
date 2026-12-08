@@ -97,7 +97,7 @@ export const parseCardInput = (input) => {
 
 /* Cria a cobrança do pedido; parcelado vira um parcelamento do Asaas (cartão ou carnê de boletos).
    Cartão é cobrado na hora (checkout transparente): recusado = erro, e o pedido não é gravado. */
-export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMethod, total, installments, boletoDueDays, card, holder, remoteIp }) => {
+export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMethod, total, installments, boletoDueDays, card, holder, cardToken, remoteIp }) => {
   const body = {
     customer: asaasCustomerId,
     billingType: billingTypes[paymentMethod],
@@ -111,7 +111,11 @@ export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMetho
   } else {
     body.value = total;
   }
-  if (paymentMethod === 'card') {
+  if (paymentMethod === 'card' && cardToken) {
+    // Cartão salvo: só o token do Asaas (o número nunca passa de novo)
+    body.creditCardToken = cardToken;
+    body.remoteIp = remoteIp;
+  } else if (paymentMethod === 'card') {
     body.creditCard = card;
     body.creditCardHolderInfo = holder;
     body.remoteIp = remoteIp;
@@ -123,7 +127,16 @@ export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMetho
     // Boleto: link do PDF do boleto; demais: fatura do Asaas (consulta no painel)
     paymentUrl: (paymentMethod === 'boleto' ? payment.bankSlipUrl : payment.invoiceUrl) || payment.invoiceUrl || null,
     approved: PAID_STATUSES.includes(payment.status),
+    // Token devolvido pelo Asaas quando a tokenização está ativa na conta (usado só se o cliente pediu para salvar)
+    savedCard: payment.creditCard?.creditCardToken
+      ? { token: payment.creditCard.creditCardToken, brand: payment.creditCard.creditCardBrand || '', last4: payment.creditCard.creditCardNumber || '' }
+      : null,
   };
+};
+
+/* Pix vencido sem pagamento: nova validade de 1 dia para gerar outro QR Code */
+export const renewPixPayment = async (paymentId) => {
+  await request('PUT', `/payments/${encodeURIComponent(paymentId)}`, { dueDate: dueDateIn(1) });
 };
 
 /* Dados para pagar no checkout da loja: QR Code do Pix ou linha digitável do boleto */

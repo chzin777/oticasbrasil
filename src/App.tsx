@@ -567,7 +567,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           installments: chosenInstallments,
-          card: paymentMethod === 'card' ? {
+          savedCardId: paymentMethod === 'card' && cardData.savedCardId ? cardData.savedCardId : undefined,
+          saveCard: paymentMethod === 'card' && !cardData.savedCardId && cardData.saveCard,
+          card: paymentMethod === 'card' && !cardData.savedCardId ? {
             number: cardData.number,
             holderName: cardData.holderName,
             expiryMonth: cardData.expiry.slice(0, 2),
@@ -597,7 +599,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         }),
       });
       const orderResult = await readJsonResponse<{
-        order?: PaymentInfo & { id: string; paymentDemo?: boolean };
+        order?: PaymentInfo & { id: string; paymentDemo?: boolean; cardSaved?: boolean };
       }>(orderResponse);
       if (!orderResponse.ok || !orderResult.order) {
         throw new Error(orderResult.error || 'Não foi possível registrar o pedido.');
@@ -605,6 +607,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
       invalidateCustomerStatus();
       // Os dados do cartão saem da memória assim que a cobrança termina
+      if (paymentMethod === 'card' && !cardData.savedCardId && cardData.saveCard && !orderResult.order.cardSaved) {
+        toast.error('Cartão não foi salvo', 'O pagamento foi aprovado, mas não foi possível salvar o cartão para as próximas compras.');
+      }
       setCardData(EMPTY_CARD);
       setPaymentInfo(orderResult.order.paymentDemo ? null : orderResult.order);
       setOrderId(orderResult.order.id);
@@ -652,6 +657,41 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     setItems([newItem]);
     navigateTo('checkout');
   };
+
+  // "Comprar de novo" em Meus pedidos: refaz a sacola com os itens ainda à venda, no preço atual
+  useEffect(() => {
+    const onBuyAgain = (event: Event) => {
+      const lines = (event as CustomEvent<Array<{ productId: string; quantity: number; options?: Record<string, string> }>>).detail || [];
+      const nextItems: OrderItem[] = [];
+      for (const line of lines) {
+        const product = CATALOG_PRODUCTS.find((item) => item.id === line.productId && item.active === true);
+        if (!product) continue;
+        const lensType = line.options?.lensType || '';
+        const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
+        const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
+        nextItems.push({
+          id: product.id,
+          name: product.name,
+          subtitle: hasCalibre ? `${product.colorName} • Calibre ${product.calibre}` : product.colorName,
+          color: line.options?.color || product.colorName,
+          size: line.options?.size || product.calibre,
+          lensType,
+          price: product.price + lensExtra,
+          image: product.image,
+          quantity: Math.max(1, Math.min(99, Number(line.quantity) || 1)),
+        });
+      }
+      if (!nextItems.length) {
+        toast.error('Produtos indisponíveis', 'Os itens deste pedido não estão mais à venda.');
+        return;
+      }
+      if (nextItems.length < lines.length) toast.error('Alguns itens não estão mais à venda', 'Colocamos na sacola só os disponíveis.');
+      setItems(nextItems);
+      navigateTo('checkout');
+    };
+    window.addEventListener('oticas:buy-again', onBuyAgain);
+    return () => window.removeEventListener('oticas:buy-again', onBuyAgain);
+  });
 
   const handleLogout = () => {
     fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })

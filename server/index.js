@@ -13,6 +13,7 @@ import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor } from './settings.js';
 import { AsaasError, asaasConfigured, createAsaasCharge, ensureAsaasCustomer, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
+import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import {
   enqueueIntegrationEvent,
   enqueueHistoricalSync,
@@ -1657,9 +1658,27 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
     // Cartão digitado no checkout da loja (checkout transparente)
     let cardInput = null;
+    let savedCard = null;
     if (asaasConfigured && paymentMethod === 'card') {
-      cardInput = parseCardInput(req.body?.card);
-      if (cardInput.error) return jsonError(res, 400, cardInput.error);
+      // Contra teste de cartões roubados: no máximo 8 tentativas de cartão por hora por conta e por IP
+      for (const key of [`card-attempts:customer:${req.session.id}`, `card-attempts:ip:${clientIp(req).slice(0, 64)}`]) {
+        const attempts = await redis.incr(key);
+        if (attempts === 1) await redis.expire(key, 3600);
+        if (attempts > 8) return jsonError(res, 429, 'Muitas tentativas de pagamento com cartão. Aguarde uma hora ou use Pix ou boleto.');
+      }
+      const savedCardId = String(req.body?.savedCardId || '');
+      if (savedCardId) {
+        if (!/^[0-9a-f-]{36}$/i.test(savedCardId)) return jsonError(res, 400, 'Cartão salvo inválido.');
+        const { rows: cardRows } = await pool.query(
+          'SELECT id, token FROM customer_cards WHERE id = $1 AND customer_id = $2',
+          [savedCardId, req.session.id],
+        );
+        savedCard = cardRows[0];
+        if (!savedCard) return jsonError(res, 400, 'Este cartão salvo não está mais disponível. Escolha outro cartão.');
+      } else {
+        cardInput = parseCardInput(req.body?.card);
+        if (cardInput.error) return jsonError(res, 400, cardInput.error);
+      }
     }
 
     await client.query('BEGIN');
@@ -1688,6 +1707,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       'UPDATE customers SET address = $1::jsonb, updated_at = NOW() WHERE id = $2',
       [JSON.stringify(safeAddress), req.session.id],
     );
+    // Entrega em casa: o endereço entra na lista de endereços salvos (ou só sobe para o topo se já existir)
+    if (deliveryMethod === 'sedex') await rememberAddress(client, req.session.id, safeAddress);
     for (const item of orderItems) {
       const productSnapshot = { ...item.product, selectedOptions: item.options };
       await client.query(
@@ -1701,6 +1722,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     let orderStatus = order.status;
     let paymentStatus = order.payment_status;
     let instructions = {};
+    let cardSaved = false;
     if (asaasConfigured) {
       const customer = customerRows[0];
       const asaasCustomerId = await ensureAsaasCustomer(client, { ...customer, address: safeAddress.pickupStore ? customer.address || {} : safeAddress });
@@ -1712,6 +1734,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         installments,
         boletoDueDays: settings.payment.boleto.dueDays,
         card: cardInput?.card,
+        cardToken: savedCard?.token,
         holder: cardInput && {
           name: customer.name,
           email: customer.email,
@@ -1727,6 +1750,28 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         paymentStatus = 'paid';
         orderStatus = 'payment_confirmed';
       }
+      if (savedCard) {
+        await client.query('UPDATE customer_cards SET last_used_at = NOW() WHERE id = $1', [savedCard.id]);
+        cardSaved = true;
+      } else if (charge.approved && charge.savedCard && req.body?.saveCard === true) {
+        // Só o token do Asaas fica guardado, com bandeira e final do cartão para o cliente reconhecer
+        await client.query(
+          `INSERT INTO customer_cards (customer_id, token, brand, last4, holder_name, expiry, last_used_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW())
+           ON CONFLICT (customer_id, token) DO UPDATE SET last_used_at = NOW()`,
+          [
+            req.session.id,
+            charge.savedCard.token,
+            String(charge.savedCard.brand).slice(0, 30),
+            String(charge.savedCard.last4 || cardInput.card.number.slice(-4)).slice(-4),
+            cardInput.card.holderName,
+            `${cardInput.card.expiryMonth}/${cardInput.card.expiryYear.slice(-2)}`,
+          ],
+        );
+        cardSaved = true;
+      } else if (charge.approved && req.body?.saveCard === true) {
+        console.warn('[asaas] cartão aprovado, mas sem token: ative a tokenização de cartão na conta do Asaas para salvar cartões.');
+      }
       await client.query(
         `UPDATE orders SET asaas_payment_id = $1, asaas_installment_id = $2, payment_url = $3, payment_status = $4, status = $5
          WHERE id = $6`,
@@ -1741,6 +1786,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         id: order.id,
         status: orderStatus,
         paymentStatus,
+        cardSaved,
         ...instructions,
         paymentMethod: order.payment_method,
         deliveryMethod: order.delivery_method,
@@ -1857,6 +1903,22 @@ const engagement = registerEngagement(app, {
   loadStoreState,
   currentProducts,
   getCatalogStock,
+  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+});
+
+registerShopExtras(app, {
+  pool,
+  jsonError,
+  requireSameOrigin,
+  requireCustomer,
+  requireAdmin,
+  loadStoreState,
+  currentProducts,
+  sendEmail: engagement.sendEmail,
+  emailLayout: engagement.emailLayout,
+  escapeHtml: engagement.escapeHtml,
+  limitByIp: engagement.limitByIp,
+  publicName: engagement.publicName,
   siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
 });
 

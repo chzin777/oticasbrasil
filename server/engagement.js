@@ -396,7 +396,7 @@ export const registerEngagement = (app, deps) => {
   /* Pedido enviado, pronto para retirada ou concluído: avisa o cliente uma vez por mudança */
   const notifyOrderStatus = async () => {
     const { rows } = await pool.query(
-      `SELECT o.id, o.status, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
+      `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
               COALESCE(json_agg(json_build_object(
                 'name', i.product_snapshot->>'name',
                 'image', i.product_snapshot->>'image',
@@ -406,8 +406,10 @@ export const registerEngagement = (app, deps) => {
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        LEFT JOIN order_items i ON i.order_id = o.id
-       WHERE o.status IN ('shipped', 'completed')
+       WHERE (o.status IN ('payment_confirmed', 'processing', 'shipped', 'completed', 'canceled')
+              OR (o.status = 'awaiting_payment' AND o.payment_status = 'pending'))
          AND o.notified_status IS DISTINCT FROM o.status
+         AND o.created_at > NOW() - INTERVAL '60 days'
        GROUP BY o.id, c.name, c.email
        LIMIT 50`,
     );
@@ -422,7 +424,35 @@ export const registerEngagement = (app, deps) => {
       const pickup = order.delivery_method === 'boutique';
       const store = order.address?.pickupStore;
       let message;
-      if (order.status === 'shipped' && pickup) {
+      if (order.status === 'awaiting_payment') {
+        message = {
+          subject: `Recebemos seu pedido #${shortId}`,
+          title: `${firstName}, recebemos seu pedido`,
+          intro: `Seu pedido <strong>#${shortId}</strong> está reservado e aguardando o pagamento${order.payment_method === 'pix' ? ' via Pix' : order.payment_method === 'boleto' ? ' do boleto' : ''}. O QR Code ou o boleto ficam disponíveis em Minha conta.`,
+          cta: { label: 'Ver pagamento', url: `${siteUrl}/minha-conta?aba=pedidos` },
+        };
+      } else if (order.status === 'payment_confirmed') {
+        message = {
+          subject: `Pagamento aprovado - pedido #${shortId}`,
+          title: `${firstName}, pagamento aprovado!`,
+          intro: `O pagamento do pedido <strong>#${shortId}</strong> foi confirmado. Agora é com a gente: já estamos preparando tudo.`,
+          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+        };
+      } else if (order.status === 'processing') {
+        message = {
+          subject: `Pedido #${shortId} em preparação`,
+          title: `${firstName}, seu pedido está em preparação`,
+          intro: `Nossa equipe já está separando e conferindo o pedido <strong>#${shortId}</strong>. Avisamos assim que ele ${pickup ? 'estiver pronto para retirada' : 'for enviado'}.`,
+          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+        };
+      } else if (order.status === 'canceled') {
+        message = {
+          subject: `Pedido #${shortId} cancelado`,
+          title: `${firstName}, seu pedido foi cancelado`,
+          intro: `O pedido <strong>#${shortId}</strong> foi cancelado. Se o pagamento já tinha sido feito, o estorno é feito pela mesma forma de pagamento. Qualquer dúvida, fale com a gente.`,
+          cta: { label: 'Ver meus pedidos', url: `${siteUrl}/minha-conta?aba=pedidos` },
+        };
+      } else if (order.status === 'shipped' && pickup) {
         message = {
           subject: `Pedido #${shortId} pronto para retirada`,
           title: `${firstName}, seu pedido está pronto`,
@@ -461,7 +491,6 @@ export const registerEngagement = (app, deps) => {
     const locked = await redis.set('engagement:worker-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 540 } }).catch(() => null);
     if (!locked) return;
     for (const [name, task] of [
-      ['pedido', notifyOrderStatus],
       ['avise-me', notifyBackInStock],
       ['carrinho-abandonado', remindAbandonedCarts],
     ]) {
@@ -473,10 +502,23 @@ export const registerEngagement = (app, deps) => {
     }
   };
 
+  /* Avisos de pedido saem em até 1 minuto (rodada curta e separada dos lembretes) */
+  const runOrderNotifications = async () => {
+    const locked = await redis.set('engagement:order-notify-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 50 } }).catch(() => null);
+    if (!locked) return;
+    await notifyOrderStatus().catch((error) => console.error('[engajamento:pedido] Falha na rotina:', error.message));
+  };
+
   return {
+    sendEmail,
+    emailLayout,
+    escapeHtml,
+    limitByIp,
+    publicName,
     start: () => {
       setTimeout(() => void runWorkers(), 60 * 1000);
       setInterval(() => void runWorkers(), WORKER_INTERVAL_MS);
+      setInterval(() => void runOrderNotifications(), 60 * 1000);
     },
   };
 };

@@ -19,6 +19,11 @@ export const defaultSettings = {
     homeEnabled: true,
     pickupEnabled: true,
   },
+  /* Troca exibida perto do botão de compra; 0 dias = não exibe */
+  policies: {
+    exchangeDays: 7,
+    exchangeFree: true,
+  },
   maintenance: {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',
@@ -54,6 +59,7 @@ export const normalizeSettings = (input) => {
   const payment = object(source.payment);
   const delivery = object(source.delivery);
   const maintenance = object(source.maintenance);
+  const policies = object(source.policies);
   const seasonal = object(source.seasonal);
   const base = defaultSettings;
 
@@ -91,6 +97,10 @@ export const normalizeSettings = (input) => {
     delivery: {
       homeEnabled: flag(delivery.homeEnabled, base.delivery.homeEnabled),
       pickupEnabled: flag(delivery.pickupEnabled, base.delivery.pickupEnabled),
+    },
+    policies: {
+      exchangeDays: Math.round(number(policies.exchangeDays, base.policies.exchangeDays, 0, 90)),
+      exchangeFree: flag(policies.exchangeFree, base.policies.exchangeFree),
     },
     maintenance: {
       enabled: flag(maintenance.enabled, base.maintenance.enabled),

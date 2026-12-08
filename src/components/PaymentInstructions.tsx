@@ -16,6 +16,19 @@ interface PaymentInstructionsProps {
 
 const PENDING = ['pending', 'partially_paid', 'overdue'];
 
+/* "2026-12-09 23:59:59" (horário de Brasília) -> Date */
+const parseAsaasDate = (value: string) => {
+  const date = new Date(`${value.trim().replace(' ', 'T')}-03:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const countdown = (ms: number) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
 /* Pagamento dentro do checkout da loja: QR Code do Pix (com confirmação automática) ou linha digitável do boleto */
 export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderId, initial, onPaid }) => {
   const [info, setInfo] = useState<PaymentInfo | null>(initial || null);
@@ -53,6 +66,29 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
     return () => window.clearInterval(timer);
   }, [waitingPix, orderId, onPaid]);
 
+  // Prazo do QR Code (o Asaas manda no horário de Brasília): relógio de 1 em 1 segundo
+  const pixExpiresAt = info?.pix?.expiresAt ? parseAsaasDate(info.pix.expiresAt) : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!pixExpiresAt || info?.paymentStatus === 'paid') return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [pixExpiresAt?.getTime(), info?.paymentStatus]);
+  const remainingMs = pixExpiresAt ? pixExpiresAt.getTime() - now : Infinity;
+  const pixExpired = (!!pixExpiresAt && remainingMs <= 0) || info?.paymentStatus === 'overdue';
+  const [renewing, setRenewing] = useState(false);
+  const renewPix = async () => {
+    setRenewing(true);
+    try {
+      const response = await fetch(`/api/orders/${orderId}/payment/renew`, { method: 'POST', credentials: 'same-origin' });
+      const result = await response.json().catch(() => ({})) as { payment?: PaymentInfo; error?: string };
+      if (response.ok && result.payment) setInfo(result.payment);
+      else window.alert(result.error || 'Não foi possível gerar um novo Pix agora.');
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   const copy = (text: string) => {
     void navigator.clipboard?.writeText(text);
     setCopied(true);
@@ -79,6 +115,28 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
             Seu pedido já seguiu para a preparação.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if ((info.pix && pixExpired) || (info.paymentMethod === 'pix' && info.paymentStatus === 'overdue')) {
+    return (
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex items-start gap-3 flex-1 min-w-0 text-xs text-[#45464f]">
+          <span className="material-symbols-outlined text-amber-700">timer_off</span>
+          <div>
+            <p className="text-sm font-bold text-[#061748]">Este Pix venceu</p>
+            <p>Gere um novo QR Code para pagar. O pedido continua reservado.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void renewPix()}
+          disabled={renewing}
+          className="shrink-0 bg-[#061748] text-white text-xs font-bold px-5 py-2.5 rounded-full hover:brightness-125 cursor-pointer disabled:opacity-60"
+        >
+          {renewing ? 'Gerando...' : 'Gerar novo Pix'}
+        </button>
       </div>
     );
   }
@@ -111,6 +169,14 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
             <span className="w-3 h-3 rounded-full border-2 border-[#4156b8] border-t-transparent animate-spin" />
             Aguardando pagamento: a confirmação aparece aqui automaticamente.
           </p>
+          {pixExpiresAt && (
+            <p className="flex items-center justify-center sm:justify-start gap-1.5 text-xs text-[#45464f]">
+              <span className="material-symbols-outlined text-[16px] text-[#F7915E]">timer</span>
+              {remainingMs < 60 * 60 * 1000
+                ? <>Expira em <strong className="text-[#061748] tabular-nums">{countdown(remainingMs)}</strong></>
+                : <>Válido até <strong className="text-[#061748]">{pixExpiresAt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</strong></>}
+            </p>
+          )}
         </div>
       </div>
     );

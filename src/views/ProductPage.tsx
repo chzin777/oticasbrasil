@@ -10,6 +10,7 @@ import { ProductReviewsSection, ReviewStars, useProductReviews } from '../compon
 import { StockAlertForm } from '../components/StockAlertForm';
 import { StoreAvailability } from '../components/StoreAvailability';
 import { CompareButton, CompareToggle } from '../components/CompareContext';
+import { ProductMiniShelf, ProductQuestions, useProductDiscovery } from '../components/ProductExtras';
 
 interface ProductPageProps {
   product: EyewearProduct;
@@ -54,12 +55,25 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   }, [inlineCtaEl]);
 
   const navigate = useNavigate();
-  const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
+  const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies } = useStoreSettings();
   const cardPlan = useCardInstallmentPlan();
   // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
   const similarProducts = useMemo(() => CATALOG_PRODUCTS.filter(
     (p) => p.active === true && p.brand === product.brand && p.id !== product.id
   ).slice(0, 20), [product.brand, product.id, CATALOG_PRODUCTS.length]);
+
+  // Vistos recentemente (neste navegador) e "quem viu este também viu" (visitas anônimas de todos)
+  const { recentIds, alsoViewedIds } = useProductDiscovery(product.id);
+  const activeById = useMemo(
+    () => new Map(CATALOG_PRODUCTS.filter((p) => p.active === true).map((p) => [p.id, p])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [CATALOG_PRODUCTS.length],
+  );
+  const recentProducts = recentIds.map((id) => activeById.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, 12);
+  const alsoViewedProducts = alsoViewedIds
+    .map((id) => activeById.get(id))
+    .filter((p): p is EyewearProduct => !!p && p.id !== product.id)
+    .slice(0, 12);
 
   // Infinite scroll: use fixed card dimensions to avoid layout-dependent jumps
   useEffect(() => {
@@ -382,6 +396,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             {/* Avaliações de clientes (logo depois da ficha técnica) */}
             <ProductReviewsSection data={reviewData} style={{ order: sectionOrder('specifications') }} />
 
+            {/* Perguntas e respostas (respondidas pelo painel) */}
+            <ProductQuestions productId={product.id} style={{ order: sectionOrder('specifications') }} />
+
             {/* Similar Products Carousel — Below Ficha Técnica */}
             {similarProducts.length > 0 && (
               <section style={{ order: sectionOrder('similar') }} hidden={sectionHidden('similar')} className="mt-10 flex flex-col gap-4">
@@ -485,6 +502,22 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </div>
               </section>
             )}
+
+            {/* Quem viu este também viu / Vistos recentemente */}
+            <ProductMiniShelf
+              title="Quem viu este também viu"
+              icon="group"
+              products={alsoViewedProducts}
+              pixDiscountPercent={pixDiscountPercent}
+              style={{ order: sectionOrder('similar') }}
+            />
+            <ProductMiniShelf
+              title="Vistos recentemente"
+              icon="history"
+              products={recentProducts}
+              pixDiscountPercent={pixDiscountPercent}
+              style={{ order: sectionOrder('similar') }}
+            />
           </div>
 
           {/* RIGHT: Product Details & Configurator (5 Cols) */}
@@ -625,6 +658,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <span className="flex items-center gap-1">
                   <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified</span>
                   Garantia de {warranty}
+                </span>
+              )}
+              {policies.exchangeDays > 0 && (
+                <span className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px] text-[#4156b8]">autorenew</span>
+                  {policies.exchangeFree ? 'Troca grátis' : 'Troca'} em {policies.exchangeDays} dias
                 </span>
               )}
               <CompareToggle productId={product.id} />

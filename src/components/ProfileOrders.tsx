@@ -313,6 +313,16 @@ export const ProfileOrders: React.FC = () => {
                 <span className="material-symbols-outlined text-[16px] text-[#4156b8]">{pickup ? 'storefront' : 'local_shipping'}</span>
                 <span className="break-words">{pickup ? `Retirada${store?.label ? ` · ${store.label}` : ''}` : 'Entrega pelos Correios'}</span>
               </span>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('oticas:buy-again', {
+                  detail: order.items.map((line) => ({ productId: line.productId, quantity: line.quantity, options: line.product?.selectedOptions })),
+                }))}
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-full border border-[#4156b8] px-4 py-2 text-xs font-bold text-[#4156b8] hover:bg-[#f0f2ff] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[16px]">replay</span>
+                Comprar de novo
+              </button>
             </header>
 
             <OrderTimeline order={order} />

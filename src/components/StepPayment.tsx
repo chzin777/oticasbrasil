@@ -11,9 +11,20 @@ export interface CardFormData {
   ccv: string;
   postalCode: string;
   addressNumber: string;
+  /* Cartão salvo escolhido ('' = digitar um cartão) e pedido para salvar o novo */
+  savedCardId: string;
+  saveCard: boolean;
 }
 
-export const EMPTY_CARD: CardFormData = { number: '', holderName: '', expiry: '', ccv: '', postalCode: '', addressNumber: '' };
+export const EMPTY_CARD: CardFormData = { number: '', holderName: '', expiry: '', ccv: '', postalCode: '', addressNumber: '', savedCardId: '', saveCard: false };
+
+export interface SavedCard {
+  id: string;
+  brand: string;
+  last4: string;
+  holderName: string;
+  expiry: string;
+}
 
 const luhnValid = (digits: string) => {
   let sum = 0;
@@ -29,6 +40,7 @@ const luhnValid = (digits: string) => {
 };
 
 export const validateCardForm = (card: CardFormData, address: { cep: string; number: string }) => {
+  if (card.savedCardId) return null;
   const digits = card.number.replace(/\D/g, '');
   if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return 'O número do cartão parece incorreto.';
   if (card.holderName.trim().length < 3) return 'Informe o nome impresso no cartão.';
@@ -64,6 +76,8 @@ interface StepPaymentProps {
   onSelectInstallments: (installments: number) => void;
   cardData: CardFormData;
   onUpdateCardData: (card: CardFormData) => void;
+  savedCards: SavedCard[];
+  onRemoveSavedCard: (id: string) => Promise<void>;
   billingAddress: { cep: string; number: string };
   pixDiscountAmount: number;
   totalWithPix: number;
@@ -82,11 +96,18 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   onSelectInstallments,
   cardData,
   onUpdateCardData,
+  savedCards,
+  onRemoveSavedCard,
   billingAddress,
   pixDiscountAmount,
   totalRegular
 }) => {
   const setCard = (patch: Partial<CardFormData>) => onUpdateCardData({ ...cardData, ...patch });
+  const removeSavedCard = async (id: string) => {
+    if (!window.confirm('Remover este cartão salvo?')) return;
+    await onRemoveSavedCard(id);
+    if (cardData.savedCardId === id) setCard({ savedCardId: '' });
+  };
   const settings = useStoreSettings();
   const { pix, card, boleto } = settings.payment;
   const cardMax = maxInstallmentsFor(totalRegular, card);
@@ -160,7 +181,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
-          <span>Pix Instantâneo</span>
+          <span>Pix</span>
           {pix.discountPercent > 0 && (
             <span className="bg-[#F7915E] text-white text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold">
               {pix.discountPercent}% OFF
@@ -224,6 +245,56 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
       {/* Credit Card Content Panel */}
       {paymentMethod === 'card' && (
         <div className="bg-[#f2f4f6] p-4 sm:p-6 rounded-xl flex flex-col gap-3 border border-[#e0e3e5] animate-fadeIn">
+          {savedCards.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-[#45464f]">Seus cartões</span>
+              {savedCards.map((saved) => (
+                <label
+                  key={saved.id}
+                  className={`flex items-center gap-3 rounded-xl border bg-white px-4 py-3 cursor-pointer min-w-0 ${
+                    cardData.savedCardId === saved.id ? 'border-[#4156b8] ring-2 ring-[#4156b8]/20' : 'border-[#e0e3e5]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="saved-card"
+                    checked={cardData.savedCardId === saved.id}
+                    onChange={() => setCard({ savedCardId: saved.id })}
+                    className="accent-[#4156b8]"
+                  />
+                  <span className="material-symbols-outlined text-[22px] text-[#061748]">credit_card</span>
+                  <span className="flex-1 min-w-0 text-sm text-[#191c1e]">
+                    <strong className="font-bold">{saved.brand || 'Cartão'}</strong> final {saved.last4}
+                    {saved.expiry && <span className="block text-[11px] text-[#767680]">Validade {saved.expiry}</span>}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); void removeSavedCard(saved.id); }}
+                    className="shrink-0 text-[11px] font-semibold text-[#767680] hover:text-red-700 cursor-pointer"
+                  >
+                    Remover
+                  </button>
+                </label>
+              ))}
+              <label
+                className={`flex items-center gap-3 rounded-xl border bg-white px-4 py-3 cursor-pointer ${
+                  !cardData.savedCardId ? 'border-[#4156b8] ring-2 ring-[#4156b8]/20' : 'border-[#e0e3e5]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="saved-card"
+                  checked={!cardData.savedCardId}
+                  onChange={() => setCard({ savedCardId: '' })}
+                  className="accent-[#4156b8]"
+                />
+                <span className="material-symbols-outlined text-[22px] text-[#4156b8]">add_card</span>
+                <span className="text-sm font-semibold text-[#191c1e]">Usar outro cartão</span>
+              </label>
+            </div>
+          )}
+          {!cardData.savedCardId && (
+          <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2 flex flex-col gap-1">
               <label htmlFor="card-number" className="text-xs font-semibold text-[#45464f]">Número do cartão</label>
@@ -266,9 +337,11 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor="card-ccv" className="text-xs font-semibold text-[#45464f]">CVV</label>
+                {/* type text: campo de senha faz o navegador preencher a senha salva da conta no CVV */}
                 <input
                   id="card-ccv"
-                  type="password"
+                  name="cc-csc"
+                  type="text"
                   inputMode="numeric"
                   autoComplete="cc-csc"
                   placeholder="123"
@@ -308,10 +381,26 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           {billingAddress.cep && (
             <p className="text-[11px] text-[#767680]">Deixe o CEP e o número em branco para usar os do endereço de entrega.</p>
           )}
+          <label className="flex items-start gap-2 text-xs text-[#45464f] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cardData.saveCard}
+              onChange={(e) => setCard({ saveCard: e.target.checked })}
+              className="mt-0.5 accent-[#4156b8]"
+            />
+            <span>
+              <strong className="text-[#061748]">Salvar este cartão para as próximas compras.</strong>{' '}
+              Guardamos só um código seguro do processador de pagamento, nunca o número completo nem o CVV.
+            </span>
+          </label>
+          </>
+          )}
           {installmentsSelect}
           {rulesNote(card, cardMax) && <p className="text-[11px] text-[#767680]">{rulesNote(card, cardMax)}</p>}
           <p className="text-xs text-[#45464f] leading-relaxed">
-            O cartão é cobrado ao finalizar o pedido. Os dados vão criptografados direto para o processamento e não ficam guardados na loja.
+            {cardData.savedCardId
+              ? 'O cartão salvo é cobrado ao finalizar o pedido.'
+              : 'O cartão é cobrado ao finalizar o pedido. Os dados vão criptografados direto para o processamento e não ficam guardados na loja.'}
           </p>
           {secureNote}
         </div>

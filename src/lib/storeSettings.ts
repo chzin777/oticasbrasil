@@ -30,6 +30,7 @@ export interface StoreSettings {
     boleto: InstallmentRules & { enabled: boolean; dueDays: number };
   };
   delivery: { homeEnabled: boolean; pickupEnabled: boolean };
+  policies: { exchangeDays: number; exchangeFree: boolean };
   maintenance: { enabled: boolean; message: string };
   seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
 }
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     boleto: { enabled: true, maxInstallments: 1, minInstallmentValue: 50, minOrderValue: 0, dueDays: 3 },
   },
   delivery: { homeEnabled: true, pickupEnabled: true },
+  policies: { exchangeDays: 7, exchangeFree: true },
   maintenance: {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',

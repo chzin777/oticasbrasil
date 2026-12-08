@@ -291,3 +291,53 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS installments INTEGER NOT NULL DEFAUL
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_payment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_installment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url TEXT;
+
+-- Cartões salvos: só o token do Asaas (nunca número/CVV), com bandeira e final para exibir
+CREATE TABLE IF NOT EXISTS customer_cards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  token TEXT NOT NULL,
+  brand TEXT NOT NULL DEFAULT '',
+  last4 TEXT NOT NULL DEFAULT '',
+  holder_name TEXT NOT NULL DEFAULT '',
+  expiry TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS customer_cards_customer_idx ON customer_cards (customer_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS customer_cards_token_idx ON customer_cards (customer_id, token);
+
+-- Endereços salvos (casa, trabalho...)
+CREATE TABLE IF NOT EXISTS customer_addresses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  label TEXT NOT NULL DEFAULT '',
+  address JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS customer_addresses_customer_idx ON customer_addresses (customer_id, last_used_at DESC);
+
+-- Perguntas e respostas públicas dos produtos
+CREATE TABLE IF NOT EXISTS product_questions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id TEXT NOT NULL,
+  customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+  question TEXT NOT NULL,
+  answer TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'answered', 'hidden')),
+  answered_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  answered_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS product_questions_product_idx ON product_questions (product_id, answered_at DESC) WHERE status = 'answered';
+CREATE INDEX IF NOT EXISTS product_questions_status_idx ON product_questions (status, created_at DESC);
+
+-- Visualizações de produto por visitante anônimo (para "quem viu este também viu")
+CREATE TABLE IF NOT EXISTS product_views (
+  visitor_id TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (visitor_id, product_id)
+);
+CREATE INDEX IF NOT EXISTS product_views_product_idx ON product_views (product_id, viewed_at DESC);
