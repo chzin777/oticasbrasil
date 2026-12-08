@@ -8,6 +8,7 @@ import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSit
 import { HomeShelf } from '../components/HomeShelf';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { useStoreSettings } from '../lib/storeSettings';
+import { useNavigate } from '../lib/navigation';
 import '../components/HeroCapa.css';
 
 interface HomePageProps {
@@ -29,6 +30,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenStores,
   onOpenCatalog
 }) => {
+  const navigate = useNavigate();
   useSiteData();
   /* Vitrine mostra apenas produtos ativados no painel */
   const { products: CATALOG_PRODUCTS, loading: catalogLoading, error: catalogError } = useCatalogProducts();
@@ -170,7 +172,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="mt-12 text-center">
           <button
             type="button"
-            onClick={() => onOpenCatalog('armacoes')}
+            onClick={() => navigate('/todos-os-produtos')}
             className="inline-flex items-center gap-3 bg-[#061748] text-white text-sm font-black uppercase tracking-wider px-10 py-4 rounded-full hover:bg-[#C4D600] hover:text-[#061748] active:scale-95 transition-all shadow-lg hover:shadow-[0_8px_30px_rgba(196,214,0,0.4)] cursor-pointer"
           >
             <span>Explorar Coleção Completa</span>
