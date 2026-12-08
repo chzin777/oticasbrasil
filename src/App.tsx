@@ -46,6 +46,8 @@ import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount'
 import { LoginPage } from './views/LoginPage';
 import { ComparePage } from './views/ComparePage';
 import { CompareBar } from './components/CompareContext';
+import { usePickupStores } from './components/StoreAvailability';
+import { PendingPaymentBanner } from './components/PendingPaymentBanner';
 
 import {
   INITIAL_PRESCRIPTION,
@@ -79,6 +81,22 @@ const getPageFromPath = (pathname: string): AppPage => {
 };
 
 const ACCOUNT_HINT_KEY = 'oticas-account-name';
+const CHECKOUT_STATE_KEY = 'oticas-checkout';
+
+/* Uma tentativa de compra: a chave vale enquanto o que será cobrado não muda */
+interface CheckoutAttempt { key: string; fingerprint: string }
+interface SavedCheckout {
+  items: OrderItem[];
+  deliveryMethod: DeliveryMethod;
+  pickupStoreId: string | null;
+  paymentMethod: PaymentMethod;
+  installments: number;
+  attempt: CheckoutAttempt | null;
+  savedAt: number;
+}
+const newAttemptKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+  ? crypto.randomUUID()
+  : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`);
 
 const EMPTY_ADDRESS: AddressData = {
   cep: '',
@@ -186,6 +204,44 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD);
   const [items, setItems] = useState<OrderItem[]>([]);
+  const pickupStores = usePickupStores();
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+
+  /* Sacola e escolhas do checkout sobrevivem a recarga (ligação, app do banco, bateria). Cartão nunca é guardado.
+     checkoutKey identifica a tentativa de compra: se a resposta se perder e a pessoa tentar de novo, o servidor
+     devolve o mesmo pedido em vez de cobrar duas vezes. */
+  const [checkoutAttempt, setCheckoutAttempt] = useState<CheckoutAttempt | null>(null);
+  const [checkoutRestored, setCheckoutRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHECKOUT_STATE_KEY) || 'null') as SavedCheckout | null;
+      if (saved && Array.isArray(saved.items) && Date.now() - (saved.savedAt || 0) < 7 * 24 * 60 * 60 * 1000) {
+        if (saved.items.length) setItems(saved.items);
+        if (saved.deliveryMethod === 'sedex' || saved.deliveryMethod === 'boutique') setDeliveryMethod(saved.deliveryMethod);
+        if (saved.pickupStoreId) setPickupStoreId(saved.pickupStoreId);
+        if (saved.paymentMethod === 'pix' || saved.paymentMethod === 'card' || saved.paymentMethod === 'boleto') setPaymentMethod(saved.paymentMethod);
+        if (saved.installments) setInstallments(saved.installments);
+        if (saved.attempt?.key) setCheckoutAttempt(saved.attempt);
+      }
+    } catch {
+      // sem localStorage ou dado antigo: começa do zero
+    }
+    setCheckoutRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!checkoutRestored) return;
+    try {
+      // Pedido feito: a sacola não volta numa recarga (o pagamento pendente fica em Meus pedidos)
+      if (!items.length || isSuccessModalOpen) {
+        localStorage.removeItem(CHECKOUT_STATE_KEY);
+        return;
+      }
+      const state: SavedCheckout = { items, deliveryMethod, pickupStoreId, paymentMethod, installments, attempt: checkoutAttempt, savedAt: Date.now() };
+      localStorage.setItem(CHECKOUT_STATE_KEY, JSON.stringify(state));
+    } catch {
+      // armazenamento cheio ou bloqueado: segue sem salvar
+    }
+  }, [checkoutRestored, items, deliveryMethod, pickupStoreId, paymentMethod, installments, checkoutAttempt, isSuccessModalOpen]);
 
   // Mantém a seleção válida quando a loja desativa uma forma de pagamento ou entrega
   useEffect(() => {
@@ -212,7 +268,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   // Modals
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [catalogCategory, setCatalogCategory] = useState<'armacoes' | 'oculos-de-sol' | 'lentes-de-grau'>('armacoes');
   const [isStoresOpen, setIsStoresOpen] = useState(false);
@@ -552,6 +607,22 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         throw new Error(profileResult.error || 'Não foi possível salvar seus dados.');
       }
       setAccount(profileResult.user);
+      // Mesma sacola, entrega e pagamento = mesma tentativa (o servidor não cobra duas vezes)
+      const fingerprint = JSON.stringify([
+        items.map((item) => [item.id, item.quantity, item.lensType]),
+        deliveryMethod, deliveryMethod === 'boutique' ? pickupStoreId : address.cep,
+        paymentMethod, chosenInstallments, appliedCoupon,
+      ]);
+      const attempt = checkoutAttempt?.fingerprint === fingerprint ? checkoutAttempt : { key: newAttemptKey(), fingerprint };
+      if (attempt !== checkoutAttempt) {
+        setCheckoutAttempt(attempt);
+        try {
+          const saved = JSON.parse(localStorage.getItem(CHECKOUT_STATE_KEY) || 'null') as SavedCheckout | null;
+          if (saved) localStorage.setItem(CHECKOUT_STATE_KEY, JSON.stringify({ ...saved, attempt }));
+        } catch {
+          // sem localStorage
+        }
+      }
       const orderResponse = await fetch('/api/orders', {
         method: 'POST',
         credentials: 'same-origin',
@@ -567,6 +638,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           installments: chosenInstallments,
+          idempotencyKey: attempt.key,
           savedCardId: paymentMethod === 'card' && cardData.savedCardId ? cardData.savedCardId : undefined,
           saveCard: paymentMethod === 'card' && !cardData.savedCardId && cardData.saveCard,
           card: paymentMethod === 'card' && !cardData.savedCardId ? {
@@ -611,6 +683,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         toast.error('Cartão não foi salvo', 'O pagamento foi aprovado, mas não foi possível salvar o cartão para as próximas compras.');
       }
       setCardData(EMPTY_CARD);
+      setCheckoutAttempt(null);
       setPaymentInfo(orderResult.order.paymentDemo ? null : orderResult.order);
       setOrderId(orderResult.order.id);
       setIsSubmitting(false);
@@ -973,6 +1046,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         paymentMethod={paymentMethod}
         totalAmount={totalAmount}
         prescription={prescription}
+        pickup={deliveryMethod === 'boutique'}
+        pickupLabel={pickupStores?.find((store) => store.id === pickupStoreId)?.label ?? null}
       />
 
       <CatalogModal
@@ -1026,6 +1101,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       />
 
       <CompareBar />
+      <PendingPaymentBanner loggedIn={!!account} hidden={isSuccessModalOpen} path={location.pathname} />
 
       {/* Specialist Chat Widget — cada opção abre o WhatsApp com o assunto já digitado */}
       <SpecialistChat

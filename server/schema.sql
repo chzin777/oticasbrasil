@@ -291,6 +291,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS installments INTEGER NOT NULL DEFAUL
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_payment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_installment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url TEXT;
+-- Chave da tentativa de compra: impede pedido/cobrança em dobro quando a resposta se perde
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency_idx ON orders (customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 -- Cartões salvos: só o token do Asaas (nunca número/CVV), com bandeira e final para exibir
 CREATE TABLE IF NOT EXISTS customer_cards (

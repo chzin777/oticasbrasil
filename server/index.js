@@ -1452,12 +1452,52 @@ app.put('/api/cart', requireSameOrigin, requireCustomer, async (req, res, next) 
   }
 });
 
+/* Mesma tentativa de compra enviada de novo (resposta perdida, recarga, toque duplo): devolve o pedido já feito, sem nova cobrança */
+const IDEMPOTENCY_KEY = /^[a-z0-9-]{16,64}$/i;
+const sendExistingOrder = async (res, customerId, idempotencyKey) => {
+  const { rows } = await pool.query(
+    `SELECT id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at,
+            installments, asaas_payment_id, payment_url
+     FROM orders WHERE customer_id = $1 AND idempotency_key = $2`,
+    [customerId, idempotencyKey],
+  );
+  const order = rows[0];
+  if (!order) return false;
+  const instructions = order.asaas_payment_id && order.payment_status !== 'paid'
+    ? await getPaymentInstructions(order.payment_method, order.asaas_payment_id, order.payment_url)
+    : {};
+  res.status(200).json({
+    order: {
+      id: order.id,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      cardSaved: false,
+      ...instructions,
+      paymentMethod: order.payment_method,
+      deliveryMethod: order.delivery_method,
+      subtotal: Number(order.subtotal),
+      discount: Number(order.discount),
+      total: Number(order.total),
+      createdAt: order.created_at,
+      installments: order.installments,
+      paymentUrl: order.payment_url,
+      paymentDemo: !asaasConfigured,
+      repeated: true,
+    },
+  });
+  return true;
+};
+
 app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, next) => {
   const client = await pool.connect().catch(next);
   let createdCharge = null;
   if (!client) return;
   try {
     const { items, address, deliveryMethod, paymentMethod, prescription, couponCode } = req.body || {};
+    const idempotencyKey = typeof req.body?.idempotencyKey === 'string' && IDEMPOTENCY_KEY.test(req.body.idempotencyKey)
+      ? req.body.idempotencyKey
+      : null;
+    if (idempotencyKey && await sendExistingOrder(res, req.session.id, idempotencyKey)) return;
     if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
       return jsonError(res, 400, 'Adicione produtos válidos ao pedido.');
     }
@@ -1685,8 +1725,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     await client.query('BEGIN');
     const { rows } = await client.query(
       `INSERT INTO orders
-        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12)
+        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
       [
         randomUUID(),
@@ -1701,6 +1741,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         total,
         asaasConfigured ? 'pending' : 'demo_unpaid',
         installments,
+        idempotencyKey,
       ],
     );
     const order = rows[0];
@@ -1806,6 +1847,11 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     await client.query('ROLLBACK').catch(() => {});
     // O pedido não foi gravado: a cobrança já criada no Asaas não pode ficar para o cliente
     if (createdCharge) await cancelAsaasCharge(createdCharge);
+    // A mesma tentativa estava em andamento noutra requisição e já virou pedido: devolve esse pedido
+    if (error?.code === '23505' && error?.constraint === 'orders_idempotency_idx') {
+      const key = req.body?.idempotencyKey;
+      if (await sendExistingOrder(res, req.session.id, key).catch(() => false)) return;
+    }
     if (error instanceof AsaasError) {
       return req.body?.paymentMethod === 'card'
         ? jsonError(res, 402, `Pagamento não aprovado. ${error.message}`)

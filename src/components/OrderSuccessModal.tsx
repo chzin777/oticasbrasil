@@ -17,6 +17,8 @@ interface OrderSuccessModalProps {
   paymentMethod: PaymentMethod;
   totalAmount: number;
   prescription: PrescriptionData;
+  pickup?: boolean;
+  pickupLabel?: string | null;
 }
 
 export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
@@ -30,7 +32,9 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   items,
   paymentMethod,
   totalAmount,
-  prescription
+  prescription,
+  pickup = false,
+  pickupLabel = null,
 }) => {
   const [paid, setPaid] = useState(false);
   const isPaid = paid || payment?.paymentStatus === 'paid';
@@ -93,41 +97,31 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             </div>
           )}
 
-          {/* Optical Lab Workflow Tracker */}
+          {/* Andamento do pedido */}
           <div className="bg-[#f2f4f6] p-4 rounded-2xl border border-[#e0e3e5]">
             <h4 className="text-xs font-bold text-[#061748] uppercase tracking-wider mb-3 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-[#4156b8]">precision_manufacturing</span>
-              <span>Status do Laboratório Óptico</span>
+              <span className="material-symbols-outlined text-[18px] text-[#4156b8]">package_2</span>
+              <span>Status do pedido</span>
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-              <div className="flex flex-col gap-1 items-start bg-white p-2.5 rounded-xl border border-emerald-300">
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Etapa 1 • Concluída
-                </span>
-                <span className="font-bold text-[#061748]">Pedido Recebido</span>
-                <span className="text-[11px] text-[#45464f]">Aguardando pagamento</span>
-              </div>
-              <div className="flex flex-col gap-1 items-start bg-white p-2.5 rounded-xl border border-[#4156b8]/40 shadow-xs">
-                <span className="text-[10px] font-bold text-[#4156b8] bg-[#dde1ff] px-2 py-0.5 rounded-full">
-                  Etapa 2 • Pendente
-                </span>
-                <span className="font-bold text-[#061748]">Conferência do Pedido</span>
-                <span className="text-[11px] text-[#45464f]">Nossa equipe confere seu pedido</span>
-              </div>
-              <div className="flex flex-col gap-1 items-start bg-white/60 p-2.5 rounded-xl text-[#767680]">
-                <span className="text-[10px] font-bold bg-[#eceef0] px-2 py-0.5 rounded-full">
-                  Etapa 3
-                </span>
-                <span className="font-bold">Corte &amp; Lapidação</span>
-                <span className="text-[11px]">Montagem na armação</span>
-              </div>
-              <div className="flex flex-col gap-1 items-start bg-white/60 p-2.5 rounded-xl text-[#767680]">
-                <span className="text-[10px] font-bold bg-[#eceef0] px-2 py-0.5 rounded-full">
-                  Etapa 4
-                </span>
-                <span className="font-bold">Expedição Sedex</span>
-                <span className="text-[11px]">Seguro integral contra extravio</span>
-              </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              {[
+                { label: 'Pedido recebido', done: true },
+                { label: isPaid ? 'Pagamento aprovado' : 'Aguardando pagamento', done: isPaid, current: !isPaid },
+                { label: 'Separando o pedido', done: false, current: isPaid },
+                { label: pickup ? 'Pronto para retirada' : 'Enviado', done: false },
+              ].map((step) => (
+                <div
+                  key={step.label}
+                  className={`flex items-center gap-1.5 p-2.5 rounded-xl ${
+                    step.done ? 'bg-white border border-emerald-300' : step.current ? 'bg-white border border-[#4156b8]/40' : 'bg-white/60 text-[#767680]'
+                  }`}
+                >
+                  <span className={`material-symbols-outlined text-[18px] ${step.done ? 'text-emerald-600' : step.current ? 'text-[#4156b8]' : 'text-[#a2acbd]'}`}>
+                    {step.done ? 'check_circle' : step.current ? 'pending' : 'radio_button_unchecked'}
+                  </span>
+                  <span className={`font-bold ${step.done || step.current ? 'text-[#061748]' : ''}`}>{step.label}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -166,18 +160,28 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
             <div className="bg-[#f2f4f6] p-4 rounded-xl border border-[#e0e3e5]">
               <span className="text-[10px] font-bold text-[#45464f] uppercase tracking-wider block mb-2">
-                Endereço de Entrega
+                {pickup ? 'Retirada na loja' : 'Endereço de Entrega'}
               </span>
-              <p className="font-semibold text-[#061748]">{customer.name}</p>
-              <p className="text-[#45464f]">{address.street}, {address.number} {address.complement}</p>
-              <p className="text-[#45464f]">{address.neighborhood} - {address.city}/{address.state}</p>
-              <p className="text-[#45464f]">CEP: {address.cep}</p>
+              <p className="font-semibold text-[#061748]">{pickup ? (pickupLabel || 'Loja escolhida') : customer.name}</p>
+              {!pickup && (
+                <>
+                  <p className="text-[#45464f]">{address.street}, {address.number} {address.complement}</p>
+                  <p className="text-[#45464f]">{address.neighborhood} - {address.city}/{address.state}</p>
+                  <p className="text-[#45464f]">CEP: {address.cep}</p>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* Modal Actions Footer */}
         <div className="p-4 bg-[#f2f4f6] border-t border-[#e0e3e5] flex flex-wrap items-center justify-between gap-3">
+          {payment && !isPaid && paymentMethod !== 'card' && (
+            <p className="w-full text-[11px] text-[#45464f] flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px] text-[#4156b8]">info</span>
+              Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica em Minha conta &gt; Pedidos até você pagar.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
