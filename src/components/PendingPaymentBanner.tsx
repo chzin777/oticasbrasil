@@ -45,7 +45,7 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
     return () => { cancelled = true; };
   }, [loggedIn, path]);
 
-  if (hidden || !order || dismissed === order.id || path.startsWith('/minha-conta') || path.startsWith('/checkout')) return null;
+  if (hidden || !order || dismissed === order.id || path.startsWith('/minha-conta') || path.startsWith('/minhas-compras') || path.startsWith('/checkout')) return null;
 
   const dismiss = () => {
     setDismissed(order.id);
@@ -62,7 +62,7 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
         </p>
         <button
           type="button"
-          onClick={() => navigate('/minha-conta?aba=pedidos')}
+          onClick={() => { dismiss(); navigate(`/minhas-compras?pedido=${order.id}`); }}
           className="mt-2.5 bg-[#dbee2c] text-[#061748] text-xs font-bold px-4 py-2 rounded-full hover:brightness-95 cursor-pointer"
         >
           {order.payment_method === 'pix' ? 'Pagar com Pix' : 'Ver boleto'}

@@ -179,7 +179,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           {payment && !isPaid && paymentMethod !== 'card' && (
             <p className="w-full text-[11px] text-[#45464f] flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[16px] text-[#4156b8]">info</span>
-              Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica em Minha conta &gt; Pedidos até você pagar.
+              Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica em Minhas compras até você pagar.
             </p>
           )}
           <button

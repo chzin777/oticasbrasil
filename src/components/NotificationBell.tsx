@@ -95,7 +95,7 @@ export const NotificationBell: React.FC<{ path: string }> = ({ path }) => {
               <p className="text-sm font-bold text-[#061748]">Notificações</p>
               <button
                 type="button"
-                onClick={() => { setOpen(false); navigate('/minha-conta?aba=pedidos'); }}
+                onClick={() => { setOpen(false); navigate('/minhas-compras'); }}
                 className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer"
               >
                 Minhas compras

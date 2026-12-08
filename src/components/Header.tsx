@@ -434,7 +434,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => { setUserMenuOpen(false); navigate('/minha-conta?aba=pedidos'); }}
+                        onClick={() => { setUserMenuOpen(false); navigate('/minhas-compras'); }}
                         className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#45464f] hover:bg-[#f2f4f6] hover:text-[#061748] transition-colors cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[18px]">receipt_long</span>
@@ -634,7 +634,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
               <p className="mt-6 mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a8c96]">Minhas compras</p>
               <button
                 type="button"
-                onClick={go(() => navigate('/minha-conta?aba=pedidos'))}
+                onClick={go(() => navigate('/minhas-compras'))}
                 className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]"
               >
                 <span className="material-symbols-outlined text-[22px] text-[#4156b8]">receipt_long</span>

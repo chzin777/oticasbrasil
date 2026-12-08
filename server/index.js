@@ -1898,7 +1898,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
               o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
-              o.installments, o.payment_url,
+              o.installments, o.payment_url, o.coupon_code, o.canceled_at,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
                 'product', i.product_snapshot,

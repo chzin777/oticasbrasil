@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
 import { SiteRoutesContext } from './siteRoutes';
@@ -22,6 +22,7 @@ import { SunglassesPage } from './views/SunglassesPage';
 import { LensesPage } from './views/LensesPage';
 import { WishlistPage } from './views/WishlistPage';
 import { ProfilePage } from './views/ProfilePage';
+import { OrdersPage } from './views/OrdersPage';
 import { AboutPage } from './views/AboutPage';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { CatalogModal } from './components/CatalogModal';
@@ -74,6 +75,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/todos-os-produtos') return 'allProducts';
   if (pathname === '/quem-somos') return 'about';
   if (pathname === '/minha-conta') return 'profile';
+  if (pathname === '/minhas-compras') return 'orders';
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
   if (pathname === '/politica-de-privacidade') return 'privacy';
@@ -82,6 +84,8 @@ const getPageFromPath = (pathname: string): AppPage => {
 
 const ACCOUNT_HINT_KEY = 'oticas-account-name';
 const CHECKOUT_STATE_KEY = 'oticas-checkout';
+// Páginas que só abrem logado (a sessão é conferida antes de mostrar)
+const ACCOUNT_PATHS = ['/checkout', '/minha-conta', '/minhas-compras'];
 
 /* Uma tentativa de compra: a chave vale enquanto o que será cobrado não muda */
 interface CheckoutAttempt { key: string; fingerprint: string }
@@ -186,7 +190,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   const [customer, setCustomer] = useState<CustomerData>({ name: '', cpf: '', email: '', phone: '' });
   const [account, setAccount] = useState<AccountUser | null>(null);
-  const requiresAccount = location.pathname === '/checkout' || location.pathname === '/minha-conta';
+  const requiresAccount = ACCOUNT_PATHS.includes(location.pathname);
   const [authLoading, setAuthLoading] = useState(requiresAccount);
   /* Nome da última conta logada neste navegador: a navbar já abre "logada" enquanto o servidor confirma a sessão,
      em vez de piscar "Entrar / Cadastrar" a cada página carregada do zero */
@@ -287,7 +291,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Busca sessão em rotas públicas para atualizar o Header após login/registro
   useEffect(() => {
-    if (location.pathname === '/checkout' || location.pathname === '/minha-conta') return;
+    if (ACCOUNT_PATHS.includes(location.pathname)) return;
     if (account) return;
     let active = true;
     fetch('/api/auth/session', { credentials: 'same-origin' })
@@ -320,7 +324,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   }, [account, sessionChecked, accountHint]);
 
   useEffect(() => {
-    if (location.pathname !== '/checkout' && location.pathname !== '/minha-conta') return;
+    if (!ACCOUNT_PATHS.includes(location.pathname)) return;
     let active = true;
     setAuthLoading(true);
     fetch('/api/auth/session', { credentials: 'same-origin' })
@@ -824,7 +828,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.christmasEnabled ? 'christmas-site' : ''}`}>
       <ChristmasCardLights enabled={settings.seasonal.christmasEnabled} />
       {/* Bolas de Natal ficam fora das telas de formulário, onde cobriam os campos */}
-      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !['/minha-conta', '/checkout', '/login'].includes(location.pathname)} />
+      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !['/minha-conta', '/minhas-compras', '/checkout', '/login'].includes(location.pathname)} />
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
@@ -954,6 +958,33 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             )
           ),
 
+          orders: (
+            account ? (
+              <Suspense fallback={null}>
+                <OrdersPage />
+              </Suspense>
+            ) : authLoading ? (
+              <div className="mx-auto flex min-h-[55vh] items-center justify-center text-sm font-semibold text-[#4156b8]">
+                Verificando sua conta...
+              </div>
+            ) : (
+              <CheckoutAccount
+                context="profile"
+                onAuthenticated={(user) => {
+                  setAccount(user);
+                  setCustomer((current) => ({
+                    ...current,
+                    name: user.name,
+                    email: user.email,
+                    cpf: user.cpf || current.cpf,
+                    phone: user.phone || current.phone,
+                  }));
+                  if (user.address) setAddress({ ...EMPTY_ADDRESS, ...user.address });
+                }}
+              />
+            )
+          ),
+
           compare: <ComparePage onBuy={(product) => handleGoToCheckoutWithProduct(product)} />,
           taxas: <TaxasAsaasPage />,
           privacy: <PrivacyPolicyPage />,
@@ -1032,12 +1063,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       <OrderSuccessModal
         isOpen={isSuccessModalOpen}
         onClose={() => {
+          const placedId = orderId;
           setIsSuccessModalOpen(false);
           setOrderId(null);
           setPaymentInfo(null);
           setItems([]);
-          // Checkout vazio não faz sentido depois da compra: vai para Minhas compras, onde fica o pagamento pendente
-          navigate('/minha-conta?aba=pedidos');
+          // Checkout vazio não faz sentido depois da compra: abre a página da compra, onde fica o pagamento pendente
+          navigate(placedId ? `/minhas-compras?pedido=${placedId}` : '/minhas-compras');
         }}
         orderId={orderId}
         payment={paymentInfo}

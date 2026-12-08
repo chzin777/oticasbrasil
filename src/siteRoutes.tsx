@@ -14,6 +14,7 @@ export type SiteRouteName =
   | 'lenses'
   | 'wishlist'
   | 'profile'
+  | 'orders'
   | 'taxas'
   | 'privacy'
   | 'login'

@@ -429,35 +429,35 @@ export const registerEngagement = (app, deps) => {
           subject: `Recebemos seu pedido #${shortId}`,
           title: `${firstName}, recebemos seu pedido`,
           intro: `Seu pedido <strong>#${shortId}</strong> está reservado e aguardando o pagamento${order.payment_method === 'pix' ? ' via Pix' : order.payment_method === 'boleto' ? ' do boleto' : ''}. O QR Code ou o boleto ficam disponíveis em Minha conta.`,
-          cta: { label: 'Ver pagamento', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Ver pagamento', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else if (order.status === 'payment_confirmed') {
         message = {
           subject: `Pagamento aprovado - pedido #${shortId}`,
           title: `${firstName}, pagamento aprovado!`,
           intro: `O pagamento do pedido <strong>#${shortId}</strong> foi confirmado. Agora é com a gente: já estamos preparando tudo.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else if (order.status === 'processing') {
         message = {
           subject: `Pedido #${shortId} em preparação`,
           title: `${firstName}, seu pedido está em preparação`,
           intro: `Nossa equipe já está separando e conferindo o pedido <strong>#${shortId}</strong>. Avisamos assim que ele ${pickup ? 'estiver pronto para retirada' : 'for enviado'}.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else if (order.status === 'canceled') {
         message = {
           subject: `Pedido #${shortId} cancelado`,
           title: `${firstName}, seu pedido foi cancelado`,
           intro: `O pedido <strong>#${shortId}</strong> foi cancelado. Se o pagamento já tinha sido feito, o estorno é feito pela mesma forma de pagamento. Qualquer dúvida, fale com a gente.`,
-          cta: { label: 'Ver meus pedidos', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Ver meus pedidos', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else if (order.status === 'shipped' && pickup) {
         message = {
           subject: `Pedido #${shortId} pronto para retirada`,
           title: `${firstName}, seu pedido está pronto`,
           intro: `Seu pedido <strong>#${shortId}</strong> já pode ser retirado${store?.label ? ` na <strong>${escapeHtml(store.label)}</strong>` : ' na loja escolhida'}. Leve um documento com foto.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else if (order.status === 'shipped') {
         message = {
@@ -468,14 +468,14 @@ export const registerEngagement = (app, deps) => {
             : `Seu pedido <strong>#${shortId}</strong> foi enviado e logo chega até você.`,
           cta: order.tracking_code
             ? { label: 'Rastrear nos Correios', url: 'https://rastreamento.correios.com.br/app/index.php' }
-            : { label: 'Acompanhar pedido', url: `${siteUrl}/minha-conta?aba=pedidos` },
+            : { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       } else {
         message = {
           subject: `Como ficaram seus óculos? Pedido #${shortId}`,
           title: `${firstName}, conta pra gente o que achou`,
           intro: `Seu pedido <strong>#${shortId}</strong> foi concluído. Sua avaliação (com foto, se quiser) ajuda outros clientes a escolher.`,
-          cta: { label: 'Avaliar meus produtos', url: `${siteUrl}/minha-conta?aba=pedidos` },
+          cta: { label: 'Avaliar meus produtos', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
         };
       }
       await sendEmail(

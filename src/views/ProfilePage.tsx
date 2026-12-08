@@ -24,7 +24,7 @@ type Tab = 'resumo' | 'pedidos' | 'sacola' | 'favoritos' | 'dados' | 'endereco' 
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'resumo', label: 'Resumo', icon: 'space_dashboard' },
-  { key: 'pedidos', label: 'Pedidos', icon: 'receipt_long' },
+  { key: 'pedidos', label: 'Minhas compras', icon: 'receipt_long' },
   { key: 'sacola', label: 'Sacola', icon: 'shopping_bag' },
   { key: 'favoritos', label: 'Favoritos', icon: 'favorite' },
   { key: 'dados', label: 'Dados pessoais', icon: 'person' },
@@ -160,9 +160,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   ].filter((m): m is { label: string; tab: Tab } => !!m);
 
   const selectTab = (t: Tab) => {
+    // Pedidos têm página própria (Minhas compras)
+    if (t === 'pedidos') {
+      navigate('/minhas-compras');
+      return;
+    }
     setTab(t);
     setEditing(false);
   };
+  // Links antigos (/minha-conta?aba=pedidos) vão para Minhas compras
+  useEffect(() => {
+    if (tab === 'pedidos') navigate('/minhas-compras', { replace: true });
+  }, [tab, navigate]);
 
   const startEdit = () => {
     setDraftCustomer(customer);

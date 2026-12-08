@@ -455,7 +455,7 @@ export const registerShopExtras = (app, deps) => {
           icon: pickupReady ? 'storefront' : notice.icon,
           title: `${pickupReady ? 'Pronto para retirada' : notice.title} · #${order.id.slice(0, 8).toUpperCase()}`,
           text: pickupReady ? 'Já pode retirar na loja escolhida' : notice.text,
-          url: '/minha-conta?aba=pedidos',
+          url: `/minhas-compras?pedido=${order.id}`,
           at: order.updated_at,
         });
       }

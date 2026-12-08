@@ -5,14 +5,14 @@ import { ReviewStars } from './ProductReviews';
 import { PaymentInstructions } from './PaymentInstructions';
 import { useStoreSettings } from '../lib/storeSettings';
 
-interface OrderLine {
+export interface OrderLine {
   productId: string;
   product: { name?: string; image?: string; selectedOptions?: Record<string, string> } | null;
   quantity: number;
   unitPrice: string | number;
 }
 
-interface CustomerOrder {
+export interface CustomerOrder {
   id: string;
   status: string;
   delivery_method: string;
@@ -23,11 +23,19 @@ interface CustomerOrder {
   payment_status?: string;
   installments?: number;
   payment_url?: string | null;
-  address: { pickupStore?: { label?: string; address?: string } } | null;
+  address: {
+    pickupStore?: { label?: string; address?: string };
+    cep?: string; street?: string; number?: string; complement?: string; neighborhood?: string; city?: string; state?: string;
+  } | null;
+  subtotal?: string | number;
+  discount?: string | number;
+  coupon_code?: string | null;
+  updated_at?: string;
+  canceled_at?: string | null;
   items: OrderLine[];
 }
 
-interface MyReview {
+export interface MyReview {
   productId: string;
   rating: number;
   status: 'pending' | 'approved' | 'rejected';
@@ -35,7 +43,7 @@ interface MyReview {
 
 const fmt = (v: string | number) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
 const STATUS_ORDER = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed'];
-const REVIEWABLE = ['shipped', 'completed'];
+export const REVIEWABLE = ['shipped', 'completed'];
 
 const stepsFor = (pickup: boolean) => [
   { key: 'awaiting_payment', label: 'Pedido recebido', icon: 'receipt_long' },
@@ -68,7 +76,7 @@ const compressPhoto = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-const ReviewForm: React.FC<{ orderId: string; productId: string; onDone: (rating: number) => void; onCancel: () => void }> = ({
+export const ReviewForm: React.FC<{ orderId: string; productId: string; onDone: (rating: number) => void; onCancel: () => void }> = ({
   orderId,
   productId,
   onDone,
@@ -183,8 +191,8 @@ const ReviewForm: React.FC<{ orderId: string; productId: string; onDone: (rating
 };
 
 /* Pedido ainda não pago: mostra de novo o QR Code do Pix ou o boleto, aqui mesmo na loja */
-const PendingPayment: React.FC<{ order: CustomerOrder }> = ({ order }) => {
-  const [open, setOpen] = useState(false);
+export const PendingPayment: React.FC<{ order: CustomerOrder; defaultOpen?: boolean }> = ({ order, defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-[#f0f2ff] px-3 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -220,7 +228,7 @@ const CANCEL_REASONS = [
 ];
 
 /* Cancelamento pelo cliente: até o pedido entrar em preparação. Cartão e Pix são estornados na hora. */
-const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => void }> = ({ order, onCanceled }) => {
+export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => void }> = ({ order, onCanceled }) => {
   const toast = useToast();
   const whatsapp = useStoreSettings().store.whatsapp.replace(/\D/g, '');
   const [open, setOpen] = useState(false);
@@ -322,7 +330,7 @@ const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => void }> = 
   );
 };
 
-const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => {
+export const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => {
   if (order.status === 'canceled') {
     const refund = order.payment_status === 'refunded'
       ? (order.payment_method === 'pix' ? 'Valor devolvido no Pix.' : 'Valor estornado no cartão.')
