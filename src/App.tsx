@@ -1036,6 +1036,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           setOrderId(null);
           setPaymentInfo(null);
           setItems([]);
+          // Checkout vazio não faz sentido depois da compra: vai para Minhas compras, onde fica o pagamento pendente
+          navigate('/minha-conta?aba=pedidos');
         }}
         orderId={orderId}
         payment={paymentInfo}

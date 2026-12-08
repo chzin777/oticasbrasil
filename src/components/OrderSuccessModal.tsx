@@ -196,7 +196,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               onClick={onClose}
               className="bg-[#061748] text-white text-xs font-bold px-6 py-2.5 rounded-full hover:brightness-125 cursor-pointer shadow-sm"
             >
-              Concluir &amp; Voltar
+              Ver meus pedidos
             </button>
           </div>
         </div>
