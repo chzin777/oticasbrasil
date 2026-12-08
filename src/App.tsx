@@ -33,6 +33,8 @@ import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { SpecialistChat } from './components/SpecialistChat';
 import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
+import type { PaymentInfo } from './components/PaymentInstructions';
+import { CardFormData, EMPTY_CARD, validateCardForm } from './components/StepPayment';
 import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts } from './lib/siteStore';
 import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
@@ -180,7 +182,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [prescription, setPrescription] = useState<PrescriptionData>(INITIAL_PRESCRIPTION);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [installments, setInstallments] = useState(1);
-  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
+  const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD);
   const [items, setItems] = useState<OrderItem[]>([]);
 
   // Mantém a seleção válida quando a loja desativa uma forma de pagamento ou entrega
@@ -528,6 +531,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       toast.error('Seu carrinho está vazio', 'Adicione um produto antes de finalizar a compra.');
       return;
     }
+    if (paymentMethod === 'card' && settings.payment.card.enabled) {
+      const cardError = validateCardForm(cardData, address);
+      if (cardError) {
+        toast.error('Confira os dados do cartão', cardError);
+        return;
+      }
+    }
     setIsSubmitting(true);
     try {
       const profileResponse = await fetch('/api/auth/profile', {
@@ -556,6 +566,15 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           installments: chosenInstallments,
+          card: paymentMethod === 'card' ? {
+            number: cardData.number,
+            holderName: cardData.holderName,
+            expiryMonth: cardData.expiry.slice(0, 2),
+            expiryYear: cardData.expiry.slice(3),
+            ccv: cardData.ccv,
+            postalCode: cardData.postalCode || address.cep,
+            addressNumber: cardData.addressNumber || address.number,
+          } : undefined,
           couponCode: appliedCoupon,
           couponDiscount,
           policyId: appliedPolicyId,
@@ -576,14 +595,18 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           },
         }),
       });
-      const orderResult = await orderResponse.json() as { order?: { id: string; paymentUrl?: string | null }; error?: string };
+      const orderResult = await orderResponse.json() as {
+        order?: PaymentInfo & { id: string; paymentDemo?: boolean };
+        error?: string;
+      };
       if (!orderResponse.ok || !orderResult.order) {
         throw new Error(orderResult.error || 'Não foi possível registrar o pedido.');
       }
 
       invalidateCustomerStatus();
-      // A cobrança do Asaas abre pelo botão "Pagar agora" do modal (pop-up automático seria bloqueado)
-      setPaymentUrl(orderResult.order.paymentUrl || null);
+      // Os dados do cartão saem da memória assim que a cobrança termina
+      setCardData(EMPTY_CARD);
+      setPaymentInfo(orderResult.order.paymentDemo ? null : orderResult.order);
       setOrderId(orderResult.order.id);
       setIsSubmitting(false);
       setIsSuccessModalOpen(true);
@@ -840,6 +863,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onSelectPaymentMethod={setPaymentMethod}
               installments={installments}
               onSelectInstallments={setInstallments}
+              cardData={cardData}
+              onUpdateCardData={setCardData}
               items={items}
               appliedCoupon={appliedCoupon}
               onApplyCoupon={handleApplyCoupon}
@@ -896,11 +921,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onClose={() => {
           setIsSuccessModalOpen(false);
           setOrderId(null);
-          setPaymentUrl(null);
+          setPaymentInfo(null);
           setItems([]);
         }}
         orderId={orderId}
-        paymentUrl={paymentUrl}
+        payment={paymentInfo}
         installments={chosenInstallments}
         customer={customer}
         address={address}

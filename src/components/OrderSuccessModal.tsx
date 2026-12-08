@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { PaymentInfo, PaymentInstructions } from './PaymentInstructions';
 import { CustomerData, AddressData, OrderItem, PaymentMethod, PrescriptionData } from '../types';
 
 const methodLabel: Record<PaymentMethod, string> = { pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto' };
@@ -8,7 +9,7 @@ interface OrderSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   orderId: string | null;
-  paymentUrl?: string | null;
+  payment?: PaymentInfo | null;
   installments?: number;
   customer: CustomerData;
   address: AddressData;
@@ -22,7 +23,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   isOpen,
   onClose,
   orderId,
-  paymentUrl = null,
+  payment = null,
   installments = 1,
   customer,
   address,
@@ -31,6 +32,12 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   totalAmount,
   prescription
 }) => {
+  const [paid, setPaid] = useState(false);
+  const isPaid = paid || payment?.paymentStatus === 'paid';
+  useEffect(() => {
+    if (!isOpen) setPaid(false);
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       confetti({
@@ -62,7 +69,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             </div>
             <div>
               <span className="text-xs uppercase tracking-widest text-[#dbee2c] font-bold">
-                Pedido registrado • pagamento pendente
+                {isPaid ? 'Pedido confirmado • pagamento aprovado' : 'Pedido registrado • pagamento pendente'}
               </span>
               <h2 className="text-xl md:text-2xl font-bold tracking-tight">
                 Obrigado, {customer.name.split(' ')[0]}!
@@ -76,6 +83,16 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
         {/* Modal Scroll Content */}
         <div className="p-4 sm:p-6 overflow-y-auto flex flex-col gap-5 sm:gap-6">
+          {/* Pagamento no próprio checkout: QR Code do Pix, boleto ou cartão aprovado */}
+          {payment && orderId && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-[#45464f]">
+                {methodLabel[paymentMethod]}{installments > 1 ? ` em ${installments}x` : ''} • <strong className="text-[#061748]">R$ {totalAmount.toFixed(2).replace('.', ',')}</strong>
+              </p>
+              <PaymentInstructions orderId={orderId} initial={payment} onPaid={() => setPaid(true)} />
+            </div>
+          )}
+
           {/* Optical Lab Workflow Tracker */}
           <div className="bg-[#f2f4f6] p-4 rounded-2xl border border-[#e0e3e5]">
             <h4 className="text-xs font-bold text-[#061748] uppercase tracking-wider mb-3 flex items-center gap-1.5">
@@ -116,29 +133,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             </div>
           </div>
 
-          {paymentUrl ? (
-            <div className="rounded-2xl border border-[#4156b8]/30 bg-[#f0f2ff] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <span className="material-symbols-outlined text-[#4156b8]">lock</span>
-                <div className="text-xs leading-5 text-[#45464f] min-w-0 break-words">
-                  <p className="font-bold text-[#061748]">Falta só o pagamento</p>
-                  <p>
-                    {methodLabel[paymentMethod]}{installments > 1 ? ` em ${installments}x` : ''} • R$ {totalAmount.toFixed(2).replace('.', ',')}.
-                    {' '}O pagamento é feito na página segura do Asaas e confirmado aqui automaticamente.
-                  </p>
-                </div>
-              </div>
-              <a
-                href={paymentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 bg-[#C4D600] text-[#061748] text-sm font-black px-6 py-3 rounded-full hover:bg-[#b3c400] text-center flex items-center justify-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]">payments</span>
-                Pagar agora
-              </a>
-            </div>
-          ) : (
+          {!payment && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
               <div className="flex items-start gap-3">
                 <span className="material-symbols-outlined text-amber-700">info</span>

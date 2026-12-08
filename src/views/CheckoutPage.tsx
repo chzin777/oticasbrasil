@@ -4,7 +4,7 @@ import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
 import { StepDelivery } from '../components/StepDelivery';
 import { StepPrescription } from '../components/StepPrescription';
-import { StepPayment } from '../components/StepPayment';
+import { CardFormData, StepPayment } from '../components/StepPayment';
 import { OrderSummary } from '../components/OrderSummary';
 import { useStoreSettings } from '../lib/storeSettings';
 import {
@@ -38,6 +38,8 @@ interface CheckoutPageProps {
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   installments: number;
   onSelectInstallments: (installments: number) => void;
+  cardData: CardFormData;
+  onUpdateCardData: (card: CardFormData) => void;
   items: OrderItem[];
   appliedCoupon: string | null;
   onApplyCoupon: (code: string | null, discountAmount: number) => void;
@@ -69,6 +71,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onSelectPaymentMethod,
   installments,
   onSelectInstallments,
+  cardData,
+  onUpdateCardData,
   items,
   appliedCoupon,
   onApplyCoupon,
@@ -271,6 +275,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 onSelectPaymentMethod={onSelectPaymentMethod}
                 installments={installments}
                 onSelectInstallments={onSelectInstallments}
+                cardData={cardData}
+                onUpdateCardData={onUpdateCardData}
+                billingAddress={deliveryMethod === 'sedex' ? { cep: address.cep, number: address.number } : { cep: '', number: '' }}
                 pixDiscountAmount={pixDiscountAmount}
                 totalWithPix={totalAmount}
                 totalRegular={baseSubtotalAfterCoupon}

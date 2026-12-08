@@ -11,7 +11,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor } from './settings.js';
-import { AsaasError, asaasConfigured, createAsaasCharge, ensureAsaasCustomer, registerAsaasWebhook } from './asaas.js';
+import { AsaasError, asaasConfigured, createAsaasCharge, ensureAsaasCustomer, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import {
   enqueueIntegrationEvent,
@@ -77,6 +77,10 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 
 const jsonError = (res, status, message) => res.status(status).json({ error: message });
+// IP real do cliente (Cloudflare Tunnel -> nginx -> app), exigido pelo Asaas na cobrança de cartão
+const clientIp = (req) => String(
+  req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '',
+).trim().replace(/^::ffff:/, '');
 const hashPassword = async (password) => {
   const salt = randomBytes(16);
   const key = await scrypt(password, salt, 64);
@@ -1636,6 +1640,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     if (asaasConfigured && total < 5) {
       return jsonError(res, 400, 'O valor mínimo para pagamento online é R$ 5,00.');
     }
+    // Cartão digitado no checkout da loja (checkout transparente)
+    let cardInput = null;
+    if (asaasConfigured && paymentMethod === 'card') {
+      cardInput = parseCardInput(req.body?.card);
+      if (cardInput.error) return jsonError(res, 400, cardInput.error);
+    }
 
     await client.query('BEGIN');
     const { rows } = await client.query(
@@ -1673,8 +1683,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
     // Cobrança no Asaas antes do COMMIT: se ela falhar, o pedido não fica registrado sem cobrança
     let paymentUrl = null;
+    let orderStatus = order.status;
+    let paymentStatus = order.payment_status;
+    let instructions = {};
     if (asaasConfigured) {
-      const asaasCustomerId = await ensureAsaasCustomer(client, { ...customerRows[0], address: safeAddress.pickupStore ? customerRows[0].address || {} : safeAddress });
+      const customer = customerRows[0];
+      const asaasCustomerId = await ensureAsaasCustomer(client, { ...customer, address: safeAddress.pickupStore ? customer.address || {} : safeAddress });
       const charge = await createAsaasCharge({
         asaasCustomerId,
         orderId: order.id,
@@ -1682,20 +1696,37 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         total,
         installments,
         boletoDueDays: settings.payment.boleto.dueDays,
+        card: cardInput?.card,
+        holder: cardInput && {
+          name: customer.name,
+          email: customer.email,
+          cpfCnpj: String(customer.cpf || '').replace(/\D/g, ''),
+          postalCode: cardInput.postalCode,
+          addressNumber: cardInput.addressNumber,
+          phone: String(customer.phone || '').replace(/\D/g, ''),
+        },
+        remoteIp: clientIp(req),
       });
-      paymentUrl = charge.invoiceUrl;
+      paymentUrl = charge.paymentUrl;
+      if (charge.approved) {
+        paymentStatus = 'paid';
+        orderStatus = 'payment_confirmed';
+      }
       await client.query(
-        'UPDATE orders SET asaas_payment_id = $1, asaas_installment_id = $2, payment_url = $3 WHERE id = $4',
-        [charge.paymentId, charge.installmentId, paymentUrl, order.id],
+        `UPDATE orders SET asaas_payment_id = $1, asaas_installment_id = $2, payment_url = $3, payment_status = $4, status = $5
+         WHERE id = $6`,
+        [charge.paymentId, charge.installmentId, paymentUrl, paymentStatus, orderStatus, order.id],
       );
+      instructions = await getPaymentInstructions(paymentMethod, charge.paymentId, paymentUrl);
     }
     await enqueueOrder(client, order.id);
     await client.query('COMMIT');
     res.status(201).json({
       order: {
         id: order.id,
-        status: order.status,
-        paymentStatus: order.payment_status,
+        status: orderStatus,
+        paymentStatus,
+        ...instructions,
         paymentMethod: order.payment_method,
         deliveryMethod: order.delivery_method,
         subtotal: Number(order.subtotal),
@@ -1709,10 +1740,44 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
-    if (error instanceof AsaasError) return jsonError(res, 502, `Não foi possível gerar a cobrança. ${error.message}`);
+    if (error instanceof AsaasError) {
+      return req.body?.paymentMethod === 'card'
+        ? jsonError(res, 402, `Pagamento não aprovado. ${error.message}`)
+        : jsonError(res, 502, `Não foi possível gerar a cobrança. ${error.message}`);
+    }
     next(error);
   } finally {
     client.release();
+  }
+});
+
+/* Situação do pagamento (consultada a cada poucos segundos no checkout) e, com ?details=1, QR Code/boleto de novo */
+app.get('/api/orders/:id/payment', requireCustomer, async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query(
+      `SELECT id, status, payment_status, payment_method, installments, asaas_payment_id, payment_url
+       FROM orders WHERE id = $1 AND customer_id = $2`,
+      [req.params.id, req.session.id],
+    );
+    const order = rows[0];
+    if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
+    const pending = ['pending', 'partially_paid', 'overdue'].includes(order.payment_status);
+    const instructions = req.query.details && pending && order.asaas_payment_id
+      ? await getPaymentInstructions(order.payment_method, order.asaas_payment_id, order.payment_url)
+      : {};
+    res.json({
+      payment: {
+        orderId: order.id,
+        status: order.status,
+        paymentStatus: order.payment_status,
+        paymentMethod: order.payment_method,
+        installments: order.installments,
+        ...instructions,
+      },
+    });
+  } catch (error) {
+    next(error);
   }
 });
 

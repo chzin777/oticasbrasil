@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { useToast } from './ToastContext';
 import { ReviewStars } from './ProductReviews';
+import { PaymentInstructions } from './PaymentInstructions';
 
 interface OrderLine {
   productId: string;
@@ -180,6 +181,34 @@ const ReviewForm: React.FC<{ orderId: string; productId: string; onDone: (rating
   );
 };
 
+/* Pedido ainda não pago: mostra de novo o QR Code do Pix ou o boleto, aqui mesmo na loja */
+const PendingPayment: React.FC<{ order: CustomerOrder }> = ({ order }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-[#f0f2ff] px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs text-[#4b5563] min-w-0 break-words">
+          {order.payment_status === 'overdue'
+            ? 'O pagamento venceu.'
+            : order.payment_status === 'partially_paid'
+              ? `Parcelamento em ${order.installments}x em andamento.`
+              : 'Pagamento pendente.'}
+        </span>
+        {order.payment_method !== 'card' && (
+          <button
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            className="shrink-0 rounded-full bg-[#061748] px-4 py-2 text-xs font-bold text-white hover:brightness-125 cursor-pointer"
+          >
+            {open ? 'Ocultar' : order.payment_method === 'pix' ? 'Ver QR Code do Pix' : 'Ver boleto'}
+          </button>
+        )}
+      </div>
+      {open && <PaymentInstructions orderId={order.id} />}
+    </div>
+  );
+};
+
 const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => {
   if (order.status === 'canceled') {
     return (
@@ -288,24 +317,8 @@ export const ProfileOrders: React.FC = () => {
 
             <OrderTimeline order={order} />
 
-            {order.payment_url && order.status !== 'canceled' && ['pending', 'partially_paid', 'overdue'].includes(order.payment_status || '') && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f0f2ff] px-3 py-2.5">
-                <span className="text-xs text-[#4b5563] min-w-0 break-words">
-                  {order.payment_status === 'overdue'
-                    ? 'O pagamento venceu. Abra a cobrança para ver as opções.'
-                    : order.payment_status === 'partially_paid'
-                      ? `Parcelamento em ${order.installments}x em andamento.`
-                      : 'Pagamento pendente.'}
-                </span>
-                <a
-                  href={order.payment_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 rounded-full bg-[#061748] px-4 py-2 text-xs font-bold text-white hover:brightness-125"
-                >
-                  {order.payment_status === 'partially_paid' ? 'Ver cobrança' : 'Pagar agora'}
-                </a>
-              </div>
+            {order.status !== 'canceled' && ['pending', 'partially_paid', 'overdue'].includes(order.payment_status || '') && (
+              <PendingPayment order={order} />
             )}
 
             {pickup && store?.address && order.status !== 'canceled' && (

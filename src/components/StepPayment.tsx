@@ -3,11 +3,67 @@ import { CustomSelect } from './CustomSelect';
 import { PaymentMethod } from '../types';
 import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
 
+/* Cartão digitado no checkout da loja: fica só na memória e vai direto para a cobrança (não é salvo) */
+export interface CardFormData {
+  number: string;
+  holderName: string;
+  expiry: string;
+  ccv: string;
+  postalCode: string;
+  addressNumber: string;
+}
+
+export const EMPTY_CARD: CardFormData = { number: '', holderName: '', expiry: '', ccv: '', postalCode: '', addressNumber: '' };
+
+const luhnValid = (digits: string) => {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let digit = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
+};
+
+export const validateCardForm = (card: CardFormData, address: { cep: string; number: string }) => {
+  const digits = card.number.replace(/\D/g, '');
+  if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return 'O número do cartão parece incorreto.';
+  if (card.holderName.trim().length < 3) return 'Informe o nome impresso no cartão.';
+  const [month, year] = card.expiry.split('/').map(Number);
+  const now = new Date();
+  const expired = !month || month > 12 || !year || 2000 + year < now.getFullYear()
+    || (2000 + year === now.getFullYear() && month < now.getMonth() + 1);
+  if (expired) return 'Confira a validade do cartão (MM/AA).';
+  if (!/^\d{3,4}$/.test(card.ccv)) return 'Informe o código de segurança (CVV).';
+  if ((card.postalCode || address.cep).replace(/\D/g, '').length !== 8 || !(card.addressNumber || address.number).trim()) {
+    return 'Informe o CEP e o número do endereço da fatura do cartão.';
+  }
+  return null;
+};
+
+const formatCardNumber = (value: string) => value.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ');
+const formatExpiry = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+};
+const formatCep = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+};
+
+const cardInputCls = 'w-full bg-white px-4 py-2.5 rounded-full text-sm text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/40 border border-[#e0e3e5] font-medium';
+
 interface StepPaymentProps {
   paymentMethod: PaymentMethod;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   installments: number;
   onSelectInstallments: (installments: number) => void;
+  cardData: CardFormData;
+  onUpdateCardData: (card: CardFormData) => void;
+  billingAddress: { cep: string; number: string };
   pixDiscountAmount: number;
   totalWithPix: number;
   totalRegular: number;
@@ -22,9 +78,13 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   onSelectPaymentMethod,
   installments,
   onSelectInstallments,
+  cardData,
+  onUpdateCardData,
+  billingAddress,
   pixDiscountAmount,
   totalRegular
 }) => {
+  const setCard = (patch: Partial<CardFormData>) => onUpdateCardData({ ...cardData, ...patch });
   const settings = useStoreSettings();
   const { pix, card, boleto } = settings.payment;
   const cardMax = maxInstallmentsFor(totalRegular, card);
@@ -78,7 +138,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
             Forma de Pagamento
           </h2>
           <p className="text-xs text-[#45464f] mt-0.5">
-            Escolha como pagar. Você conclui o pagamento na página segura do Asaas.
+            Transação 100% segura, sem sair da loja.
           </p>
         </div>
       </div>
@@ -152,7 +212,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
             </span>
           )}
           <p className="text-xs text-[#45464f] leading-relaxed">
-            Ao finalizar, abrimos a página de pagamento com o QR Code e o código Pix Copia e Cola.
+            Ao finalizar, o QR Code e o código Pix Copia e Cola aparecem aqui mesmo.
             A confirmação é automática e o pedido segue para a produção assim que o Pix é pago.
           </p>
           {secureNote}
@@ -162,10 +222,94 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
       {/* Credit Card Content Panel */}
       {paymentMethod === 'card' && (
         <div className="bg-[#f2f4f6] p-4 sm:p-6 rounded-xl flex flex-col gap-3 border border-[#e0e3e5] animate-fadeIn">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2 flex flex-col gap-1">
+              <label htmlFor="card-number" className="text-xs font-semibold text-[#45464f]">Número do cartão</label>
+              <input
+                id="card-number"
+                type="text"
+                inputMode="numeric"
+                autoComplete="cc-number"
+                placeholder="0000 0000 0000 0000"
+                value={formatCardNumber(cardData.number)}
+                onChange={(e) => setCard({ number: e.target.value.replace(/\D/g, '').slice(0, 19) })}
+                className={cardInputCls}
+              />
+            </div>
+            <div className="sm:col-span-2 flex flex-col gap-1">
+              <label htmlFor="card-holder" className="text-xs font-semibold text-[#45464f]">Nome impresso no cartão</label>
+              <input
+                id="card-holder"
+                type="text"
+                autoComplete="cc-name"
+                placeholder="Como está no cartão"
+                value={cardData.holderName}
+                onChange={(e) => setCard({ holderName: e.target.value.toUpperCase().slice(0, 80) })}
+                className={`${cardInputCls} uppercase`}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="card-expiry" className="text-xs font-semibold text-[#45464f]">Validade</label>
+                <input
+                  id="card-expiry"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="cc-exp"
+                  placeholder="MM/AA"
+                  value={cardData.expiry}
+                  onChange={(e) => setCard({ expiry: formatExpiry(e.target.value) })}
+                  className={`${cardInputCls} text-center`}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="card-ccv" className="text-xs font-semibold text-[#45464f]">CVV</label>
+                <input
+                  id="card-ccv"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="cc-csc"
+                  placeholder="123"
+                  value={cardData.ccv}
+                  onChange={(e) => setCard({ ccv: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                  className={`${cardInputCls} text-center`}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-[1fr_6rem] gap-3">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="card-cep" className="text-xs font-semibold text-[#45464f]">CEP da fatura</label>
+                <input
+                  id="card-cep"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  placeholder={billingAddress.cep || '00000-000'}
+                  value={formatCep(cardData.postalCode)}
+                  onChange={(e) => setCard({ postalCode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                  className={cardInputCls}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="card-address-number" className="text-xs font-semibold text-[#45464f]">Número</label>
+                <input
+                  id="card-address-number"
+                  type="text"
+                  placeholder={billingAddress.number || 'Nº'}
+                  value={cardData.addressNumber}
+                  onChange={(e) => setCard({ addressNumber: e.target.value.slice(0, 20) })}
+                  className={cardInputCls}
+                />
+              </div>
+            </div>
+          </div>
+          {billingAddress.cep && (
+            <p className="text-[11px] text-[#767680]">Deixe o CEP e o número em branco para usar os do endereço de entrega.</p>
+          )}
           {installmentsSelect}
           {rulesNote(card, cardMax) && <p className="text-[11px] text-[#767680]">{rulesNote(card, cardMax)}</p>}
           <p className="text-xs text-[#45464f] leading-relaxed">
-            Ao finalizar, você informa os dados do cartão na página segura do Asaas. A loja não recebe nem guarda os dados do seu cartão.
+            O cartão é cobrado ao finalizar o pedido. Os dados vão criptografados direto para o processamento e não ficam guardados na loja.
           </p>
           {secureNote}
         </div>
@@ -183,6 +327,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           {installmentsSelect}
           {rulesNote(boleto, boletoMax) && <p className="text-[11px] text-[#767680]">{rulesNote(boleto, boletoMax)}</p>}
           <p className="text-xs text-[#45464f] leading-relaxed">
+            Ao finalizar, a linha digitável e o PDF do boleto aparecem aqui mesmo.
             O {selectedInstallments > 1 ? 'primeiro boleto vence' : 'boleto vence'} em {boleto.dueDays} {boleto.dueDays === 1 ? 'dia' : 'dias'} e a compensação leva até 2 dias úteis.
             A montagem óptica começa após a confirmação do pagamento.
           </p>

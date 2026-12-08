@@ -75,8 +75,29 @@ export const ensureAsaasCustomer = async (queryable, customer) => {
   return asaasId;
 };
 
-/* Cria a cobrança do pedido; parcelado vira um parcelamento do Asaas (cartão ou carnê de boletos) */
-export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMethod, total, installments, boletoDueDays }) => {
+/* Dados do cartão vindos do checkout da loja: validados aqui e enviados só ao Asaas (nunca gravados nem logados) */
+export const parseCardInput = (input) => {
+  const card = input && typeof input === 'object' ? input : {};
+  const number = String(card.number || '').replace(/\D/g, '');
+  const holderName = String(card.holderName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const expiryMonth = String(card.expiryMonth || '').replace(/\D/g, '').padStart(2, '0');
+  let expiryYear = String(card.expiryYear || '').replace(/\D/g, '');
+  if (expiryYear.length === 2) expiryYear = `20${expiryYear}`;
+  const ccv = String(card.ccv || '').replace(/\D/g, '');
+  const postalCode = String(card.postalCode || '').replace(/\D/g, '');
+  const addressNumber = String(card.addressNumber || '').trim().slice(0, 20);
+  if (number.length < 13 || number.length > 19) return { error: 'Confira o número do cartão.' };
+  if (holderName.length < 3) return { error: 'Informe o nome impresso no cartão.' };
+  const month = Number(expiryMonth);
+  if (!(month >= 1 && month <= 12) || expiryYear.length !== 4) return { error: 'Confira a validade do cartão.' };
+  if (ccv.length < 3 || ccv.length > 4) return { error: 'Confira o código de segurança (CVV) do cartão.' };
+  if (postalCode.length !== 8 || !addressNumber) return { error: 'Informe o CEP e o número do endereço da fatura do cartão.' };
+  return { card: { number, holderName, expiryMonth, expiryYear, ccv }, postalCode, addressNumber };
+};
+
+/* Cria a cobrança do pedido; parcelado vira um parcelamento do Asaas (cartão ou carnê de boletos).
+   Cartão é cobrado na hora (checkout transparente): recusado = erro, e o pedido não é gravado. */
+export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMethod, total, installments, boletoDueDays, card, holder, remoteIp }) => {
   const body = {
     customer: asaasCustomerId,
     billingType: billingTypes[paymentMethod],
@@ -90,8 +111,36 @@ export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMetho
   } else {
     body.value = total;
   }
+  if (paymentMethod === 'card') {
+    body.creditCard = card;
+    body.creditCardHolderInfo = holder;
+    body.remoteIp = remoteIp;
+  }
   const payment = await request('POST', '/payments', body);
-  return { paymentId: payment.id, installmentId: payment.installment || null, invoiceUrl: payment.invoiceUrl || null };
+  return {
+    paymentId: payment.id,
+    installmentId: payment.installment || null,
+    // Boleto: link do PDF do boleto; demais: fatura do Asaas (consulta no painel)
+    paymentUrl: (paymentMethod === 'boleto' ? payment.bankSlipUrl : payment.invoiceUrl) || payment.invoiceUrl || null,
+    approved: PAID_STATUSES.includes(payment.status),
+  };
+};
+
+/* Dados para pagar no checkout da loja: QR Code do Pix ou linha digitável do boleto */
+export const getPaymentInstructions = async (paymentMethod, paymentId, paymentUrl) => {
+  try {
+    if (paymentMethod === 'pix') {
+      const qr = await request('GET', `/payments/${encodeURIComponent(paymentId)}/pixQrCode`);
+      return { pix: { image: qr.encodedImage, payload: qr.payload, expiresAt: qr.expirationDate || null } };
+    }
+    if (paymentMethod === 'boleto') {
+      const line = await request('GET', `/payments/${encodeURIComponent(paymentId)}/identificationField`);
+      return { boleto: { line: line.identificationField, pdfUrl: paymentUrl } };
+    }
+  } catch (error) {
+    console.error('[asaas] dados de pagamento indisponíveis:', error.message);
+  }
+  return {};
 };
 
 const safeEqual = (a, b) => {
