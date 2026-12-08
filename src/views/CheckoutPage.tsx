@@ -36,6 +36,8 @@ interface CheckoutPageProps {
   onUpdatePrescription: (updated: Partial<PrescriptionData>) => void;
   paymentMethod: PaymentMethod;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
+  installments: number;
+  onSelectInstallments: (installments: number) => void;
   items: OrderItem[];
   appliedCoupon: string | null;
   onApplyCoupon: (code: string | null, discountAmount: number) => void;
@@ -65,6 +67,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onUpdatePrescription,
   paymentMethod,
   onSelectPaymentMethod,
+  installments,
+  onSelectInstallments,
   items,
   appliedCoupon,
   onApplyCoupon,
@@ -265,6 +269,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <StepPayment
                 paymentMethod={paymentMethod}
                 onSelectPaymentMethod={onSelectPaymentMethod}
+                installments={installments}
+                onSelectInstallments={onSelectInstallments}
                 pixDiscountAmount={pixDiscountAmount}
                 totalWithPix={totalAmount}
                 totalRegular={baseSubtotalAfterCoupon}

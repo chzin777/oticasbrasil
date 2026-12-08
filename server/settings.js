@@ -12,8 +12,8 @@ export const defaultSettings = {
   },
   payment: {
     pix: { enabled: true, discountPercent: 5 },
-    card: { enabled: true, maxInstallments: 10 },
-    boleto: { enabled: true },
+    card: { enabled: true, maxInstallments: 10, minInstallmentValue: 50, minOrderValue: 0 },
+    boleto: { enabled: true, maxInstallments: 1, minInstallmentValue: 50, minOrderValue: 0, dueDays: 3 },
   },
   delivery: {
     homeEnabled: true,
@@ -40,6 +40,8 @@ const number = (value, fallback, min, max) => {
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));
 };
+
+const money = (value, fallback, min) => Math.round(number(value, fallback, min, 100000) * 100) / 100;
 
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
@@ -74,10 +76,16 @@ export const normalizeSettings = (input) => {
       },
       card: {
         enabled: flag(object(payment.card).enabled, base.payment.card.enabled),
-        maxInstallments: Math.round(number(object(payment.card).maxInstallments, base.payment.card.maxInstallments, 1, 12)),
+        maxInstallments: Math.round(number(object(payment.card).maxInstallments, base.payment.card.maxInstallments, 1, 21)),
+        minInstallmentValue: money(object(payment.card).minInstallmentValue, base.payment.card.minInstallmentValue, 5),
+        minOrderValue: money(object(payment.card).minOrderValue, base.payment.card.minOrderValue, 0),
       },
       boleto: {
         enabled: flag(object(payment.boleto).enabled, base.payment.boleto.enabled),
+        maxInstallments: Math.round(number(object(payment.boleto).maxInstallments, base.payment.boleto.maxInstallments, 1, 12)),
+        minInstallmentValue: money(object(payment.boleto).minInstallmentValue, base.payment.boleto.minInstallmentValue, 5),
+        minOrderValue: money(object(payment.boleto).minOrderValue, base.payment.boleto.minOrderValue, 0),
+        dueDays: Math.round(number(object(payment.boleto).dueDays, base.payment.boleto.dueDays, 1, 30)),
       },
     },
     delivery: {
@@ -95,6 +103,13 @@ export const normalizeSettings = (input) => {
   };
   settings.payment.pix.discountPercent = Math.round(settings.payment.pix.discountPercent * 100) / 100;
   return settings;
+};
+
+/* Quantas parcelas o valor permite: respeita o máximo, o valor mínimo da parcela e o valor mínimo do pedido.
+   Espelhada em src/lib/storeSettings.ts (maxInstallmentsFor) */
+export const maxInstallmentsFor = (total, rules) => {
+  if (!rules || !Number.isFinite(total) || total <= 0 || total < rules.minOrderValue) return 1;
+  return Math.max(1, Math.min(rules.maxInstallments, Math.floor(total / rules.minInstallmentValue)));
 };
 
 export const loadSettings = async (pool) => {

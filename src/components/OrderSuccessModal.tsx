@@ -2,10 +2,14 @@ import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { CustomerData, AddressData, OrderItem, PaymentMethod, PrescriptionData } from '../types';
 
+const methodLabel: Record<PaymentMethod, string> = { pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto' };
+
 interface OrderSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   orderId: string | null;
+  paymentUrl?: string | null;
+  installments?: number;
   customer: CustomerData;
   address: AddressData;
   items: OrderItem[];
@@ -18,6 +22,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   isOpen,
   onClose,
   orderId,
+  paymentUrl = null,
+  installments = 1,
   customer,
   address,
   items,
@@ -110,18 +116,42 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-            <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-amber-700">info</span>
-              <div className="text-xs leading-5 text-[#45464f]">
-                <p className="font-bold text-[#061748]">Pedido registrado em modo demonstrativo</p>
-                <p>
-                  Nenhuma cobrança foi realizada. A integração de pagamento ainda não está ativa.
-                  Forma selecionada: {paymentMethod.toUpperCase()} • Valor demonstrativo: R$ {totalAmount.toFixed(2).replace('.', ',')}.
-                </p>
+          {paymentUrl ? (
+            <div className="rounded-2xl border border-[#4156b8]/30 bg-[#f0f2ff] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <span className="material-symbols-outlined text-[#4156b8]">lock</span>
+                <div className="text-xs leading-5 text-[#45464f] min-w-0 break-words">
+                  <p className="font-bold text-[#061748]">Falta só o pagamento</p>
+                  <p>
+                    {methodLabel[paymentMethod]}{installments > 1 ? ` em ${installments}x` : ''} • R$ {totalAmount.toFixed(2).replace('.', ',')}.
+                    {' '}O pagamento é feito na página segura do Asaas e confirmado aqui automaticamente.
+                  </p>
+                </div>
+              </div>
+              <a
+                href={paymentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 bg-[#C4D600] text-[#061748] text-sm font-black px-6 py-3 rounded-full hover:bg-[#b3c400] text-center flex items-center justify-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-[18px]">payments</span>
+                Pagar agora
+              </a>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined text-amber-700">info</span>
+                <div className="text-xs leading-5 text-[#45464f]">
+                  <p className="font-bold text-[#061748]">Pedido registrado em modo demonstrativo</p>
+                  <p>
+                    Nenhuma cobrança foi realizada. A integração de pagamento ainda não está ativa.
+                    Forma selecionada: {paymentMethod.toUpperCase()} • Valor demonstrativo: R$ {totalAmount.toFixed(2).replace('.', ',')}.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Items & Shipping Address recap */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

@@ -18,6 +18,8 @@ interface OrderRecord {
   coupon_code: string | null;
   tracking_code: string | null;
   created_at: string;
+  installments?: number;
+  payment_url?: string | null;
   email: string;
   name: string;
   phone: string | null;
@@ -43,7 +45,10 @@ const statusLabel: Record<string, string> = {
 
 const paymentLabel: Record<string, string> = {
   demo_unpaid: 'Demonstrativo (não cobrado)',
+  pending: 'Aguardando pagamento',
+  partially_paid: 'Pago parcialmente',
   paid: 'Pago',
+  overdue: 'Vencido',
   refunded: 'Reembolsado',
 };
 
@@ -253,11 +258,17 @@ export const OrdersTab: React.FC = () => {
                         ? `Retirada na loja${pickupStoreOf(order)?.label ? ` · ${pickupStoreOf(order)?.label}` : ''}`
                         : 'Entrega simulada'}
                       {' · '}{order.payment_method.toUpperCase()}
+                      {(order.installments || 1) > 1 ? ` em ${order.installments}x` : ''}
                     </p>
                     <p className="mt-1 text-xs text-amber-700">
                       Pagamento: {paymentLabel[order.payment_status] || order.payment_status}
                       {order.coupon_code ? ` · cupom ${order.coupon_code}` : ''}
                     </p>
+                    {order.payment_url && (
+                      <a href={order.payment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-[#4156b8] hover:underline">
+                        Ver cobrança no Asaas
+                      </a>
+                    )}
                     {order.delivery_method === 'boutique' && pickupStoreOf(order)?.address && (
                       <p className="mt-2 text-xs leading-5 text-[#7b8495]">{pickupStoreOf(order)?.address}</p>
                     )}

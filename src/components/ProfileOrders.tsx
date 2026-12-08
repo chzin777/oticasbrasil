@@ -18,6 +18,9 @@ interface CustomerOrder {
   total: string | number;
   created_at: string;
   tracking_code: string | null;
+  payment_status?: string;
+  installments?: number;
+  payment_url?: string | null;
   address: { pickupStore?: { label?: string; address?: string } } | null;
   items: OrderLine[];
 }
@@ -284,6 +287,26 @@ export const ProfileOrders: React.FC = () => {
             </header>
 
             <OrderTimeline order={order} />
+
+            {order.payment_url && order.status !== 'canceled' && ['pending', 'partially_paid', 'overdue'].includes(order.payment_status || '') && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f0f2ff] px-3 py-2.5">
+                <span className="text-xs text-[#4b5563] min-w-0 break-words">
+                  {order.payment_status === 'overdue'
+                    ? 'O pagamento venceu. Abra a cobrança para ver as opções.'
+                    : order.payment_status === 'partially_paid'
+                      ? `Parcelamento em ${order.installments}x em andamento.`
+                      : 'Pagamento pendente.'}
+                </span>
+                <a
+                  href={order.payment_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 rounded-full bg-[#061748] px-4 py-2 text-xs font-bold text-white hover:brightness-125"
+                >
+                  {order.payment_status === 'partially_paid' ? 'Ver cobrança' : 'Pagar agora'}
+                </a>
+              </div>
+            )}
 
             {pickup && store?.address && order.status !== 'canceled' && (
               <p className="text-xs text-[#4b5563] bg-[#f9fafb] rounded-lg px-3 py-2 break-words">

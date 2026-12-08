@@ -12,7 +12,7 @@ const ROLE_SLUG = (name) =>
   name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'cargo';
 
 const ORDER_STATUSES = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed', 'canceled'];
-const PAYMENT_STATUSES = ['demo_unpaid', 'paid', 'refunded'];
+const PAYMENT_STATUSES = ['demo_unpaid', 'pending', 'partially_paid', 'paid', 'overdue', 'refunded'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -716,6 +716,7 @@ export const registerAdminRoutes = (app, deps) => {
       const { rows } = await pool.query(
         `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
                 o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.tracking_code, o.created_at,
+                o.installments, o.payment_url,
                 c.email, c.name, c.phone,
                 COALESCE(json_agg(json_build_object(
                   'productId', i.product_id,

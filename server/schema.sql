@@ -284,3 +284,10 @@ CREATE TABLE IF NOT EXISTS product_reviews (
 
 CREATE UNIQUE INDEX IF NOT EXISTS product_reviews_customer_product_idx ON product_reviews (customer_id, product_id);
 CREATE INDEX IF NOT EXISTS product_reviews_approved_idx ON product_reviews (product_id, created_at DESC) WHERE status = 'approved';
+
+-- Pagamento via Asaas
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS asaas_customer_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS installments INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_payment_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_installment_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url TEXT;

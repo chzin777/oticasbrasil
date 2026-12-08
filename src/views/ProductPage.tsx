@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
-import { useStoreSettings } from '../lib/storeSettings';
+import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
@@ -55,6 +55,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
   const navigate = useNavigate();
   const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
+  const cardPlan = useCardInstallmentPlan();
   // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
   const similarProducts = useMemo(() => CATALOG_PRODUCTS.filter(
     (p) => p.active === true && p.brand === product.brand && p.id !== product.id
@@ -129,6 +130,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // O site vende só armações e óculos de sol: sem escolha de lente nem acréscimo no preço
   const totalPrice = product.price;
   const pixPrice = totalPrice * (1 - pixDiscountPercent / 100);
+  const totalPlan = cardPlan(totalPrice);
   // Produtos do ERP chegam com "N/A" nos campos técnicos: não exibe valores vazios
   const hasValue = (value?: string) => !!value && value.trim() !== '' && value.trim().toUpperCase() !== 'N/A';
   const calibreOptions = (product.availableCalibres || []).filter(hasValue);
@@ -410,7 +412,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => {
                     const original = simProduct.originalPrice || simProduct.price;
                     const simPixPrice = simProduct.price * (1 - pixDiscountPercent / 100);
-                    const installment = (simProduct.price / 10).toFixed(2).replace('.', ',');
+                    const plan = cardPlan(simProduct.price);
                     const freeShipping = false;
                     return (
                       <div
@@ -454,9 +456,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                               <span className="text-lg font-black text-[#061748]">R$ {simPixPrice.toFixed(2).replace('.', ',')}</span>
                               <span className="text-[10px] text-[#45464f]">à vista no PIX</span>
                             </div>
-                            <p className="text-[11px] text-[#4156b8] font-semibold">
-                              ou 10x de R$ {installment} sem juros
-                            </p>
+                            {plan && (
+                              <p className="text-[11px] text-[#4156b8] font-semibold">
+                                ou {plan.count}x de R$ {plan.value} sem juros
+                              </p>
+                            )}
                             <div className="flex gap-2 pt-2">
                               <button
                                 type="button"
@@ -531,7 +535,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 )}
               </div>
               <p className="text-xs text-[#45464f]">
-                ou <strong className="text-[#061748]">10x de R$ {(totalPrice / 10).toFixed(2).replace('.', ',')}</strong> sem juros
+                {totalPlan
+                  ? <>ou <strong className="text-[#061748]">{totalPlan.count}x de R$ {totalPlan.value}</strong> sem juros</>
+                  : 'no cartão'}
                 <span className="text-[#9ca3af]"> · R$ {totalPrice.toFixed(2).replace('.', ',')}</span>
               </p>
             </div>
@@ -646,7 +652,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       >
         <div className="flex flex-col leading-tight min-w-0">
           <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
-          <span className="text-[10px] text-[#767680] truncate">no Pix · ou 10x de R$ {(totalPrice / 10).toFixed(2).replace('.', ',')}</span>
+          <span className="text-[10px] text-[#767680] truncate">no Pix{totalPlan ? ` · ou ${totalPlan.count}x de R$ ${totalPlan.value}` : ''}</span>
         </div>
         {outOfStock ? (
           <a

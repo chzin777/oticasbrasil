@@ -100,7 +100,10 @@ const orderStatusLabels: Record<string, string> = {
 
 const paymentStatusLabels: Record<string, string> = {
   demo_unpaid: 'Demonstrativo (não cobrado)',
+  pending: 'Aguardando pagamento',
+  partially_paid: 'Pago parcialmente',
   paid: 'Pago',
+  overdue: 'Vencido',
   refunded: 'Reembolsado',
 };
 

@@ -1,0 +1,153 @@
+import { timingSafeEqual } from 'node:crypto';
+
+/* Integração com o Asaas: cobrança hospedada (Pix, boleto e cartão são pagos na página segura do Asaas,
+   então nenhum dado de cartão passa pela loja) e webhook que atualiza o pagamento do pedido. */
+
+const apiUrl = (process.env.ASAAS_API_URL || 'https://api.asaas.com/v3').replace(/\/+$/, '');
+const apiKey = process.env.ASAAS_API_KEY || '';
+const webhookToken = process.env.ASAAS_WEBHOOK_TOKEN || '';
+
+export const asaasConfigured = Boolean(apiKey);
+export const asaasWebhookConfigured = Boolean(webhookToken);
+
+export class AsaasError extends Error {}
+
+const billingTypes = { pix: 'PIX', card: 'CREDIT_CARD', boleto: 'BOLETO' };
+const PAID_STATUSES = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
+
+const request = async (method, resource, body) => {
+  let response;
+  try {
+    response = await fetch(`${apiUrl}${resource}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'oticas-brasil-loja',
+        access_token: apiKey,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    console.error(`[asaas] ${method} ${resource} sem resposta:`, error.message);
+    throw new AsaasError('O serviço de pagamento não respondeu. Tente novamente em instantes.');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const description = Array.isArray(data?.errors) ? data.errors.map((item) => item.description).filter(Boolean).join(' ') : '';
+    console.error(`[asaas] ${method} ${resource} HTTP ${response.status}:`, description || JSON.stringify(data).slice(0, 300));
+    throw new AsaasError(description || 'O serviço de pagamento recusou a cobrança. Tente novamente.');
+  }
+  return data;
+};
+
+/* Data de hoje + N dias no fuso de São Paulo, no formato AAAA-MM-DD */
+const dueDateIn = (days) => {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+/* Cliente do Asaas: reaproveita o id salvo, depois procura pelo CPF e só então cadastra */
+export const ensureAsaasCustomer = async (queryable, customer) => {
+  if (customer.asaas_customer_id) return customer.asaas_customer_id;
+  const cpf = String(customer.cpf || '').replace(/\D/g, '');
+  const found = await request('GET', `/customers?cpfCnpj=${cpf}&limit=1`);
+  let asaasId = found?.data?.find((item) => !item.deleted)?.id;
+  if (!asaasId) {
+    const address = customer.address || {};
+    const created = await request('POST', '/customers', {
+      name: customer.name,
+      cpfCnpj: cpf,
+      email: customer.email || undefined,
+      mobilePhone: String(customer.phone || '').replace(/\D/g, '') || undefined,
+      postalCode: String(address.cep || '').replace(/\D/g, '') || undefined,
+      address: address.street || undefined,
+      addressNumber: address.number || undefined,
+      complement: address.complement || undefined,
+      province: address.neighborhood || undefined,
+      externalReference: customer.id,
+    });
+    asaasId = created.id;
+  }
+  await queryable.query('UPDATE customers SET asaas_customer_id = $1 WHERE id = $2', [asaasId, customer.id]);
+  return asaasId;
+};
+
+/* Cria a cobrança do pedido; parcelado vira um parcelamento do Asaas (cartão ou carnê de boletos) */
+export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMethod, total, installments, boletoDueDays }) => {
+  const body = {
+    customer: asaasCustomerId,
+    billingType: billingTypes[paymentMethod],
+    dueDate: dueDateIn(paymentMethod === 'boleto' ? boletoDueDays : 1),
+    description: `Pedido #${orderId.slice(0, 8).toUpperCase()} - Óticas Brasil`,
+    externalReference: orderId,
+  };
+  if (installments > 1) {
+    body.installmentCount = installments;
+    body.totalValue = total;
+  } else {
+    body.value = total;
+  }
+  const payment = await request('POST', '/payments', body);
+  return { paymentId: payment.id, installmentId: payment.installment || null, invoiceUrl: payment.invoiceUrl || null };
+};
+
+const safeEqual = (a, b) => {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+/* Situação do pagamento do pedido a partir do evento do Asaas (null = evento sem efeito) */
+const paymentStatusFor = async (event, payment, order) => {
+  if (['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'].includes(event)) {
+    if (order.installments > 1 && order.payment_method === 'boleto' && payment.installment) {
+      const list = await request('GET', `/payments?installment=${encodeURIComponent(payment.installment)}&limit=100`);
+      const parcels = Array.isArray(list?.data) ? list.data.filter((item) => !item.deleted) : [];
+      const allPaid = parcels.length >= order.installments && parcels.every((item) => PAID_STATUSES.includes(item.status));
+      return allPaid ? 'paid' : 'partially_paid';
+    }
+    return 'paid';
+  }
+  if (event === 'PAYMENT_OVERDUE') return ['pending', 'partially_paid'].includes(order.payment_status) ? 'overdue' : null;
+  if (['PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED'].includes(event)) return 'refunded';
+  return null;
+};
+
+export const registerAsaasWebhook = (app, { pool, onOrderChanged }) => {
+  app.post('/api/payments/asaas/webhook', async (req, res) => {
+    if (!webhookToken) return res.status(503).json({ error: 'Webhook não configurado.' });
+    if (!safeEqual(req.headers['asaas-access-token'] || '', webhookToken)) return res.status(401).json({ error: 'Não autorizado.' });
+    const { event, payment } = req.body || {};
+    const orderId = String(payment?.externalReference || '');
+    // O Asaas pausa a fila quando recebe erro: evento que não é de pedido da loja só é confirmado
+    if (!event || !payment || !/^[0-9a-f-]{36}$/i.test(orderId)) return res.json({ received: true });
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, status, payment_status, payment_method, installments, asaas_payment_id, asaas_installment_id
+         FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      const order = rows[0];
+      const belongs = order && (order.asaas_payment_id === payment.id || (order.asaas_installment_id && order.asaas_installment_id === payment.installment));
+      if (!belongs) return res.json({ received: true });
+
+      const paymentStatus = await paymentStatusFor(event, payment, order);
+      if (!paymentStatus || paymentStatus === order.payment_status) return res.json({ received: true });
+      // Primeiro pagamento confirmado libera o pedido para a produção
+      const confirmsOrder = ['paid', 'partially_paid'].includes(paymentStatus) && order.status === 'awaiting_payment';
+      await pool.query(
+        `UPDATE orders SET payment_status = $1, status = $2, updated_at = NOW() WHERE id = $3`,
+        [paymentStatus, confirmsOrder ? 'payment_confirmed' : order.status, order.id],
+      );
+      console.info(`[asaas] pedido ${order.id}: ${event} -> ${paymentStatus}`);
+      await onOrderChanged(order.id).catch((error) => console.error('[asaas] falha ao sincronizar pedido:', error.message));
+      res.json({ received: true });
+    } catch (error) {
+      console.error('[asaas] falha ao processar webhook:', error.message);
+      res.status(500).json({ error: 'Falha ao processar o evento.' });
+    }
+  });
+};

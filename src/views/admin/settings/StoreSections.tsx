@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../../components/ToastContext';
-import { StoreSettings } from '../../../lib/storeSettings';
+import { InstallmentRules, StoreSettings } from '../../../lib/storeSettings';
 import { Card, Field, ghostBtn, inputCls, primaryBtn } from '../ui';
 import { ConfirmDialog, Toggle } from '../controls';
 
@@ -60,6 +60,48 @@ export const StoreInfoSection: React.FC<SectionProps> = ({ settings, saving, onS
   );
 };
 
+/* Regras de parcelamento do cartão e do boleto */
+const InstallmentRulesFields: React.FC<{
+  rules: InstallmentRules;
+  maxLimit: number;
+  onChange: (rules: Partial<InstallmentRules>) => void;
+  children?: React.ReactNode;
+}> = ({ rules, maxLimit, onChange, children }) => (
+  <div className="grid gap-3 pl-1 sm:grid-cols-2 lg:grid-cols-4">
+    <Field label="Máximo de parcelas" hint={`De 1 a ${maxLimit}. Use 1 para só à vista.`}>
+      <input
+        type="number"
+        min={1}
+        max={maxLimit}
+        className={inputCls}
+        value={rules.maxInstallments}
+        onChange={(e) => onChange({ maxInstallments: Number(e.target.value) })}
+      />
+    </Field>
+    <Field label="Parcela mínima (R$)" hint="Nenhuma parcela fica abaixo disso (mín. R$ 5).">
+      <input
+        type="number"
+        min={5}
+        step={1}
+        className={inputCls}
+        value={rules.minInstallmentValue}
+        onChange={(e) => onChange({ minInstallmentValue: Number(e.target.value) })}
+      />
+    </Field>
+    <Field label="Parcelar a partir de (R$)" hint="Pedidos abaixo desse valor só à vista. Use 0 para sempre.">
+      <input
+        type="number"
+        min={0}
+        step={1}
+        className={inputCls}
+        value={rules.minOrderValue}
+        onChange={(e) => onChange({ minOrderValue: Number(e.target.value) })}
+      />
+    </Field>
+    {children}
+  </div>
+);
+
 export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSave }) => {
   const toast = useToast();
   const source = useMemo(() => ({ payment: settings.payment, delivery: settings.delivery }), [settings.payment, settings.delivery]);
@@ -105,30 +147,41 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
           )}
           <Toggle
             label="Cartão de crédito"
-            description="Pagamento parcelado."
+            description="Pagamento à vista ou parcelado, na página segura do Asaas."
             checked={payment.card.enabled}
             onChange={(enabled) => setDraft({ ...draft, payment: { ...payment, card: { ...payment.card, enabled } } })}
           />
           {payment.card.enabled && (
-            <div className="max-w-xs pl-1">
-              <Field label="Máximo de parcelas" hint="De 1 a 12 parcelas.">
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  className={inputCls}
-                  value={payment.card.maxInstallments}
-                  onChange={(e) => setDraft({ ...draft, payment: { ...payment, card: { ...payment.card, maxInstallments: Number(e.target.value) } } })}
-                />
-              </Field>
-            </div>
+            <InstallmentRulesFields
+              maxLimit={21}
+              rules={payment.card}
+              onChange={(rules) => setDraft({ ...draft, payment: { ...payment, card: { ...payment.card, ...rules } } })}
+            />
           )}
           <Toggle
             label="Boleto"
-            description="Pagamento por boleto bancário."
+            description="Pagamento por boleto bancário. Parcelado vira um carnê de boletos mensais."
             checked={payment.boleto.enabled}
-            onChange={(enabled) => setDraft({ ...draft, payment: { ...payment, boleto: { enabled } } })}
+            onChange={(enabled) => setDraft({ ...draft, payment: { ...payment, boleto: { ...payment.boleto, enabled } } })}
           />
+          {payment.boleto.enabled && (
+            <InstallmentRulesFields
+              maxLimit={12}
+              rules={payment.boleto}
+              onChange={(rules) => setDraft({ ...draft, payment: { ...payment, boleto: { ...payment.boleto, ...rules } } })}
+            >
+              <Field label="Vencimento do boleto (dias)" hint="Dias após o pedido para vencer o 1º boleto (1 a 30).">
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  className={inputCls}
+                  value={payment.boleto.dueDays}
+                  onChange={(e) => setDraft({ ...draft, payment: { ...payment, boleto: { ...payment.boleto, dueDays: Number(e.target.value) } } })}
+                />
+              </Field>
+            </InstallmentRulesFields>
+          )}
         </div>
       </Card>
       <Card title="Formas de entrega" subtitle="Defina como o cliente recebe o pedido.">

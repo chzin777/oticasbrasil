@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
+import { useCardInstallmentPlan } from '../lib/storeSettings';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -26,6 +27,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
+  const cardPlan = useCardInstallmentPlan();
 
   useEffect(() => {
     const track = trackRef.current;
@@ -128,7 +130,9 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
                     <span className="text-xl font-black text-[#061748]">R$ {brl(pixPrice)}</span>
                     <span className="text-[11px] text-[#45464f]">à vista no PIX</span>
                   </div>
-                  <p className="text-xs text-[#4156b8] font-semibold">ou 10x de R$ {brl(product.price / 10)} sem juros</p>
+                  {cardPlan(product.price) && (
+                    <p className="text-xs text-[#4156b8] font-semibold">ou {cardPlan(product.price)?.count}x de R$ {cardPlan(product.price)?.value} sem juros</p>
+                  )}
                   <div className="flex gap-2 pt-3">
                     <button
                       type="button"

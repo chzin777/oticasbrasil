@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
+import { useCardInstallmentPlan } from '../lib/storeSettings';
 
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 
 export const WishlistPage: React.FC = () => {
   const navigate = useNavigate();
   const { ids, remove, clear } = useWishlist();
+  const cardPlan = useCardInstallmentPlan();
   const [query, setQuery] = useState('');
   const saved = ids
     .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
@@ -100,7 +102,9 @@ export const WishlistPage: React.FC = () => {
                 <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{prod.brand}</p>
                 <h3 className="text-sm font-bold text-[#061748] mb-2 truncate">{prod.name}</h3>
                 <p className="mt-auto text-lg font-black text-[#061748]">{fmt(prod.price)}</p>
-                <p className="text-[11px] text-[#4156b8] font-semibold">ou 10x de {fmt(prod.price / 10)} sem juros</p>
+                {cardPlan(prod.price) && (
+                  <p className="text-[11px] text-[#4156b8] font-semibold">ou {cardPlan(prod.price)?.count}x de R$ {cardPlan(prod.price)?.value} sem juros</p>
+                )}
               </div>
             </div>
           ))}

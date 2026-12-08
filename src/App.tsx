@@ -32,7 +32,7 @@ import { CepModal } from './components/CepModal';
 import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { SpecialistChat } from './components/SpecialistChat';
-import { useStoreSettings } from './lib/storeSettings';
+import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
 import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts } from './lib/siteStore';
 import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
@@ -179,6 +179,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [pickupStoreId, setPickupStoreId] = useState<string | null>(null);
   const [prescription, setPrescription] = useState<PrescriptionData>(INITIAL_PRESCRIPTION);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
+  const [installments, setInstallments] = useState(1);
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [items, setItems] = useState<OrderItem[]>([]);
 
   // Mantém a seleção válida quando a loja desativa uma forma de pagamento ou entrega
@@ -499,6 +501,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (settings.payment.pix.discountPercent / 100) : 0;
   const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount;
+  // Parcelas válidas para a forma e o valor atuais (o servidor confere de novo)
+  const allowedInstallments = paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterDiscounts, settings.payment[paymentMethod]);
+  const chosenInstallments = Math.min(Math.max(1, installments), allowedInstallments);
 
   // Handlers
   const handleUpdateCustomer = (updated: Partial<CustomerData>) => {
@@ -550,6 +555,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           deliveryMethod,
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
+          installments: chosenInstallments,
           couponCode: appliedCoupon,
           couponDiscount,
           policyId: appliedPolicyId,
@@ -568,38 +574,16 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             oeAxis: prescription.oeAxis,
             dnp: prescription.dnp,
           },
-          // Asaas integration placeholder - billing data ready for gateway
-          billing: {
-            customer: {
-              name: customer.name,
-              email: customer.email,
-              cpf: customer.cpf.replace(/\D/g, ''),
-              phone: customer.phone.replace(/\D/g, ''),
-            },
-            address: deliveryMethod === 'sedex' ? {
-              street: address.street,
-              number: address.number,
-              complement: address.complement,
-              neighborhood: address.neighborhood,
-              city: address.city,
-              state: address.state,
-              cep: address.cep.replace(/\D/g, ''),
-            } : undefined,
-          },
         }),
       });
-      const orderResult = await orderResponse.json() as { order?: { id: string; asaasPaymentUrl?: string }; error?: string };
+      const orderResult = await orderResponse.json() as { order?: { id: string; paymentUrl?: string | null }; error?: string };
       if (!orderResponse.ok || !orderResult.order) {
         throw new Error(orderResult.error || 'Não foi possível registrar o pedido.');
       }
 
-      // If Asaas returns a payment URL (future integration), redirect to it
-      if (orderResult.order.asaasPaymentUrl) {
-        window.location.href = orderResult.order.asaasPaymentUrl;
-        return;
-      }
-
       invalidateCustomerStatus();
+      // A cobrança do Asaas abre pelo botão "Pagar agora" do modal (pop-up automático seria bloqueado)
+      setPaymentUrl(orderResult.order.paymentUrl || null);
       setOrderId(orderResult.order.id);
       setIsSubmitting(false);
       setIsSuccessModalOpen(true);
@@ -854,6 +838,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onUpdatePrescription={handleUpdatePrescription}
               paymentMethod={paymentMethod}
               onSelectPaymentMethod={setPaymentMethod}
+              installments={installments}
+              onSelectInstallments={setInstallments}
               items={items}
               appliedCoupon={appliedCoupon}
               onApplyCoupon={handleApplyCoupon}
@@ -910,9 +896,12 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onClose={() => {
           setIsSuccessModalOpen(false);
           setOrderId(null);
+          setPaymentUrl(null);
           setItems([]);
         }}
         orderId={orderId}
+        paymentUrl={paymentUrl}
+        installments={chosenInstallments}
         customer={customer}
         address={address}
         items={items}

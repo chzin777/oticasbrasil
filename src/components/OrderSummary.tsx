@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
-import { useStoreSettings } from '../lib/storeSettings';
+import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
 
 const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
@@ -45,7 +45,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const totalAutomaticDiscount = couponDiscount + policyDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const { payment } = useStoreSettings();
-  const installmentsMax = payment.card.maxInstallments;
+  const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts, payment.card);
 
   const pixDiscount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (payment.pix.discountPercent / 100) : 0;
   const finalTotal = baseSubtotalAfterDiscounts - pixDiscount;

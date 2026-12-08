@@ -5,7 +5,7 @@ import { WishlistButton } from '../components/WishlistContext';
 import { CompareButton } from '../components/CompareContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
-import { useStoreSettings } from '../lib/storeSettings';
+import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 
 interface SunglassesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
@@ -48,6 +48,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
   const storeVersion = useSiteData();
   const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts();
   const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
+  const cardPlan = useCardInstallmentPlan();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -312,7 +313,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
                     {(() => {
                       const original = prod.originalPrice || prod.price;
                       const pixPrice = prod.price * (1 - pixDiscountPercent / 100);
-                      const installment = (prod.price / 10).toFixed(2).replace('.', ',');
+                      const plan = cardPlan(prod.price);
                       const freeShipping = false;
                       const discountPercent = original > prod.price ? Math.round(((original - prod.price) / original) * 100) : 0;
                       return (
@@ -352,9 +353,11 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
                                 <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
                                 <span className="text-[10px] text-[#45464f]">à vista no PIX</span>
                               </div>
-                              <p className="text-[11px] text-[#4156b8] font-semibold">
-                                ou 10x de R$ {installment} sem juros
-                              </p>
+                              {plan && (
+                                <p className="text-[11px] text-[#4156b8] font-semibold">
+                                  ou {plan.count}x de R$ {plan.value} sem juros
+                                </p>
+                              )}
                               <div className="flex gap-2 pt-2">
                                 <button
                                   type="button"

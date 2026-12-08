@@ -10,7 +10,8 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, maxInstallmentsFor } from './settings.js';
+import { AsaasError, asaasConfigured, createAsaasCharge, ensureAsaasCustomer, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import {
   enqueueIntegrationEvent,
@@ -1332,6 +1333,8 @@ app.post('/api/auth/password', requireSameOrigin, requireCustomer, limitAttempts
   }
 });
 
+registerAsaasWebhook(app, { pool, onOrderChanged: (orderId) => enqueueOrder(pool, orderId) });
+
 const { requireAdmin } = registerAdminRoutes(app, {
   pool,
   jsonError,
@@ -1459,7 +1462,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
 
     const { rows: customerRows } = await pool.query(
-      'SELECT name, cpf, phone FROM customers WHERE id = $1',
+      'SELECT id, name, cpf, phone, email, address, asaas_customer_id FROM customers WHERE id = $1',
       [req.session.id],
     );
     if (
@@ -1621,11 +1624,24 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     discount = Math.round(discount * 100) / 100;
     const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
 
+    // Parcelas: o servidor confere contra as regras do painel (máximo, parcela mínima e valor mínimo do pedido)
+    const installmentRules = paymentMethod === 'pix' ? null : settings.payment[paymentMethod];
+    const allowedInstallments = maxInstallmentsFor(total, installmentRules);
+    const installments = req.body?.installments === undefined ? 1 : Number(req.body.installments);
+    if (!Number.isInteger(installments) || installments < 1 || installments > allowedInstallments) {
+      return jsonError(res, 400, allowedInstallments > 1
+        ? `Escolha entre 1 e ${allowedInstallments} parcelas para este pedido.`
+        : 'Este pedido não pode ser parcelado nesta forma de pagamento.');
+    }
+    if (asaasConfigured && total < 5) {
+      return jsonError(res, 400, 'O valor mínimo para pagamento online é R$ 5,00.');
+    }
+
     await client.query('BEGIN');
     const { rows } = await client.query(
       `INSERT INTO orders
-        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total)
-       VALUES ($1, $2, 'awaiting_payment', 'demo_unpaid', $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10)
+        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
       [
         randomUUID(),
@@ -1638,6 +1654,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         subtotal,
         discount,
         total,
+        asaasConfigured ? 'pending' : 'demo_unpaid',
+        installments,
       ],
     );
     const order = rows[0];
@@ -1653,6 +1671,24 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         [order.id, item.product.id, JSON.stringify(productSnapshot), item.quantity, item.unitPrice],
       );
     }
+    // Cobrança no Asaas antes do COMMIT: se ela falhar, o pedido não fica registrado sem cobrança
+    let paymentUrl = null;
+    if (asaasConfigured) {
+      const asaasCustomerId = await ensureAsaasCustomer(client, { ...customerRows[0], address: safeAddress.pickupStore ? customerRows[0].address || {} : safeAddress });
+      const charge = await createAsaasCharge({
+        asaasCustomerId,
+        orderId: order.id,
+        paymentMethod,
+        total,
+        installments,
+        boletoDueDays: settings.payment.boleto.dueDays,
+      });
+      paymentUrl = charge.invoiceUrl;
+      await client.query(
+        'UPDATE orders SET asaas_payment_id = $1, asaas_installment_id = $2, payment_url = $3 WHERE id = $4',
+        [charge.paymentId, charge.installmentId, paymentUrl, order.id],
+      );
+    }
     await enqueueOrder(client, order.id);
     await client.query('COMMIT');
     res.status(201).json({
@@ -1666,11 +1702,14 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         discount: Number(order.discount),
         total: Number(order.total),
         createdAt: order.created_at,
-        paymentDemo: true,
+        installments,
+        paymentUrl,
+        paymentDemo: !asaasConfigured,
       },
     });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
+    if (error instanceof AsaasError) return jsonError(res, 502, `Não foi possível gerar a cobrança. ${error.message}`);
     next(error);
   } finally {
     client.release();
@@ -1682,6 +1721,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
               o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
+              o.installments, o.payment_url,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
                 'product', i.product_snapshot,

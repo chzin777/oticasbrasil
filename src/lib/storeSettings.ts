@@ -1,5 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
+export interface InstallmentRules {
+  maxInstallments: number;
+  minInstallmentValue: number;
+  minOrderValue: number;
+}
+
+/* Quantas parcelas o valor permite (espelha maxInstallmentsFor em server/settings.js) */
+export const maxInstallmentsFor = (total: number, rules: InstallmentRules) => {
+  if (!Number.isFinite(total) || total <= 0 || total < rules.minOrderValue) return 1;
+  return Math.max(1, Math.min(rules.maxInstallments, Math.floor(total / rules.minInstallmentValue)));
+};
+
 export interface StoreSettings {
   store: {
     name: string;
@@ -14,8 +26,8 @@ export interface StoreSettings {
   };
   payment: {
     pix: { enabled: boolean; discountPercent: number };
-    card: { enabled: boolean; maxInstallments: number };
-    boleto: { enabled: boolean };
+    card: InstallmentRules & { enabled: boolean };
+    boleto: InstallmentRules & { enabled: boolean; dueDays: number };
   };
   delivery: { homeEnabled: boolean; pickupEnabled: boolean };
   maintenance: { enabled: boolean; message: string };
@@ -36,8 +48,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   },
   payment: {
     pix: { enabled: true, discountPercent: 5 },
-    card: { enabled: true, maxInstallments: 10 },
-    boleto: { enabled: true },
+    card: { enabled: true, maxInstallments: 10, minInstallmentValue: 50, minOrderValue: 0 },
+    boleto: { enabled: true, maxInstallments: 1, minInstallmentValue: 50, minOrderValue: 0, dueDays: 3 },
   },
   delivery: { homeEnabled: true, pickupEnabled: true },
   maintenance: {
@@ -87,3 +99,12 @@ const subscribe = (listener: () => void) => {
 };
 
 export const useStoreSettings = () => useSyncExternalStore(subscribe, () => current);
+
+/* Parcelamento no cartão exibido nas vitrines: null quando o preço não pode ser parcelado */
+export const useCardInstallmentPlan = () => {
+  const { card } = useStoreSettings().payment;
+  return (price: number) => {
+    const count = card.enabled ? maxInstallmentsFor(price, card) : 1;
+    return count > 1 ? { count, value: (price / count).toFixed(2).replace('.', ',') } : null;
+  };
+};
