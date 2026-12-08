@@ -134,6 +134,20 @@ export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMetho
   };
 };
 
+/* Desfaz a cobrança quando o pedido não pôde ser gravado: cancela a pendente e estorna o cartão já aprovado */
+export const cancelAsaasCharge = async ({ paymentId, installmentId, approved }) => {
+  try {
+    if (approved) {
+      await request('POST', installmentId ? `/installments/${encodeURIComponent(installmentId)}/refund` : `/payments/${encodeURIComponent(paymentId)}/refund`, {});
+    } else {
+      await request('DELETE', installmentId ? `/installments/${encodeURIComponent(installmentId)}` : `/payments/${encodeURIComponent(paymentId)}`);
+    }
+    console.warn(`[asaas] cobrança ${paymentId} desfeita porque o pedido não foi gravado.`);
+  } catch (error) {
+    console.error(`[asaas] ATENÇÃO: não foi possível desfazer a cobrança ${paymentId}; cancele no painel do Asaas.`, error.message);
+  }
+};
+
 /* Pix vencido sem pagamento: nova validade de 1 dia para gerar outro QR Code */
 export const renewPixPayment = async (paymentId) => {
   await request('PUT', `/payments/${encodeURIComponent(paymentId)}`, { dueDate: dueDateIn(1) });

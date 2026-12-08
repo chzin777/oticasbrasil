@@ -11,7 +11,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor } from './settings.js';
-import { AsaasError, asaasConfigured, createAsaasCharge, ensureAsaasCustomer, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
+import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import {
@@ -277,7 +277,7 @@ const enqueueOrder = async (queryable, orderId) => {
                 'name', i.product_snapshot->>'name',
                 'image', CASE WHEN i.product_snapshot->>'image' LIKE 'data:%' THEN '' ELSE i.product_snapshot->>'image' END,
                 'category', i.product_snapshot->>'category',
-                'selectedOptions', COALESCE(i.product_snapshot->'selectedOptions', '{}'::json)
+                'selectedOptions', COALESCE(i.product_snapshot->'selectedOptions', '{}'::jsonb)
               ),
               'quantity', i.quantity,
               'unitPrice', i.unit_price
@@ -1454,6 +1454,7 @@ app.put('/api/cart', requireSameOrigin, requireCustomer, async (req, res, next) 
 
 app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, next) => {
   const client = await pool.connect().catch(next);
+  let createdCharge = null;
   if (!client) return;
   try {
     const { items, address, deliveryMethod, paymentMethod, prescription, couponCode } = req.body || {};
@@ -1745,6 +1746,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         },
         remoteIp: clientIp(req),
       });
+      createdCharge = charge;
       paymentUrl = charge.paymentUrl;
       if (charge.approved) {
         paymentStatus = 'paid';
@@ -1781,6 +1783,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
     await enqueueOrder(client, order.id);
     await client.query('COMMIT');
+    createdCharge = null;
     res.status(201).json({
       order: {
         id: order.id,
@@ -1801,6 +1804,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
+    // O pedido não foi gravado: a cobrança já criada no Asaas não pode ficar para o cliente
+    if (createdCharge) await cancelAsaasCharge(createdCharge);
     if (error instanceof AsaasError) {
       return req.body?.paymentMethod === 'card'
         ? jsonError(res, 402, `Pagamento não aprovado. ${error.message}`)
