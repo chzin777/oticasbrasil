@@ -451,6 +451,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 }}
               />
             </Field>
+            {p.erpOfferPrice != null && p.erpOfferPrice > 0 && (
+              <Field label="Preço Oferta VM7 (só consulta)" hint="Não é usado na loja: o preço de venda é sempre o Preço" className="col-span-1 md:col-span-3">
+                <input className={inputCls} disabled value={fmtBRL(p.erpOfferPrice)} />
+              </Field>
+            )}
             <Field label="Custo (R$)" className="col-span-1 md:col-span-3">
               <input type="number" min={0} step="0.01" className={inputCls} placeholder="Custo unitário" value={p.cost ?? ''} onChange={(e) => set('cost', e.target.value === '' ? undefined : num(e.target.value))} />
             </Field>
@@ -1444,6 +1449,11 @@ export const ProductsTab: React.FC = () => {
                       <span className="font-bold text-[#061748]">{fmtBRL(p.price)}</span>
                       {discount > 0 && (
                         <span className="ml-2 text-[10px] font-black bg-[#C4D600] text-[#061748] px-2 py-0.5 rounded-full">-{discount}%</span>
+                      )}
+                      {p.erpOfferPrice != null && p.erpOfferPrice > 0 && (
+                        <span className="block text-[11px] text-[#767680]" title="Preço Oferta do VM7: só informativo, a loja sempre usa o Preço">
+                          Oferta VM7: {fmtBRL(p.erpOfferPrice)}
+                        </span>
                       )}
                     </td>
                   </tr>

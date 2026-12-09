@@ -11,6 +11,8 @@ interface OracleProduct {
   LOJA: string;
   UNEM_NOME: string;
   PRC_VENDA_ATUAL: number;
+  /** Preço Oferta do VM7: só para exibir no painel, nunca como preço de venda */
+  PRC_OFERTA?: number | null;
   CUSTO_ULT_ENT: number;
   CUSTO_MD: number;
   MARKUP: number;
@@ -80,6 +82,7 @@ function mapOracleToEyewear(item: OracleProduct): EyewearProduct {
     subcategory: item.SUBCATEGORIA?.trim() || undefined,
     brand,
     price: Number(item.PRC_VENDA_ATUAL) || 0,
+    erpOfferPrice: Number(item.PRC_OFERTA) > 0 ? Number(item.PRC_OFERTA) : undefined,
     cost: Number(item.CUSTO_ULT_ENT) || undefined,
     stock: Number(item.QTDE_EST_DISP) || 0,
     originalPrice: undefined,

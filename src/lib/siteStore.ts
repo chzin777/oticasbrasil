@@ -724,7 +724,7 @@ const withOverride = (p: EyewearProduct): EyewearProduct => {
   const override = data.overrides[p.id];
   if (!override) return p;
   if (p.stockByStore === undefined) return override;
-  return { ...override, stock: p.stock, stockByStore: p.stockByStore };
+  return { ...override, stock: p.stock, stockByStore: p.stockByStore, erpOfferPrice: p.erpOfferPrice };
 };
 
 /* Aplica os dados salvos — sem fallback para mocks; catálogo vazio até API responder */

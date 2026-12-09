@@ -74,6 +74,8 @@ export interface EyewearProduct {
   /** Estoque disponível em cada loja (vindo do ERP). `stock` é a soma de todas. */
   stockByStore?: ProductStoreStock[];
   originalPrice?: number;
+  /** "Preço Oferta" do VM7: só informativo no painel; a loja nunca usa (o preço é sempre o "Preço" do VM7) */
+  erpOfferPrice?: number;
   rating: number;
   reviewCount: number;
   image: string;
