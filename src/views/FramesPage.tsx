@@ -5,7 +5,8 @@ import { EyewearProduct } from '../types';
 import { WishlistButton } from '../components/WishlistContext';
 import { CompareButton } from '../components/CompareContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
-import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
+import { getEditableFilterOptions, getHomeLists, resolveHomeList, useSiteData, useCatalogProducts } from '../lib/siteStore';
+import { HomeShelf } from '../components/HomeShelf';
 import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 
 interface FramesPageProps {
@@ -119,6 +120,16 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   }, [filters, priceCap]);
 
   const clearFilters = () => setFilters(initialFilters);
+
+  const catalogShelves = useMemo(
+    () => (showAll
+      ? getHomeLists()
+        .filter((list) => list.active && list.placement === 'catalog')
+        .map((list) => ({ list, items: collapseVariants(resolveHomeList(list, catalogProducts)) }))
+        .filter(({ items }) => items.length > 0)
+      : []),
+    [showAll, catalogProducts, storeVersion],
+  );
 
   const handleChooseProduct = (prod: EyewearProduct) => {
     navigate(`/produto/${prod.id}`);
@@ -301,6 +312,23 @@ export const FramesPage: React.FC<FramesPageProps> = ({
 
           {/* Product Grid */}
           <main className="flex-1 min-w-0">
+            {/* Vitrines do catálogo (lugar "Página Todos os produtos" em /admin/produtos); somem ao buscar/filtrar */}
+            {showAll && !catalogLoading && !searchQuery.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
+              <div className="mb-8 flex flex-col gap-8">
+                {catalogShelves.map(({ list, items }) => (
+                  <HomeShelf
+                    key={list.id}
+                    variant="row"
+                    flush
+                    list={list}
+                    products={items}
+                    pixDiscountPercent={pixDiscountPercent}
+                    onSelectProduct={handleChooseProduct}
+                    onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
+                  />
+                ))}
+              </div>
+            )}
             {catalogLoading ? (
               <div className="flex min-h-[60vh] items-center justify-center">
                 <span className="material-symbols-outlined text-[32px] text-[#9ca3af] animate-spin">progress_activity</span>

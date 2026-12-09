@@ -206,7 +206,7 @@ export interface DiscountPolicy {
 export type HomeListSource = 'manual' | 'all' | 'discounted' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
 
 /** Onde a vitrine aparece na home: cada lugar é uma seção que pode ser reordenada no editor de páginas */
-export type HomeListPlacement = 'featured' | 'exclusive' | 'collection';
+export type HomeListPlacement = 'featured' | 'exclusive' | 'collection' | 'catalog';
 
 export interface HomeProductList {
   id: string;
@@ -218,6 +218,8 @@ export interface HomeProductList {
   limit: number;
   active: boolean;
   placement: HomeListPlacement;
+  /** Vitrines automáticas: produtos fixados numa posição (1 = primeiro); o resto preenche sozinho */
+  pins?: { productId: string; position: number }[];
 }
 
 export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
@@ -234,6 +236,7 @@ export const HOME_LIST_PLACEMENTS: { value: HomeListPlacement; label: string }[]
   { value: 'featured', label: 'Destaques (logo após o banner)' },
   { value: 'exclusive', label: 'Linha exclusiva (após "Por que escolher a gente?")' },
   { value: 'collection', label: 'Explore a coleção (fim da página)' },
+  { value: 'catalog', label: 'Página Todos os produtos (acima da lista)' },
 ];
 
 const defaultList = (list: Omit<HomeProductList, 'productIds' | 'active'>): HomeProductList => ({
@@ -330,6 +333,13 @@ const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
       limit: Math.min(40, Math.max(1, Math.round(Number(list.limit) || 20))),
       active: list.active !== false,
       placement: placements.includes(list.placement as HomeListPlacement) ? list.placement as HomeListPlacement : 'featured',
+      pins: Array.isArray(list.pins)
+        ? list.pins
+          .filter((pin): pin is { productId: string; position: number } => !!pin && typeof pin.productId === 'string' && !!pin.productId)
+          .map((pin) => ({ productId: pin.productId.slice(0, 80), position: Math.min(60, Math.max(1, Math.round(Number(pin.position) || 1))) }))
+          .filter((pin, index, all) => all.findIndex((other) => other.productId === pin.productId) === index)
+          .slice(0, 40)
+        : [],
     }];
   });
 };
@@ -803,10 +813,23 @@ export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearPr
     const byId = new Map(activeProducts.map((p) => [p.id, p]));
     return list.productIds.map((id) => byId.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, list.limit);
   }
-  return collapseVariants(activeProducts
-    .filter((p) => list.source === 'all'
-      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source)))
-    .slice(0, list.limit);
+  const byId = new Map(activeProducts.map((p) => [p.id, p]));
+  const pins = (list.pins ?? [])
+    .filter((pin) => byId.has(pin.productId))
+    .sort((a, b) => a.position - b.position);
+  const pinnedIds = new Set(pins.map((pin) => pin.productId));
+  const result = collapseVariants(activeProducts
+    .filter((p) => !pinnedIds.has(p.id) && (list.source === 'all'
+      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source))));
+  // Fixados entram na posição pedida (1 = primeiro), empurrando os automáticos; outras cores do mesmo modelo saem da lista
+  pins.forEach((pin) => {
+    const product = byId.get(pin.productId)!;
+    const group = variantKeyOf(product);
+    const withoutSiblings = group ? result.filter((p) => variantKeyOf(p) !== group) : result;
+    result.splice(0, result.length, ...withoutSiblings);
+    result.splice(Math.min(pin.position - 1, result.length), 0, product);
+  });
+  return result.slice(0, list.limit);
 };
 
 export const getEditableFilterOptions = (key: EditableFilterKey, available: string[]): string[] => {

@@ -11,6 +11,8 @@ interface HomeShelfProps {
   onGoToCheckoutWithProduct: (product: EyewearProduct) => void;
   /** section = título grande centralizado; row = fileira dentro de uma seção (título pequeno à esquerda) */
   variant?: 'section' | 'row';
+  /** Dentro de uma coluna que já tem margem (ex.: página Todos os produtos): sem padding lateral */
+  flush?: boolean;
 }
 
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
@@ -24,6 +26,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   onSelectProduct,
   onGoToCheckoutWithProduct,
   variant = 'section',
+  flush = false,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -52,7 +55,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 
   return (
     // w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos
-    <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
+    <div className={`relative z-10 w-full max-w-[1440px] mx-auto ${flush ? '' : 'px-4 sm:px-8 md:px-12'}`}>
       <div className={isRow ? 'mb-4 flex flex-wrap items-center justify-between gap-3' : 'mb-8 flex flex-col items-center text-center gap-2'}>
         {isRow ? (
           <div className="min-w-0">

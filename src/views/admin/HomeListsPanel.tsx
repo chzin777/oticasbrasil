@@ -14,6 +14,7 @@ import {
 } from '../../lib/siteStore';
 import { Field, fmtBRL, ghostBtn, inputCls, Modal, primaryBtn, STORAGE_FULL_MSG } from './ui';
 import { Toggle } from './controls';
+import { collapseVariants } from '../../lib/variants';
 
 const newListId = () => `vitrine-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -36,6 +37,16 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
     [next[index], next[target]] = [next[target], next[index]];
     return next;
   };
+
+  const moveTo = <T,>(items: T[], index: number, position: number): T[] => {
+    const target = Math.min(items.length - 1, Math.max(0, Math.round(position) - 1));
+    if (!Number.isFinite(target) || target === index) return items;
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    return next;
+  };
+  const pins = selected?.pins ?? [];
 
   const addList = () => {
     const list: HomeProductList = {
@@ -73,18 +84,18 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
   const q = search.trim().toLowerCase();
   const searchResults = selected && q
     ? activeProducts
-      .filter((p) => !selected.productIds.includes(p.id))
+      .filter((p) => !selected.productIds.includes(p.id) && !pins.some((pin) => pin.productId === p.id))
       .filter((p) => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
       .slice(0, 8)
     : [];
   const productById = new Map(products.map((p) => [p.id, p]));
-  const preview = selected ? resolveHomeList(selected, activeProducts) : [];
+  const preview = selected ? collapseVariants(resolveHomeList(selected, activeProducts)) : [];
 
   return (
-    <Modal title="Vitrines da home" onClose={onClose} wide>
+    <Modal title="Vitrines da home e do catálogo" onClose={onClose} wide>
       <div className="space-y-4">
         <p className="text-xs text-[#5b6680]">
-          Cada vitrine vira uma seção de produtos na página inicial, na ordem abaixo. Só aparecem produtos ativos; vitrines sem produtos ficam ocultas.
+          Cada vitrine vira uma seção de produtos na home ou na página Todos os produtos (escolha em "Onde aparece"), na ordem abaixo. Defina a posição de cada produto pelo número. Só aparecem produtos ativos; vitrines sem produtos ficam ocultas.
         </p>
 
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
@@ -132,7 +143,7 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                     options={HOME_LIST_SOURCES.map((s) => ({ value: s.value, label: s.label }))}
                   />
                 </Field>
-                <Field label="Onde aparece na home" className="sm:col-span-2">
+                <Field label="Onde aparece" className="sm:col-span-2">
                   <CustomSelect
                     value={selected.placement}
                     onChange={(value) => update(selected.id, { placement: value as HomeListPlacement })}
@@ -156,7 +167,7 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
               <Toggle
                 checked={selected.active}
                 onChange={(active) => update(selected.id, { active })}
-                label="Mostrar na home"
+                label="Mostrar na loja"
                 description="Desligue para esconder a vitrine sem apagar"
               />
 
@@ -200,6 +211,16 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                       const inactive = !product || product.active !== true;
                       return (
                         <div key={id} className="flex items-center gap-2 rounded-xl border border-[#e8ebf1] bg-white px-2 py-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            max={selected.productIds.length}
+                            aria-label="Posição na vitrine"
+                            title="Posição na vitrine (1 = primeiro)"
+                            className="w-14 rounded-lg border border-[#c6c5d0] px-1.5 py-1 text-center text-sm font-bold text-[#142344]"
+                            value={index + 1}
+                            onChange={(e) => e.target.value && update(selected.id, { productIds: moveTo(selected.productIds, index, Number(e.target.value)) })}
+                          />
                           {product && <img src={product.image} alt="" className="h-9 w-9 rounded object-contain bg-[#f2f4f6]" />}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm text-[#24324b]">{product?.name || id}</p>
@@ -221,10 +242,83 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                 </div>
               )}
 
+              {selected.source !== 'manual' && (
+                <div className="space-y-2">
+                  <Field label="Fixar produto numa posição" hint="O produto fixado aparece na posição escolhida (1 = primeiro); o resto continua automático">
+                    <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Busque por nome, marca ou código" />
+                  </Field>
+                  {searchResults.length > 0 && (
+                    <div className="rounded-xl border border-[#e8ebf1] divide-y divide-[#eef0f5]">
+                      {searchResults.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            update(selected.id, { pins: [...pins, { productId: p.id, position: Math.min(60, pins.length + 1) }] });
+                            setSearch('');
+                          }}
+                          className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[#f4f6ff] cursor-pointer"
+                        >
+                          <img src={p.image} alt="" className="h-9 w-9 rounded object-contain bg-[#f2f4f6]" />
+                          <span className="min-w-0 flex-1 truncate text-sm text-[#24324b]">{p.name}</span>
+                          <span className="material-symbols-outlined text-[18px] text-[#4156b8]">push_pin</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {[...pins].sort((a, b) => a.position - b.position).map((pin) => {
+                    const product = productById.get(pin.productId);
+                    return (
+                      <div key={pin.productId} className="flex items-center gap-2 rounded-xl border border-[#e8ebf1] bg-white px-2 py-1.5">
+                        <span className="text-[11px] font-semibold text-[#596276]">Posição</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          aria-label="Posição na vitrine"
+                          className="w-14 rounded-lg border border-[#c6c5d0] px-1.5 py-1 text-center text-sm font-bold text-[#142344]"
+                          value={pin.position}
+                          onChange={(e) => update(selected.id, {
+                            pins: pins.map((other) => other.productId === pin.productId
+                              ? { ...other, position: Math.min(60, Math.max(1, Number(e.target.value) || 1)) }
+                              : other),
+                          })}
+                        />
+                        {product && <img src={product.image} alt="" className="h-9 w-9 rounded object-contain bg-[#f2f4f6]" />}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-[#24324b]">{product?.name || pin.productId}</p>
+                          {(!product || product.active !== true) && <p className="text-[11px] font-semibold text-amber-700">Inativo: não aparece</p>}
+                        </div>
+                        <button type="button" aria-label="Desafixar" onClick={() => update(selected.id, { pins: pins.filter((other) => other.productId !== pin.productId) })} className="rounded p-1 text-red-600 hover:bg-red-50 cursor-pointer">
+                          <span className="material-symbols-outlined text-[18px]">close</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {preview.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#596276]">Ordem na loja</p>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {preview.map((p, index) => (
+                      <div key={p.id} className="w-20 shrink-0 text-center" title={p.name}>
+                        <div className="relative">
+                          <img src={p.image} alt="" className="h-14 w-20 rounded-lg object-cover bg-[#f2f4f6]" />
+                          <span className="absolute left-1 top-1 rounded-full bg-[#061748] px-1.5 text-[10px] font-bold text-white">{index + 1}</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] text-[#596276]">{p.name}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-xl bg-[#fafbfc] border border-[#e8ebf1] px-3 py-2 text-xs text-[#5b6680]">
                 {preview.length === 0
                   ? 'Esta vitrine está vazia e não vai aparecer na home.'
-                  : `Vai aparecer na home com ${preview.length} ${preview.length === 1 ? 'produto' : 'produtos'}.`}
+                  : `Vai aparecer na loja com ${preview.length} ${preview.length === 1 ? 'produto' : 'produtos'}.`}
               </div>
 
               <div className="flex justify-end">

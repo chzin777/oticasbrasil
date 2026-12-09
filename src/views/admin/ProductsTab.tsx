@@ -1120,7 +1120,7 @@ export const ProductsTab: React.FC = () => {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" onClick={() => setHomeListsOpen(true)} className={ghostBtn}>
               <span className="material-symbols-outlined text-[18px]">view_carousel</span>
-              Vitrines da home
+              Vitrines (home e catálogo)
             </button>
             <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
               <span className="material-symbols-outlined text-[18px]">add</span>
