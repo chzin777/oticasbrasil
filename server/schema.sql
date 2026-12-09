@@ -356,3 +356,19 @@ ALTER TABLE customers ADD COLUMN IF NOT EXISTS notifications_read_at TIMESTAMPTZ
 
 -- Avisos de cobrança só pela loja (e-mail/WhatsApp): cliente no Asaas com notificationDisabled
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS asaas_notifications_off BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Hora exata em que o pagamento foi confirmado (o Asaas só informa a data), para o comprovante
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+CREATE OR REPLACE FUNCTION orders_set_paid_at() RETURNS trigger AS $$
+BEGIN
+  IF NEW.payment_status = 'paid' AND NEW.paid_at IS NULL THEN
+    NEW.paid_at := NOW();
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS orders_paid_at ON orders;
+CREATE TRIGGER orders_paid_at BEFORE INSERT OR UPDATE OF payment_status ON orders
+  FOR EACH ROW EXECUTE FUNCTION orders_set_paid_at();
+-- Pedidos já pagos no cartão: aprovados na hora da compra
+UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND payment_method = 'card' AND payment_status IN ('paid', 'refunded');

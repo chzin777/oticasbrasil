@@ -26,6 +26,7 @@ interface Receipt {
   installments: number;
   createdAt: string;
   canceledAt: string | null;
+  paidAt: string | null;
   items: ReceiptItem[];
   customer: { name: string; email: string; cpf: string };
   store: { name: string; legalName: string; cnpj: string; phone: string; email: string; address: string };
@@ -161,7 +162,9 @@ export const ReceiptPage: React.FC = () => {
         <div className="px-6 py-4 sm:px-8">
           <Row label="Pedido" value={`#${number}`} mono />
           <Row label="Data da compra" value={dateTime(receipt.createdAt)} />
-          {tx?.confirmedAt && paid && <Row label="Pagamento confirmado em" value={dateOnly(tx.confirmedAt)} />}
+          {paid && (receipt.paidAt || tx?.confirmedAt) && (
+            <Row label="Pagamento confirmado em" value={receipt.paidAt ? dateTime(receipt.paidAt) : dateOnly(tx!.confirmedAt!)} />
+          )}
           {receipt.canceledAt && <Row label="Cancelado em" value={dateTime(receipt.canceledAt)} />}
         </div>
 

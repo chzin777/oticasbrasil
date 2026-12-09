@@ -1943,7 +1943,7 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method, o.address, o.coupon_code,
-              o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at,
+              o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at, o.paid_at,
               c.name AS customer_name, c.email AS customer_email, c.cpf AS customer_cpf,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
@@ -1986,6 +1986,7 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
         installments: order.installments,
         createdAt: order.created_at,
         canceledAt: order.canceled_at,
+        paidAt: order.paid_at,
         items: order.items.map((item) => ({ ...item, unitPrice: Number(item.unitPrice) })),
         customer: {
           name: order.customer_name,
