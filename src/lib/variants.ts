@@ -114,6 +114,18 @@ export const variantsOf = (product: EyewearProduct, products: EyewearProduct[]):
   return list.sort((a, b) => variantLabelOf(a).localeCompare(variantLabelOf(b), 'pt-BR', { numeric: true }));
 };
 
+/* Cores com estoque do grupo (uma por nome), para os círculos do card; sem cor definida, o círculo usa a foto */
+const swatchesOf = (list: EyewearProduct[]) => {
+  const seen = new Map<string, { name: string; hex: string; image: string }>();
+  list.forEach((p) => {
+    const soldOut = p.stockByStore !== undefined && (p.stock ?? 0) <= 0;
+    const name = variantColorOf(p);
+    if (soldOut || seen.has(name)) return;
+    seen.set(name, { name, hex: variantHexOf(p, ''), image: p.image });
+  });
+  return [...seen.values()];
+};
+
 /* Vitrines: um card por grupo (a variação principal, ou a primeira com estoque), mantendo a ordem da lista */
 export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] => {
   const groups = groupByVariant(products);
@@ -131,7 +143,7 @@ export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] =
     seen.add(key);
     const list = groups.get(key)!;
     const pick = chosen.get(key)!;
-    result.push(list.length > 1 ? { ...pick, variantCount: list.length } : pick);
+    result.push(list.length > 1 ? { ...pick, variantCount: list.length, variantSwatches: swatchesOf(list) } : pick);
   });
   return result;
 };

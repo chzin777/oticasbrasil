@@ -120,6 +120,8 @@ export interface EyewearProduct {
   variantPrimary?: boolean;
   /** Só nas vitrines: quantas opções o grupo tem (calculado, não salvo) */
   variantCount?: number;
+  /** Só nas vitrines: cores disponíveis (com estoque) do modelo, para os círculos do card (calculado, não salvo) */
+  variantSwatches?: { name: string; hex: string; image: string }[];
 }
 
 export interface OpticalStore {

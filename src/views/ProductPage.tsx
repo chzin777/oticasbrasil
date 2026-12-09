@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { ProductCardImage } from '../components/ProductCardImage';
+import { VariantSwatches } from '../components/ProductCard';
 import { useNavigate } from '../lib/navigation';
 import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
@@ -547,6 +548,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                           >
                             {simProduct.name}
                           </h3>
+                          <VariantSwatches product={simProduct} className="-mt-1 mb-2" />
                           <div className="mt-auto space-y-1.5">
                             {original > simProduct.price && (
                               <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>

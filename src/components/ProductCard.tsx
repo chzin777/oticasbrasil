@@ -5,6 +5,29 @@ import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
 
+/* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só quando há mais de uma cor) */
+export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: string }> = ({ product, className = '' }) => {
+  if ((product.variantSwatches?.length ?? 0) < 2) return null;
+  return (
+          <div className={`flex items-center gap-2 ${className}`} title={product.variantSwatches!.map((s) => s.name).join(', ')}>
+            <div className="flex -space-x-1">
+              {product.variantSwatches!.slice(0, 5).map((swatch) => (
+                <span
+                  key={swatch.name}
+                  className="h-4 w-4 rounded-full border-2 border-white ring-1 ring-[#d5d9e2]"
+                  style={swatch.hex
+                    ? { backgroundColor: swatch.hex }
+                    : { backgroundImage: `url("${swatch.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] font-semibold text-[#4156b8]">
+              {product.variantSwatches!.length} cores disponíveis
+            </span>
+          </div>
+  );
+};
+
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
 /* Card de produto da loja (home e listagens): foto com troca no mouse, desconto em destaque, preço no PIX,
@@ -53,9 +76,7 @@ export const ProductCard: React.FC<{
         >
           {product.name}
         </h3>
-        {(product.variantCount ?? 0) > 1 && (
-          <p className="-mt-2 mb-3 text-[11px] font-semibold text-[#4156b8]">{product.variantCount} opções de cor/tamanho</p>
-        )}
+        <VariantSwatches product={product} className="-mt-1 mb-3" />
         <div className="mt-auto space-y-2">
           {discountPct > 0 && (
             <p className="text-xs text-[#8a8d96] line-through">De R$ {brl(original)}</p>
