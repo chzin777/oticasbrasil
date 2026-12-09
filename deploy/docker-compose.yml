@@ -121,6 +121,9 @@ services:
         timeout: 5s
         retries: 5
         start_period: 20s
+      # Fotos dos produtos hospedadas no próprio servidor (servidas em /media); as duas cores usam o mesmo volume
+      volumes:
+        - oticas_site_media:/app/media
       networks:
         - oticas_site_internal
         - oticas_site_edge
@@ -142,6 +145,7 @@ services:
 volumes:
   oticas_site_postgres:
   oticas_site_redis:
+  oticas_site_media:
 
 networks:
   oticas_site_internal:

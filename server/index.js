@@ -1975,6 +1975,8 @@ registerShopExtras(app, {
 });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
+// Fotos de produtos hospedadas no servidor (volume oticas_site_media); nomes nunca mudam, então cache longo
+app.use('/media', express.static(path.join(root, 'media'), { maxAge: '365d', immutable: true, index: false, fallthrough: false }));
 // Tudo o que não é /api é atendido pelo Next.js (páginas, assets e arquivos de public/).
 app.all('*', (req, res) => handleNext(req, res));
 
