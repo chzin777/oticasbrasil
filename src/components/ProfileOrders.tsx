@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from '../lib/navigation';
 import { useToast } from './ToastContext';
 import { ReviewStars } from './ProductReviews';
@@ -233,6 +234,7 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
   const whatsapp = useStoreSettings().store.whatsapp.replace(/\D/g, '');
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(CANCEL_REASONS[0]);
+  const [detail, setDetail] = useState('');
   const [busy, setBusy] = useState(false);
   const paid = ['paid', 'partially_paid'].includes(order.payment_status || '');
 
@@ -244,9 +246,10 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
         href={`https://wa.me/${whatsapp.length <= 11 ? `55${whatsapp}` : whatsapp}?text=${encodeURIComponent(`Olá! Preciso de ajuda com o pedido #${order.id.slice(0, 8).toUpperCase()}.`)}`}
         target="_blank"
         rel="noreferrer"
-        className="self-start text-xs font-semibold text-[#4b5563] hover:text-[#061748] hover:underline"
+        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#dfe3ea] bg-white px-4 py-2.5 text-xs font-bold text-[#4b5563] hover:bg-[#f7f9fb] hover:text-[#061748]"
       >
-        Precisa cancelar ou trocar? Fale com a gente
+        <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
+        Trocar ou devolver
       </a>
     );
   }
@@ -266,7 +269,7 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: finalReason }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string; refund?: string | null };
       if (!response.ok) {
@@ -283,51 +286,112 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
     }
   };
 
-  if (!open) {
-    return (
+  const icons: Record<string, string> = {
+    'Desisti da compra': 'sentiment_dissatisfied',
+    'Comprei o produto errado': 'swap_horiz',
+    'Encontrei um preço melhor': 'sell',
+    'Vou comprar na loja física': 'storefront',
+    'Demora no pagamento ou na entrega': 'schedule',
+    'Outro motivo': 'more_horiz',
+  };
+  const finalReason = reason === 'Outro motivo' && detail.trim() ? `Outro motivo: ${detail.trim()}` : reason;
+
+  return (
+    <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="self-start text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-white px-4 py-2.5 text-xs font-bold text-red-600 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white cursor-pointer"
       >
+        <span className="material-symbols-outlined text-[16px]">cancel</span>
         Cancelar pedido
       </button>
-    );
-  }
 
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50/60 px-3 py-3">
-      <p className="text-sm font-bold text-[#061748]">Cancelar o pedido #{order.id.slice(0, 8).toUpperCase()}?</p>
-      <p className="text-xs text-[#4b5563]">{refundText}</p>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-[#4b5563]">
-        Motivo
-        <select
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          className="rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-sm text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/30"
-        >
-          {CANCEL_REASONS.map((item) => <option key={item}>{item}</option>)}
-        </select>
-      </label>
-      <div className="flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          disabled={busy}
-          className="rounded-full border border-[#e5e7eb] bg-white px-4 py-2 text-xs font-bold text-[#4b5563] hover:bg-[#f9fafb] cursor-pointer disabled:opacity-60"
-        >
-          Manter pedido
-        </button>
-        <button
-          type="button"
-          onClick={() => void confirm()}
-          disabled={busy}
-          className="rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-800 cursor-pointer disabled:opacity-60"
-        >
-          {busy ? 'Cancelando...' : 'Confirmar cancelamento'}
-        </button>
-      </div>
-    </div>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#061748]/40 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !busy && setOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-order-title"
+            className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 px-6 pt-6">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <span className="material-symbols-outlined text-[24px]">cancel</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="cancel-order-title" className="text-lg font-bold text-[#061748]">Cancelar pedido #{order.id.slice(0, 8).toUpperCase()}?</h2>
+                <p className="mt-0.5 text-xs text-[#6b7280]">Conte o motivo. Isso ajuda a gente a melhorar.</p>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} disabled={busy} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-full text-[#6b7280] hover:bg-[#f2f4f6] cursor-pointer">
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Motivo do cancelamento">
+                {CANCEL_REASONS.map((item) => {
+                  const active = reason === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setReason(item)}
+                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] transition-all cursor-pointer ${active ? 'border-[#4156b8] bg-[#f0f2ff] font-semibold text-[#061748] ring-1 ring-[#4156b8]' : 'border-[#e5e7eb] text-[#45464f] hover:border-[#c7cbe0] hover:bg-[#fafbff]'}`}
+                    >
+                      <span className={`material-symbols-outlined text-[18px] ${active ? 'text-[#4156b8]' : 'text-[#9ca3af]'}`}>{icons[item] || 'radio_button_unchecked'}</span>
+                      <span className="flex-1 leading-snug">{item}</span>
+                      {active && <span className="material-symbols-outlined text-[18px] text-[#4156b8]">check_circle</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {reason === 'Outro motivo' && (
+                <textarea
+                  value={detail}
+                  onChange={(e) => setDetail(e.target.value.slice(0, 250))}
+                  rows={3}
+                  placeholder="Conte rapidinho o que aconteceu (opcional)"
+                  className="mt-3 w-full resize-none rounded-xl border border-[#e5e7eb] px-3 py-2.5 text-sm text-[#191c1e] placeholder:text-[#9ca3af] focus:border-[#4156b8] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/20"
+                />
+              )}
+
+              <div className="mt-4 flex gap-2.5 rounded-xl bg-[#f7f9fb] px-3.5 py-3">
+                <span className="material-symbols-outlined text-[20px] text-[#4156b8]">{paid ? 'currency_exchange' : 'info'}</span>
+                <div>
+                  <p className="text-xs font-bold text-[#061748]">{paid ? 'Devolução do valor' : 'Sem cobrança'}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#4b5563]">{refundText}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 border-t border-[#eef0f3] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                disabled={busy}
+                className="rounded-full border border-[#dfe3ea] bg-white px-4 py-3 text-sm font-bold text-[#061748] hover:bg-[#f7f9fb] cursor-pointer disabled:opacity-60"
+              >
+                Manter pedido
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirm()}
+                disabled={busy}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 py-3 text-sm font-bold text-white hover:bg-red-700 cursor-pointer disabled:opacity-60"
+              >
+                {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
+                {busy ? 'Cancelando...' : 'Cancelar pedido'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 };
 
