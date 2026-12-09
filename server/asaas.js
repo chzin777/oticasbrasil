@@ -195,7 +195,14 @@ export const settleCanceledPayment = async ({ paymentMethod, paymentId, installm
     }
   }
   if (paymentMethod === 'boleto') return 'refund_pending';
-  await request('POST', `${target}/refund`, {});
+  try {
+    await request('POST', `${target}/refund`, {});
+  } catch (error) {
+    // Estorno recusado (ex.: sem saldo no Asaas): o cancelamento segue e a devolução fica para a equipe
+    if (!(error instanceof AsaasError)) throw error;
+    console.warn(`[asaas] estorno de ${paymentId} recusado, devolução manual pendente: ${error.message}`);
+    return 'refund_pending';
+  }
   return 'refunded';
 };
 

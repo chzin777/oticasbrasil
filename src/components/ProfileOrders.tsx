@@ -277,7 +277,7 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
         return;
       }
       toast.success('Pedido cancelado', result.refund === 'manual'
-        ? 'Vamos falar com você para devolver o valor do boleto.'
+        ? 'Nossa equipe vai devolver o valor e falar com você.'
         : result.refund ? 'O estorno já foi solicitado.' : 'A cobrança em aberto foi cancelada.');
       setOpen(false);
       onCanceled();
@@ -400,7 +400,7 @@ export const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => 
     const refund = order.payment_status === 'refunded'
       ? (order.payment_method === 'pix' ? 'Valor devolvido no Pix.' : 'Valor estornado no cartão.')
       : order.payment_status === 'refund_pending'
-        ? 'Devolução do boleto em andamento: nossa equipe entra em contato.'
+        ? 'Devolução do valor em andamento: nossa equipe entra em contato.'
         : null;
     return (
       <div className="flex flex-col gap-1.5">

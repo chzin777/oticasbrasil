@@ -406,7 +406,7 @@ export const registerShopExtras = (app, deps) => {
       );
       await client.query('COMMIT');
       if (onOrderChanged) await onOrderChanged(order.id).catch((error) => console.error('[pedido] falha ao sincronizar cancelamento:', error.message));
-      if (paymentStatus === 'refund_pending') console.warn(`[pedido] ${order.id} cancelado com boleto pago: fazer a devolução manual.`);
+      if (paymentStatus === 'refund_pending') console.warn(`[pedido] ${order.id} cancelado com pagamento a devolver: fazer a devolução manual.`);
       res.json({ order: { id: order.id, status: 'canceled', paymentStatus }, refund: paymentStatus === 'refunded' ? order.payment_method : paymentStatus === 'refund_pending' ? 'manual' : null });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});

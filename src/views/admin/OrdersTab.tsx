@@ -50,7 +50,7 @@ const paymentLabel: Record<string, string> = {
   paid: 'Pago',
   overdue: 'Vencido',
   refunded: 'Reembolsado',
-  refund_pending: 'Devolver ao cliente (boleto pago)',
+  refund_pending: 'Devolver ao cliente (estorno não feito)',
   canceled: 'Cobrança cancelada',
 };
 
@@ -231,6 +231,11 @@ export const OrdersTab: React.FC = () => {
                     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${statusStyle[order.status] || 'bg-slate-100 text-slate-700'}`}>
                       {statusLabel[order.status] || order.status}
                     </span>
+                    {order.payment_status === 'refund_pending' && (
+                      <span className="ml-1.5 inline-flex rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">
+                        Devolver valor
+                      </span>
+                    )}
                     <p className="mt-2 text-lg font-black text-[#142344]">{currency(order.total)}</p>
                     <p className="text-xs text-[#7b8495]">
                       {new Date(order.created_at).toLocaleString('pt-BR')}
