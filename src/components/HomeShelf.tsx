@@ -115,7 +115,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
             pixDiscountPercent={pixDiscountPercent}
             onSelectProduct={onSelectProduct}
             onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-            className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start"
+            className="flex-none w-[94vw] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start"
           />
         ))}
       </div>

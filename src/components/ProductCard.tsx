@@ -125,7 +125,7 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
   const colors = product.variantSwatches?.length ?? 0;
   return (
     <div className="group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
-      <div className="relative w-[42%] shrink-0 self-start">
+      <div className="relative w-[52%] shrink-0 self-start">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
           <ProductCardImage product={product} className="h-full w-full object-contain" />
         </div>

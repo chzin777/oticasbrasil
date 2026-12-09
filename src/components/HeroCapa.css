@@ -200,6 +200,10 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
+.hc-mobile-proof {
+  display: none;
+}
+
 /* ações / CTAs */
 .hc-acoes {
   display: flex;
@@ -534,6 +538,42 @@
 @media (max-width: 760px) {
   .hc {
     min-height: 100svh;
+  }
+
+  .hc::before {
+    background:
+      linear-gradient(0deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.82) 46%, rgba(0, 0, 0, 0.28) 100%),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.15) 100%);
+  }
+
+  .hc-texto {
+    justify-content: flex-end;
+  }
+
+  .hc-mobile-proof {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    margin: -0.8rem 0 1.15rem;
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .hc-mobile-proof span {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .hc-mobile-proof span + span::before {
+    content: '';
+    width: 3px;
+    height: 3px;
+    margin-right: 0.55rem;
+    border-radius: 999px;
+    background: #C4D600;
   }
 
   /* As logos do hero ficavam escondidas atrás do header fixo; no celular a navbar já mostra a marca */

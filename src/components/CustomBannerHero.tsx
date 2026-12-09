@@ -22,7 +22,7 @@ const CustomBannerHero: React.FC<CustomBannerHeroProps> = ({ banner, onOpenCatal
   };
   const goTo = (url?: string) => {
     if (!url) {
-      onOpenCatalog('armacoes');
+      navigate('/todos-os-produtos');
     } else if (url.startsWith('/')) {
       navigate(url);
     } else {
@@ -117,7 +117,7 @@ const CustomBannerHero: React.FC<CustomBannerHeroProps> = ({ banner, onOpenCatal
           <p className="mx-auto mt-4 max-w-xl text-sm text-white/85 sm:text-lg">{config.subtitle}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" onClick={() => navigate('/rayban-meta')} className="rounded-xl bg-[#C4D600] px-5 py-3 text-sm font-bold text-[#061748] hover:bg-[#dbee2c]">{config.primaryCta}</button>
-            <button type="button" onClick={() => onOpenCatalog('armacoes')} className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold hover:bg-white/10">{config.secondaryCta}</button>
+            <button type="button" onClick={() => navigate('/todos-os-produtos')} className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold hover:bg-white/10">{config.secondaryCta}</button>
           </div>
         </div>
       ) : (
@@ -140,7 +140,7 @@ const CustomBannerHero: React.FC<CustomBannerHeroProps> = ({ banner, onOpenCatal
             <p className="mt-5 max-w-xl text-base text-white/90 sm:text-xl">{config.subtitle}</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <button type="button" onClick={() => navigate('/rayban-meta')} className="rounded-xl bg-[#C4D600] px-5 py-3 text-sm font-bold text-[#061748] hover:bg-[#dbee2c]">{config.primaryCta}</button>
-              <button type="button" onClick={() => onOpenCatalog('armacoes')} className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold hover:bg-white/10">{config.secondaryCta}</button>
+              <button type="button" onClick={() => navigate('/todos-os-produtos')} className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold hover:bg-white/10">{config.secondaryCta}</button>
             </div>
           </div>
         </>

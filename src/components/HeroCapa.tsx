@@ -115,7 +115,8 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
 
       /* PARALLAX DO SCROLL — background multicamada estilo 21st.dev (ambos os temas) */
       const parallaxContainer = root.current?.querySelector('[data-parallax-layers]');
-      if (parallaxContainer) {
+      const isMobile = window.matchMedia('(max-width: 760px)').matches;
+      if (parallaxContainer && !isMobile) {
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: root.current,
@@ -145,7 +146,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
       }
 
       /* Texto some ao rolar — apenas no modo padrão; Black Friday mantém fixo */
-      if (!isBlackFriday) {
+      if (!isBlackFriday && !isMobile) {
         gsap.fromTo(
           '.hc-texto',
           { y: 0, opacity: 1 },
@@ -194,7 +195,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
               <button
                 type="button"
                 className="hc-btn hc-btn-primary hc-btn-christmas"
-                onClick={() => onOpenCatalog?.('armacoes')}
+                onClick={() => navigate('/todos-os-produtos')}
               >
                 Encontrar meu presente
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -271,6 +272,12 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
 
             <p className="hc-sub">{config.subtitle}</p>
 
+            <div className="hc-mobile-proof" aria-label="Benefícios da compra">
+              <span>Retirada em loja</span>
+              <span>Compra segura</span>
+              <span>Garantia</span>
+            </div>
+
             <div className="hc-acoes">
               <button
                 type="button"
@@ -283,7 +290,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
               <button
                 type="button"
                 className="hc-btn hc-btn-ghost"
-                onClick={() => onOpenCatalog?.('armacoes')}
+                onClick={() => navigate('/todos-os-produtos')}
               >
                 {config.secondaryCta}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -349,7 +356,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
               <button
                 type="button"
                 className="hc-btn hc-btn-ghost"
-                onClick={() => onOpenCatalog?.('armacoes')}
+                onClick={() => navigate('/todos-os-produtos')}
               >
                 {config.secondaryCta}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>

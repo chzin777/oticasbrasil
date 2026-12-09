@@ -270,7 +270,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 className="flex overflow-x-auto snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {images.map((imgUrl, idx) => (
-                  <div key={idx} className="w-full shrink-0 snap-center aspect-square flex items-center justify-center p-6">
+                  <div key={idx} className="w-full shrink-0 snap-center aspect-square flex items-center justify-center p-2">
                     <img src={imgUrl} alt={`${product.name} - foto ${idx + 1}`} className="w-full h-full object-contain" loading={idx === 0 ? 'eager' : 'lazy'} />
                   </div>
                 ))}
