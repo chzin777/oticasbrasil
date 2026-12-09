@@ -181,7 +181,7 @@ export const BulkEditModal: React.FC<{
             <Toggle checked={priceOn} onChange={setPriceOn} label="Preço de venda" />
             {priceOn && (
               <div className="grid grid-cols-2 gap-2">
-                <CustomSelect className={inputCls} value={priceMode} onChange={setPriceMode} options={PRICE_MODES} />
+                <CustomSelect searchable className={inputCls} value={priceMode} onChange={setPriceMode} options={PRICE_MODES} />
                 <input
                   className={inputCls}
                   inputMode="decimal"
@@ -197,7 +197,7 @@ export const BulkEditModal: React.FC<{
             <Toggle checked={originalOn} onChange={setOriginalOn} label='Preço original ("De")' />
             {originalOn && (
               <div className="grid grid-cols-2 gap-2">
-                <CustomSelect className={inputCls} value={originalMode} onChange={setOriginalMode} options={ORIGINAL_MODES} />
+                <CustomSelect searchable className={inputCls} value={originalMode} onChange={setOriginalMode} options={ORIGINAL_MODES} />
                 {originalMode === 'set' && (
                   <input className={inputCls} inputMode="decimal" placeholder="Ex.: 399,90" value={originalValue} onChange={(e) => setOriginalValue(e.target.value)} />
                 )}
@@ -207,13 +207,14 @@ export const BulkEditModal: React.FC<{
 
           <div className={box}>
             <Toggle checked={categoryOn} onChange={setCategoryOn} label="Categoria" />
-            {categoryOn && <CustomSelect className={inputCls} value={category} onChange={setCategory} options={CATEGORIES} />}
+            {categoryOn && <CustomSelect searchable className={inputCls} value={category} onChange={setCategory} options={CATEGORIES} />}
           </div>
 
           <div className={box}>
             <Toggle checked={statusOn} onChange={setStatusOn} label="Status na loja" />
             {statusOn && (
               <CustomSelect
+                searchable
                 className={inputCls}
                 value={status}
                 onChange={setStatus}
@@ -229,7 +230,7 @@ export const BulkEditModal: React.FC<{
                 <Toggle checked={!!entry} onChange={(on) => toggleText(f.key, on)} label={f.label} />
                 {entry && (
                   <div className="space-y-2">
-                    <CustomSelect className={inputCls} value={entry.mode} onChange={(mode) => patchText(f.key, { mode })} options={TEXT_MODES} />
+                    <CustomSelect searchable className={inputCls} value={entry.mode} onChange={(mode) => patchText(f.key, { mode })} options={TEXT_MODES} />
                     <Field label={entry.mode === 'replace' ? 'Novo texto (vazio apaga)' : 'Texto a adicionar'}>
                       {f.long ? (
                         <textarea className={`${inputCls} min-h-[90px]`} value={entry.value} onChange={(e) => patchText(f.key, { value: e.target.value })} />

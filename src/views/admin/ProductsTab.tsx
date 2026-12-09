@@ -384,6 +384,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             </Field>
             <Field label="Categoria" className="col-span-1 md:col-span-3">
               <CustomSelect
+                searchable
                 className={inputCls}
                 value={p.category}
                 onChange={(value) => set('category', value)}
@@ -636,6 +637,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
           {gallery.length > 1 && (
             <Field label="Foto ao passar o mouse no card" hint="Ex.: o produto no rosto. Sem escolha, o card não troca de foto." className="mt-4 max-w-sm">
               <CustomSelect
+                searchable
                 className={inputCls}
                 value={p.hoverImage && gallery.includes(p.hoverImage) ? String(gallery.indexOf(p.hoverImage)) : ''}
                 onChange={(value) => set('hoverImage', value === '' ? undefined : gallery[Number(value)])}
@@ -1204,6 +1206,7 @@ export const ProductsTab: React.FC = () => {
                 </p>
                 <Field label="Categoria">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={category}
                     onChange={(value) => {
@@ -1216,6 +1219,7 @@ export const ProductsTab: React.FC = () => {
                 </Field>
                 <Field label="Subcategoria">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={subcategory}
                     onChange={(value) => { setSubcategory(value); setPage(1); }}
@@ -1224,6 +1228,7 @@ export const ProductsTab: React.FC = () => {
                 </Field>
                 <Field label="Marca">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={brand}
                     onChange={(value) => { setBrand(value); setPage(1); }}
@@ -1239,6 +1244,7 @@ export const ProductsTab: React.FC = () => {
                 </p>
                 <Field label="Loja">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={storeFilter}
                     onChange={(value) => { setStoreFilter(value); setPage(1); }}
@@ -1247,6 +1253,7 @@ export const ProductsTab: React.FC = () => {
                 </Field>
                 <Field label="Disponibilidade">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={stockFilter}
                     onChange={(value) => { setStockFilter(value); setPage(1); }}
@@ -1259,6 +1266,7 @@ export const ProductsTab: React.FC = () => {
                 </Field>
                 <Field label="Status na loja">
                   <CustomSelect
+                    searchable
                     className={inputCls}
                     value={statusFilter}
                     onChange={(value) => { setStatusFilter(value); setPage(1); }}

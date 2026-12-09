@@ -138,6 +138,7 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                 </Field>
                 <Field label="Produtos" hint="Automática preenche sozinha com os produtos ativos">
                   <CustomSelect
+                    searchable
                     value={selected.source}
                     onChange={(value) => update(selected.id, { source: value as HomeListSource })}
                     options={HOME_LIST_SOURCES.map((s) => ({ value: s.value, label: s.label }))}
@@ -145,6 +146,7 @@ export const HomeListsPanel: React.FC<{ products: EyewearProduct[]; onClose: () 
                 </Field>
                 <Field label="Onde aparece" className="sm:col-span-2">
                   <CustomSelect
+                    searchable
                     value={selected.placement}
                     onChange={(value) => update(selected.id, { placement: value as HomeListPlacement })}
                     options={HOME_LIST_PLACEMENTS.map((p) => ({ value: p.value, label: p.label }))}

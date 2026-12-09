@@ -17,6 +17,8 @@ interface CustomSelectProps<T extends string | number> {
   name?: string;
   disabled?: boolean;
   'aria-label'?: string;
+  /** Mostra uma barra de pesquisa no topo da lista para filtrar as opções */
+  searchable?: boolean;
 }
 
 interface PopupPosition {
@@ -35,6 +37,7 @@ export function CustomSelect<T extends string | number>({
   name,
   disabled = false,
   'aria-label': ariaLabel,
+  searchable = false,
 }: CustomSelectProps<T>) {
   const generatedId = useId();
   const listboxId = `${generatedId}-options`;
@@ -46,14 +49,24 @@ export function CustomSelect<T extends string | number>({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [position, setPosition] = useState<PopupPosition | null>(null);
+  const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const selectedOption = options.find((option) => option.value === value);
+  const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+  const optionText = (option: CustomSelectOption<T>) =>
+    option.textValue ?? (typeof option.label === 'string' || typeof option.label === 'number' ? String(option.label) : String(option.value));
+  // Com pesquisa, navegação e lista usam só as opções que batem com o texto digitado
+  const list = searchable && query.trim()
+    ? options.filter((option) => normalize(optionText(option)).includes(normalize(query.trim())))
+    : options;
 
-  const firstEnabledIndex = () => options.findIndex((option) => !option.disabled);
-  const lastEnabledIndex = () => options.map((option) => !option.disabled).lastIndexOf(true);
-  const selectedEnabledIndex = () => options.findIndex((option) => option.value === value && !option.disabled);
+  const firstEnabledIndex = () => list.findIndex((option) => !option.disabled);
+  const lastEnabledIndex = () => list.map((option) => !option.disabled).lastIndexOf(true);
+  const selectedEnabledIndex = () => list.findIndex((option) => option.value === value && !option.disabled);
 
   const openList = (index = selectedEnabledIndex()) => {
     const nextIndex = index >= 0 ? index : firstEnabledIndex();
+    setQuery('');
     setActiveIndex(nextIndex);
     setOpen(true);
   };
@@ -70,11 +83,11 @@ export function CustomSelect<T extends string | number>({
   };
 
   const moveActive = (direction: 1 | -1) => {
-    if (!options.length) return;
+    if (!list.length) return;
     let index = activeIndex;
-    for (let attempt = 0; attempt < options.length; attempt += 1) {
-      index = (index + direction + options.length) % options.length;
-      if (!options[index].disabled) {
+    for (let attempt = 0; attempt < list.length; attempt += 1) {
+      index = (index + direction + list.length) % list.length;
+      if (!list[index].disabled) {
         setActiveIndex(index);
         return;
       }
@@ -89,9 +102,9 @@ export function CustomSelect<T extends string | number>({
     }, 500);
 
     const start = Math.max(activeIndex, 0);
-    for (let offset = 1; offset <= options.length; offset += 1) {
-      const index = (start + offset) % options.length;
-      const option = options[index];
+    for (let offset = 1; offset <= list.length; offset += 1) {
+      const index = (start + offset) % list.length;
+      const option = list[index];
       const text = (option.textValue ?? optionRefs.current[index]?.textContent ?? '').trim().toLocaleLowerCase();
       if (!option.disabled && text.startsWith(searchRef.current)) {
         setActiveIndex(index);
@@ -102,8 +115,14 @@ export function CustomSelect<T extends string | number>({
 
   useLayoutEffect(() => {
     if (!open) return;
+    // Enquanto digita na pesquisa o foco fica no campo; as setas levam o foco para a lista
+    if (searchable && document.activeElement === searchInputRef.current) return;
     optionRefs.current[activeIndex]?.focus();
   }, [activeIndex, open]);
+
+  useLayoutEffect(() => {
+    if (open && searchable) searchInputRef.current?.focus();
+  }, [open, searchable]);
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
@@ -118,10 +137,10 @@ export function CustomSelect<T extends string | number>({
       const left = Math.min(Math.max(rect.left, margin), window.innerWidth - width - margin);
       const roomBelow = Math.max(0, window.innerHeight - rect.bottom - margin);
       const roomAbove = Math.max(0, rect.top - margin);
-      const desiredHeight = Math.min(options.length * 40 + 8, 240);
+      const desiredHeight = Math.min(options.length * 40 + 8 + (searchable ? 48 : 0), searchable ? 300 : 240);
       const placeAbove = roomBelow < Math.min(desiredHeight, 160) && roomAbove > roomBelow;
       const room = placeAbove ? roomAbove : roomBelow;
-      const maxHeight = Math.max(80, Math.min(240, room));
+      const maxHeight = Math.max(80, Math.min(searchable ? 300 : 240, room));
       const visibleHeight = Math.min(desiredHeight, maxHeight);
 
       setPosition({
@@ -191,7 +210,7 @@ export function CustomSelect<T extends string | number>({
       case 'Enter':
       case ' ':
         event.preventDefault();
-        if (options[activeIndex]) selectOption(options[activeIndex]);
+        if (list[activeIndex]) selectOption(list[activeIndex]);
         break;
       case 'Escape':
         event.preventDefault();
@@ -202,6 +221,11 @@ export function CustomSelect<T extends string | number>({
         break;
       default:
         if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          if (searchable) {
+            // Digitar com o foco na lista continua a pesquisa
+            searchInputRef.current?.focus();
+            return;
+          }
           handleTypeahead(event.key);
         }
     }
@@ -240,7 +264,48 @@ export function CustomSelect<T extends string | number>({
           className="fixed z-[100] overflow-y-auto overscroll-contain rounded-xl border border-[#e1e6ef] bg-white p-1.5 shadow-[0_12px_32px_rgba(20,35,68,0.18)]"
           style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }}
         >
-          {options.map((option, index) => {
+          {searchable && (
+            <div className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 border-b border-[#eef0f5] bg-white p-1.5">
+              <div className="relative">
+                <span aria-hidden="true" className="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[17px] text-[#8992a4]">search</span>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={query}
+                  placeholder="Pesquisar..."
+                  aria-label="Pesquisar opções"
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      const first = firstEnabledIndex();
+                      if (first >= 0) {
+                        setActiveIndex(first);
+                        optionRefs.current[first]?.focus();
+                      }
+                    } else if (event.key === 'Enter') {
+                      event.preventDefault();
+                      const option = list[activeIndex] && !list[activeIndex].disabled ? list[activeIndex] : list[firstEnabledIndex()];
+                      if (option) selectOption(option);
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault();
+                      closeList(true);
+                    } else if (event.key === 'Tab') {
+                      closeList();
+                    }
+                  }}
+                  className="w-full rounded-lg border border-[#d8dee8] bg-[#f8f9fc] py-1.5 pl-8 pr-2.5 text-[13px] text-[#24324b] outline-none placeholder:text-[#9aa3b5] focus:border-[#4156b8] focus:bg-white"
+                />
+              </div>
+            </div>
+          )}
+          {searchable && list.length === 0 && (
+            <p className="px-3 py-2 text-[12px] text-[#8992a4]">Nenhuma opção encontrada</p>
+          )}
+          {list.map((option, index) => {
             const selected = option.value === value;
             const active = index === activeIndex;
             return (
