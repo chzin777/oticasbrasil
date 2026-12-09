@@ -3,7 +3,7 @@ import { ProductShippingQuote } from '../components/ShippingOptions';
 import { BuyTogether, FlashOfferBanner, PriceAlertButton, ProductFreeShippingNote, useFreeShippingBadge } from '../components/ProductPromotions';
 import { usePromotions, withOffer } from '../lib/promotions';
 import { ProductCardImage } from '../components/ProductCardImage';
-import { VariantSwatches } from '../components/ProductCard';
+import { ProductCard } from '../components/ProductCard';
 import { useNavigate } from '../lib/navigation';
 import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
@@ -532,74 +532,16 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </div>
 
                 <div ref={similarRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => {
-                    const original = simProduct.originalPrice || simProduct.price;
-                    // Cards não mostram o desconto do Pix (só a página do produto)
-                    const simPixPrice = simProduct.price;
-                    const plan = cardPlan(simProduct.price);
-                    const freeShipping = hasFreeShipping(simProduct);
-                    return (
-                      <div
-                        key={`similar-${simProduct.id}-${idx}`}
-                        className="group flex-none w-[75vw] max-w-[256px] sm:w-[256px] snap-start bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-xl hover:border-[#C4D600]/40 transition-all duration-300 flex flex-col"
-                      >
-                        <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct?.(simProduct)}>
-                          {freeShipping && (
-                            <span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                              Frete Grátis
-                            </span>
-                          )}
-                          {original > simProduct.price && (
-                            <span className="absolute top-3 right-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">
-                              -{Math.round(((original - simProduct.price) / original) * 100)}%
-                            </span>
-                          )}
-                          <ProductCardImage product={simProduct} />
-                          <WishlistButton productId={simProduct.id} className="absolute bottom-2 right-2" />
-                          <CompareButton productId={simProduct.id} className="absolute bottom-2 right-12" />
-                        </div>
-                        <div className="p-4 flex flex-col flex-1">
-                          <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{simProduct.brand}</p>
-                          <h3
-                            className="text-sm font-bold text-[#061748] mb-2 truncate cursor-pointer hover:text-[#4156b8] transition-colors"
-                            onClick={() => onSelectProduct?.(simProduct)}
-                          >
-                            {simProduct.name}
-                          </h3>
-                          <VariantSwatches product={simProduct} className="-mt-1 mb-2" />
-                          <div className="mt-auto space-y-1.5">
-                            {original > simProduct.price && (
-                              <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
-                            )}
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-lg font-black text-[#061748]">R$ {simPixPrice.toFixed(2).replace('.', ',')}</span>
-                            </div>
-                            {plan && (
-                              <p className="text-[11px] text-[#4156b8] font-semibold">
-                                ou {plan.count}x de R$ {plan.value} sem juros
-                              </p>
-                            )}
-                            <div className="flex gap-2 pt-2">
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onSelectProduct?.(simProduct); }}
-                                className="flex-1 bg-[#061748] text-white text-xs font-bold py-2.5 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
-                              >
-                                Comprar Agora
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onSelectProduct?.(simProduct); }}
-                                className="flex-1 border border-[#061748] text-[#061748] text-xs font-bold py-2.5 rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
-                              >
-                                Ver detalhes
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => (
+                    <ProductCard
+                      key={`similar-${simProduct.id}-${idx}`}
+                      product={simProduct}
+                      pixDiscountPercent={pixDiscountPercent}
+                      onSelectProduct={(item) => onSelectProduct?.(item)}
+                      onGoToCheckoutWithProduct={(item) => onGoToCheckoutWithProduct?.(item)}
+                      className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] snap-start"
+                    />
+                  ))}
                 </div>
               </section>
             )}

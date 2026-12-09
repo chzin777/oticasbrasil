@@ -31,8 +31,8 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
 
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
-/* Card de produto da loja (home e listagens): foto com troca no mouse, desconto em destaque, preço (o desconto do Pix só aparece na página do produto),
-   parcelamento, "Comprar Agora" e carrinho. A largura vem de className (fileira da home ou grade da listagem). */
+/* Card de produto da loja (home e listagens): foto com troca no mouse, selo do Pix, preço antigo com % de desconto,
+   preço atual, preço no Pix em verde, parcelamento e os botões "Comprar Agora" e carrinho. A largura vem de className. */
 export const ProductCard: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
@@ -43,29 +43,21 @@ export const ProductCard: React.FC<{
   showListActions?: boolean;
 }> = ({ product, pixDiscountPercent, onSelectProduct, onGoToCheckoutWithProduct, className = '', showListActions = false }) => {
   const cardPlan = useCardInstallmentPlan();
-  const original = product.originalPrice || product.price;
-  // O desconto do Pix só aparece na página do produto: o card mostra o preço normal
-  void pixDiscountPercent;
-  const pixPrice = product.price;
+  const original = product.originalPrice && product.originalPrice > product.price ? product.originalPrice : product.price;
+  const pixPrice = product.price * (1 - pixDiscountPercent / 100);
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
   const plan = cardPlan(product.price);
+  const parts = { product, original, pixPrice, pixDiscountPercent, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct };
   if (showListActions) {
     // Listagens: no celular a linha horizontal (estilo Mercado Livre); do tablet para cima, o card normal
     return (
       <>
-        <MobileListRow
-          product={product}
-          original={original}
-          pixPrice={pixPrice}
-          plan={plan}
-          onSelectProduct={onSelectProduct}
-          onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-        />
-        <GridCard {...{ product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions }} className={`hidden sm:flex ${className}`} />
+        <MobileListRow {...parts} />
+        <GridCard {...parts} showListActions={showListActions} className={`hidden sm:flex ${className}`} />
       </>
     );
   }
-  return <GridCard {...{ product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions }} className={`flex ${className}`} />;
+  return <GridCard {...parts} showListActions={showListActions} className={`flex ${className}`} />;
 };
 
 type CardPlan = ReturnType<ReturnType<typeof useCardInstallmentPlan>>;
@@ -73,24 +65,63 @@ interface CardParts {
   product: EyewearProduct;
   original: number;
   pixPrice: number;
+  pixDiscountPercent: number;
+  discountPct: number;
   plan: CardPlan;
   onSelectProduct: (product: EyewearProduct) => void;
   onGoToCheckoutWithProduct: (product: EyewearProduct) => void;
 }
 
-/* Preço com centavos sobrescritos, como no Mercado Livre: R$ 314⁹⁹ */
-const PriceSplit: React.FC<{ value: number }> = ({ value }) => {
-  const [reais, cents] = brl(value).split(',');
-  return (
-    <span className="text-[22px] font-normal leading-none text-[#191c1e]">
-      R$ {reais}<sup className="ml-0.5 text-[11px] align-[0.6em]">{cents}</sup>
-    </span>
-  );
-};
+/* Selo "+5% OFF PIX" acima do nome */
+const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
+  percent > 0
+    ? <span className="self-start rounded-md bg-[#00a650] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">+{percent}% OFF PIX</span>
+    : null
+);
+
+/* Estrelas das avaliações (vazias quando ainda não há avaliação) */
+const CardStars: React.FC<{ value: number }> = ({ value }) => (
+  <span className="flex items-center" aria-label={`${value.toFixed(1)} de 5 estrelas`}>
+    {[1, 2, 3, 4, 5].map((star) => (
+      <span
+        key={star}
+        aria-hidden="true"
+        className="material-symbols-outlined text-[#f5b301]"
+        style={{ fontSize: 17, fontVariationSettings: `'FILL' ${value >= star - 0.5 ? 1 : 0}` }}
+      >
+        star
+      </span>
+    ))}
+  </span>
+);
+
+/* Preços: antigo riscado + % de desconto, preço atual, preço no Pix em verde e parcelamento */
+const CardPrices: React.FC<Pick<CardParts, 'product' | 'original' | 'pixPrice' | 'pixDiscountPercent' | 'discountPct' | 'plan'>> = ({
+  product, original, pixPrice, pixDiscountPercent, discountPct, plan,
+}) => (
+  <div className="flex flex-col gap-1.5">
+    {discountPct > 0 && (
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-[#8a8d96] line-through">R$ {brl(original)}</span>
+        <span className="min-w-[56px] rounded-md bg-[#C4D600] px-2 py-0.5 text-center text-xs font-black text-[#061748]">{discountPct}%</span>
+      </div>
+    )}
+    <span className="text-[22px] font-black leading-tight text-[#061748]">R$ {brl(product.price)}</span>
+    {pixDiscountPercent > 0 && (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-md border border-[#00a650]/40 bg-[#e8f8ee] px-2 py-0.5 text-sm font-black text-[#00a650]">R$ {brl(pixPrice)}</span>
+        <span className="text-sm text-[#45464f]">no Pix ({pixDiscountPercent}%)</span>
+      </div>
+    )}
+    {plan && (
+      <p className="text-sm text-[#45464f]">ou <strong className="text-[#061748]">{plan.count}x de R$ {plan.value}</strong> no crédito</p>
+    )}
+  </div>
+);
 
 /* Linha horizontal do celular: foto à esquerda, informações à direita */
-const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan, onSelectProduct, onGoToCheckoutWithProduct }) => {
-  const pixOff = original > pixPrice ? Math.round(((original - pixPrice) / original) * 100) : 0;
+const MobileListRow: React.FC<CardParts> = (parts) => {
+  const { product, onSelectProduct } = parts;
   const colors = product.variantSwatches?.length ?? 0;
   return (
     <div className="group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
@@ -106,24 +137,16 @@ const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan,
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <PixBadge percent={parts.pixDiscountPercent} />
         {product.badge && (
-          <span className="mb-1.5 self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
+          <span className="self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
         )}
-        <h3 className="line-clamp-2 text-[15px] leading-snug text-[#191c1e]">{product.name}</h3>
-        <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wide text-[#45464f]">{product.brand}</p>
-        {original > pixPrice && <p className="mt-2 text-xs text-[#8a8d96] line-through">R$ {brl(original)}</p>}
-        <div className={`${original > pixPrice ? 'mt-0.5' : 'mt-2'} flex flex-wrap items-center gap-x-1.5 gap-y-1`}>
-          <PriceSplit value={pixPrice} />
-          {pixOff > 0 && <span className="rounded bg-[#00a650] px-1 py-0.5 text-[11px] font-bold leading-none text-white">{pixOff}% OFF</span>}
-        </div>
-        {plan && (
-          <p className="mt-1 text-[12px] leading-snug text-[#45464f]">
-            em <span className="text-[#00a650]">{plan.count}x R$ {plan.value} sem juros</span>
-          </p>
-        )}
-        <CardPromoLines product={product} className="mt-1.5" />
-        <div className="mt-3 flex gap-2">
+        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#061748]">{product.name}</h3>
+        <CardStars value={product.rating || 0} />
+        <CardPrices {...parts} />
+        <CardPromoLines product={product} />
+        <div className="mt-1.5 flex gap-2">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
@@ -146,52 +169,34 @@ const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan,
 };
 
 /* Card vertical (home e listagens a partir do tablet) */
-const GridCard: React.FC<CardParts & { discountPct: number; showListActions: boolean; className: string }> = ({
-  product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions, className,
-}) => {
+const GridCard: React.FC<CardParts & { showListActions: boolean; className: string }> = (props) => {
+  const { product, onSelectProduct, showListActions, className } = props;
   return (
     <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
-      <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
-        {discountPct > 0 && (
-          <span className="absolute top-3 left-3 z-10 flex items-baseline gap-1 rounded-lg bg-[#C4D600] px-2.5 py-1 text-[#061748] shadow-md ring-2 ring-white">
-            <span className="text-[15px] font-black leading-none">-{discountPct}%</span>
-            <span className="text-[9px] font-black uppercase tracking-wider leading-none">OFF</span>
-          </span>
-        )}
+      <div className="aspect-[4/3] overflow-hidden bg-white relative cursor-pointer" onClick={() => onSelectProduct(product)}>
+        <ProductCardImage product={product} />
+        <WishlistButton productId={product.id} className="absolute top-2 right-2" />
+        {showListActions && <CompareButton productId={product.id} className="absolute bottom-2 right-2" />}
+      </div>
+      <div className="px-5 pb-5 pt-3 flex flex-col flex-1 gap-2">
+        <PixBadge percent={props.pixDiscountPercent} />
         {product.badge && (
-          <span className={`absolute ${discountPct > 0 ? 'top-12' : 'top-3'} left-3 z-10 bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md`}>
+          <span className="self-start bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full">
             {product.badge}
           </span>
         )}
-        <ProductCardImage product={product} />
-        {showListActions && (
-          <>
-            <WishlistButton productId={product.id} className="absolute bottom-2 right-2" />
-            <CompareButton productId={product.id} className="absolute bottom-2 right-12" />
-          </>
-        )}
-      </div>
-      <div className="p-5 flex flex-col flex-1">
-        <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>
         <h3
-          className="text-base font-bold text-[#061748] mb-3 truncate cursor-pointer hover:text-[#4156b8] transition-colors"
+          className="text-[15px] font-bold leading-snug text-[#061748] line-clamp-2 cursor-pointer hover:text-[#4156b8] transition-colors"
           onClick={() => onSelectProduct(product)}
         >
           {product.name}
         </h3>
-        <VariantSwatches product={product} className="-mt-1 mb-3" />
-        <div className="mt-auto space-y-2">
-          {discountPct > 0 && (
-            <p className="text-xs text-[#8a8d96] line-through">De R$ {brl(original)}</p>
-          )}
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-black text-[#061748]">R$ {brl(pixPrice)}</span>
-          </div>
-          {plan && (
-            <p className="text-xs text-[#4156b8] font-semibold">ou {plan.count}x de R$ {plan.value} sem juros</p>
-          )}
+        <CardStars value={product.rating || 0} />
+        <VariantSwatches product={product} />
+        <div className="mt-auto flex flex-col gap-2 pt-1">
+          <CardPrices {...props} />
           <CardPromoLines product={product} />
-          <div className="flex gap-2 pt-3">
+          <div className="flex gap-2 pt-2">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
