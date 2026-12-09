@@ -305,9 +305,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </span>
               )}
 
-              {/* Virtual Try-On overlay toggle */}
+              {/* Simulação no rosto: escondida até funcionar (o estado continua sempre falso) */}
               <button
                 type="button"
+                hidden
                 onClick={() => setIsVirtualTryOnActive(!isVirtualTryOnActive)}
                 className="absolute top-5 right-5 bg-white/90 backdrop-blur-md border border-[#c6c5d0] text-[#061748] hover:bg-[#061748] hover:text-white transition-all text-xs font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm cursor-pointer z-10"
               >
