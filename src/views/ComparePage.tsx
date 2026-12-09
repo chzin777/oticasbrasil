@@ -10,9 +10,10 @@ const known = (value: string | undefined) => (value && value !== 'N/A' ? value :
 
 interface ComparePageProps {
   onBuy: (product: EyewearProduct) => void;
+  onAddToCart: (product: EyewearProduct) => void;
 }
 
-export const ComparePage: React.FC<ComparePageProps> = ({ onBuy }) => {
+export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) => {
   useSiteData();
   const navigate = useNavigate();
   const { ids, remove, clear } = useCompare();
@@ -30,7 +31,15 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy }) => {
 
   const rows: { label: string; value: (p: EyewearProduct) => React.ReactNode }[] = [
     { label: 'Marca', value: (p) => p.brand },
-    { label: 'Preço', value: (p) => <span className="font-black text-[#061748]">{fmt(p.price)}</span> },
+    {
+      label: 'Preço',
+      value: (p) => (
+        <div>
+          {p.originalPrice && p.originalPrice > p.price && <p className="text-xs text-[#8a8d96] line-through">{fmt(p.originalPrice)}</p>}
+          <span className="text-base font-black text-[#061748]">{fmt(p.price)}</span>
+        </div>
+      ),
+    },
     { label: 'Disponibilidade', value: availability },
     { label: 'Cor', value: (p) => known(p.colorName) },
     { label: 'Material', value: (p) => known(p.material) },
@@ -74,40 +83,73 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy }) => {
         </div>
       ) : (
         <div className="bg-white rounded-3xl border border-[#eceef0] overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          {/* Colunas de largura igual: todas as fotos ficam do mesmo tamanho */}
+          <table className="w-full table-fixed text-sm" style={{ minWidth: 160 + products.length * 230 }}>
+            <colgroup>
+              <col className="w-40" />
+              {products.map((product) => <col key={product.id} />)}
+            </colgroup>
             <thead>
               <tr>
-                <th className="w-36 sm:w-44" />
-                {products.map((product) => (
-                  <th key={product.id} className="p-4 align-top text-left font-normal">
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => remove(product.id)}
-                        className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-white border border-[#eceef0] flex items-center justify-center text-[#767680] hover:text-red-500 cursor-pointer"
-                        aria-label={`Remover ${product.name}`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]">close</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/produto/${product.id}`)}
-                        className="block w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#eceef0] cursor-pointer"
-                      >
-                        <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
-                      </button>
-                      <p className="mt-3 text-sm font-bold text-[#061748] leading-snug break-words">{product.name}</p>
-                      <button
-                        type="button"
-                        onClick={() => onBuy(product)}
-                        disabled={product.stockByStore !== undefined && (product.stock ?? 0) <= 0}
-                        className="mt-3 w-full bg-[#061748] text-white text-xs font-bold py-2.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        Comprar
-                      </button>
-                    </div>
-                  </th>
-                ))}
+                <th />
+                {products.map((product) => {
+                  const soldOut = product.stockByStore !== undefined && (product.stock ?? 0) <= 0;
+                  const discount = product.originalPrice && product.originalPrice > product.price
+                    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+                    : 0;
+                  return (
+                    <th key={product.id} className="p-4 align-top text-left font-normal">
+                      <div className="group relative flex h-full flex-col">
+                        <button
+                          type="button"
+                          onClick={() => remove(product.id)}
+                          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#eceef0] bg-white/90 text-[#767680] shadow-sm hover:text-red-500 cursor-pointer"
+                          aria-label={`Remover ${product.name}`}
+                        >
+                          <span className="material-symbols-outlined text-[18px]">close</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/produto/${product.id}`)}
+                          className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#eceef0] bg-white cursor-pointer"
+                        >
+                          {discount > 0 && (
+                            <span className="absolute left-2 top-2 z-10 rounded-lg bg-[#C4D600] px-2 py-1 text-xs font-black text-[#061748] shadow">-{discount}%</span>
+                          )}
+                          <img src={product.image} alt={product.name} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105" />
+                        </button>
+                        <p className="mt-3 text-[10px] uppercase tracking-wide text-[#45464f]">{product.brand}</p>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/produto/${product.id}`)}
+                          className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-left text-sm font-bold leading-snug text-[#061748] hover:text-[#4156b8] cursor-pointer"
+                        >
+                          {product.name}
+                        </button>
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onBuy(product)}
+                            disabled={soldOut}
+                            className="flex-1 rounded-lg bg-[#061748] py-2.5 text-xs font-bold text-white transition hover:bg-[#0a2060] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          >
+                            {soldOut ? 'Esgotado' : 'Comprar agora'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(product)}
+                            disabled={soldOut}
+                            aria-label={`Adicionar ${product.name} ao carrinho`}
+                            title="Adicionar ao carrinho"
+                            className="flex items-center justify-center rounded-lg border border-[#061748] px-3 text-[#061748] transition hover:bg-[#061748] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[18px]">add_shopping_cart</span>
+                          </button>
+                        </div>
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>

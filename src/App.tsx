@@ -79,6 +79,9 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
   if (pathname === '/politica-de-privacidade') return 'privacy';
+  // Sem estas, a página caía como 'home' e a navbar ficava escondida (ela só some na home)
+  if (pathname === '/comparar') return 'compare';
+  if (pathname === '/rayban-meta') return 'raybanMeta';
   return 'home';
 };
 
@@ -985,7 +988,15 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             )
           ),
 
-          compare: <ComparePage onBuy={(product) => handleGoToCheckoutWithProduct(product)} />,
+          compare: (
+            <ComparePage
+              onBuy={(product) => handleGoToCheckoutWithProduct(product)}
+              onAddToCart={(product) => {
+                handleAddSuggestion(product);
+                setIsCartDrawerOpen(true);
+              }}
+            />
+          ),
           taxas: <TaxasAsaasPage />,
           privacy: <PrivacyPolicyPage />,
           login: <LoginPage />,
