@@ -147,3 +147,19 @@ export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] =
   });
   return result;
 };
+
+/* Filtro de cor da loja: só nomes de cor de verdade (o VM7 manda apenas o código numérico, que não serve ao cliente) */
+export const colorFilterNameOf = (product: EyewearProduct): string => {
+  const name = variantColorOf(product);
+  return /[a-zà-ú]/i.test(name) && !/^[A-Z]?\d[\d/ .-]*$/i.test(name) ? name : '';
+};
+
+/* Cor do círculo de cada nome de cor do filtro (primeiro produto com aquele nome) */
+export const colorFilterOptions = (products: EyewearProduct[]): { names: string[]; hexByName: Record<string, string> } => {
+  const hexByName: Record<string, string> = {};
+  products.forEach((p) => {
+    const name = colorFilterNameOf(p);
+    if (name && !(name in hexByName)) hexByName[name] = variantHexOf(p);
+  });
+  return { names: Object.keys(hexByName).sort((a, b) => a.localeCompare(b, 'pt-BR')), hexByName };
+};

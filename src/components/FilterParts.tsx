@@ -7,7 +7,7 @@ export const FilterSection = ({ title, children }: { title: string; children: Re
   </div>
 );
 
-export const CheckboxItem = ({ label, checked, onClick, count }: { label: string; checked: boolean; onClick: () => void; count?: number }) => (
+export const CheckboxItem = ({ label, checked, onClick, count, swatch }: { label: string; checked: boolean; onClick: () => void; count?: number; swatch?: string }) => (
   <label className="flex items-center gap-2 cursor-pointer group">
     <div
       data-christmas-checkbox
@@ -17,6 +17,7 @@ export const CheckboxItem = ({ label, checked, onClick, count }: { label: string
       {checked && <span className="material-symbols-outlined text-white text-[10px]">check</span>}
     </div>
     <input type="checkbox" className="hidden" checked={checked} onChange={onClick} />
+    {swatch && <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full border border-[#d5d9e2] shadow-inner" style={{ backgroundColor: swatch }} />}
     <span className={`text-sm flex-1 ${checked ? 'text-[#061748] font-semibold' : 'text-[#45464f] group-hover:text-[#061748]'}`}>{label}</span>
     {count !== undefined && <span className="text-[10px] text-[#999]">({count})</span>}
   </label>

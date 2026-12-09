@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { colorFilterNameOf } from '../../lib/variants';
 import { Puck } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
 import { CATALOG_PRODUCTS } from '../../lib/siteStore';
@@ -23,7 +24,7 @@ const FILTER_LABELS = Object.fromEntries(EDITABLE_FILTERS.map(({ key, label }) =
 const readProductFilterValue = (key: EditableFilterKey, product: typeof CATALOG_PRODUCTS[number]) => {
   switch (key) {
     case 'brand': return product.brand;
-    case 'frameColor': return product.colorName;
+    case 'frameColor': return colorFilterNameOf(product);
     case 'shape': return product.shape;
     case 'material': return product.material.split(' ')[0];
     case 'bridgeSize': return product.specs.bridgeWidth;
@@ -40,7 +41,7 @@ export const PageEditorTab: React.FC = () => {
   const saveTimers = useRef<Partial<Record<EditableLayoutPage, number>>>({});
 
   const config = getPageEditorConfig();
-  const availableOptions = [...new Set(CATALOG_PRODUCTS.map((product) => readProductFilterValue(filterKey, product)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const availableOptions = [...new Set(CATALOG_PRODUCTS.map((product) => readProductFilterValue(filterKey, product)))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const visibleOptions = getEditableFilterOptions(filterKey, availableOptions);
   const layoutPage = mode === 'filters' ? null : mode;
 

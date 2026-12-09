@@ -1,4 +1,4 @@
-import { collapseVariants } from '../lib/variants';
+import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
 import { ProductCard } from '../components/ProductCard';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
@@ -72,10 +72,12 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     const brands = getEditableFilterOptions('brand', Array.from(new Set(framesProducts.map((p) => p.brand))).sort());
     const shapes = getEditableFilterOptions('shape', Array.from(new Set(framesProducts.map((p) => p.shape))).sort());
     const materials = getEditableFilterOptions('material', Array.from(new Set(framesProducts.map((p) => p.material.split(' ')[0]))).sort());
-    const frameColors = getEditableFilterOptions('frameColor', Array.from(new Set(framesProducts.map((p) => p.colorName))).sort());
+    const colorOptions = colorFilterOptions(framesProducts);
+    const frameColors = getEditableFilterOptions('frameColor', colorOptions.names);
+    const colorHex = colorOptions.hexByName;
     const bridgeSizes = getEditableFilterOptions('bridgeSize', Array.from(new Set(framesProducts.map((p) => p.specs.bridgeWidth))).sort());
     const maxPrice = Math.max(...framesProducts.map((p) => p.price));
-    return { brands, shapes, materials, frameColors, bridgeSizes, maxPrice };
+    return { brands, shapes, materials, frameColors, colorHex, bridgeSizes, maxPrice };
   }, [framesProducts, storeVersion]);
 
   const toggleFilter = (category: keyof Filters, value: string) => {
@@ -94,7 +96,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
-      if (filters.frameColor.length > 0 && !filters.frameColor.includes(product.colorName)) return false;
+      if (filters.frameColor.length > 0 && !filters.frameColor.includes(colorFilterNameOf(product))) return false;
       if (filters.shape.length > 0 && !filters.shape.includes(product.shape)) return false;
       if (filters.material.length > 0 && !filters.material.some((m) => product.material.includes(m))) return false;
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
@@ -212,7 +214,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       {/* Frame Color */}
       <FilterSection title={showAll ? 'Cor do Produto' : 'Cor da Armação'}>
         {filterOptions.frameColors.map((c) => (
-          <CheckboxItem key={c} label={c} checked={filters.frameColor.includes(c)} onClick={() => toggleFilter('frameColor', c)} />
+          <CheckboxItem key={c} label={c} swatch={filterOptions.colorHex[c]} checked={filters.frameColor.includes(c)} onClick={() => toggleFilter('frameColor', c)} />
         ))}
       </FilterSection>
 
