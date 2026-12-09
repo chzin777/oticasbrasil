@@ -18,6 +18,7 @@ interface Filters {
   gender: string[];
   brand: string[];
   priceRange: [number, number];
+  discountRange: [number, number];
   frameColor: string[];
   lensColor: string[];
   shape: string[];
@@ -31,6 +32,7 @@ const INITIAL_FILTERS: Filters = {
   gender: [],
   brand: [],
   priceRange: [0, 2000],
+  discountRange: [0, 100],
   frameColor: [],
   lensColor: [],
   shape: [],
@@ -96,6 +98,12 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
+      if (filters.discountRange[0] > 0 || filters.discountRange[1] < 100) {
+        const discount = product.originalPrice && product.originalPrice > product.price
+          ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+          : 0;
+        if (discount < filters.discountRange[0] || discount > filters.discountRange[1]) return false;
+      }
       if (filters.frameColor.length > 0 && !filters.frameColor.includes(colorFilterNameOf(product))) return false;
       if (filters.shape.length > 0 && !filters.shape.includes(product.shape)) return false;
       if (filters.material.length > 0 && !filters.material.some((m) => product.material.includes(m))) return false;
@@ -109,6 +117,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     if (filters.gender.length) count += filters.gender.length;
     if (filters.brand.length) count += filters.brand.length;
     if (filters.priceRange[0] > 0 || filters.priceRange[1] < priceCap) count++;
+    if (filters.discountRange[0] > 0 || filters.discountRange[1] < 100) count++;
     if (filters.frameColor.length) count += filters.frameColor.length;
     if (filters.lensColor.length) count += filters.lensColor.length;
     if (filters.shape.length) count += filters.shape.length;
@@ -207,6 +216,62 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+      </FilterSection>
+
+      {/* Discount Range */}
+      <FilterSection title="Faixa de Desconto">
+        <div className="px-1">
+          <div className="flex items-center gap-2 text-xs text-[#45464f] mb-3">
+            <label className="flex-1">
+              <span className="mb-1 block text-[11px]">De</span>
+              <select
+                value={filters.discountRange[0]}
+                onChange={(e) => setFilters(prev => ({
+                  ...prev,
+                  discountRange: [Math.min(Number(e.target.value), prev.discountRange[1]), prev.discountRange[1]],
+                }))}
+                className="w-full rounded-lg border border-[#eceef0] bg-white px-2 py-2 text-xs outline-none focus:border-[#4156b8]"
+              >
+                {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((value) => (
+                  <option key={value} value={value}>{value}%</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex-1">
+              <span className="mb-1 block text-[11px]">Até</span>
+              <select
+                value={filters.discountRange[1]}
+                onChange={(e) => setFilters(prev => ({
+                  ...prev,
+                  discountRange: [prev.discountRange[0], Math.max(Number(e.target.value), prev.discountRange[0])],
+                }))}
+                className="w-full rounded-lg border border-[#eceef0] bg-white px-2 py-2 text-xs outline-none focus:border-[#4156b8]"
+              >
+                {[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((value) => (
+                  <option key={value} value={value}>{value}%</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[
+              ['Até 10%', 0, 10],
+              ['Até 20%', 0, 20],
+              ['Até 30%', 0, 30],
+              ['30% a 50%', 30, 50],
+              ['Acima de 50%', 50, 100],
+            ].map(([label, min, max]) => (
+              <button
+                key={label as string}
+                type="button"
+                onClick={() => setFilters(prev => ({ ...prev, discountRange: [min as number, max as number] }))}
+                className={`px-2.5 py-1.5 rounded-md border text-[10px] transition-all cursor-pointer ${filters.discountRange[0] === min && filters.discountRange[1] === max ? 'bg-[#4156b8] text-white border-[#4156b8]' : 'bg-white text-[#45464f] border-[#eceef0] hover:border-[#4156b8]/50'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
       </FilterSection>
