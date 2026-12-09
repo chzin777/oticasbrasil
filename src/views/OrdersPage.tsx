@@ -146,6 +146,50 @@ const OrderCard: React.FC<{ order: CustomerOrder; onOpen: () => void }> = ({ ord
 
 /* ---------- Detalhe ---------- */
 
+const PAGE_SIZE = 10;
+
+/* Números das páginas com reticências quando são muitas: 1 … 4 5 6 … 12 */
+const pageNumbers = (current: number, total: number): (number | null)[] => {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1].filter((page) => page >= 1 && page <= total));
+  const sorted = [...pages].sort((a, b) => a - b);
+  const result: (number | null)[] = [];
+  sorted.forEach((page, index) => {
+    if (index > 0 && page - sorted[index - 1] > 1) result.push(null);
+    result.push(page);
+  });
+  return result;
+};
+
+const Pager: React.FC<{ page: number; total: number; onChange: (page: number) => void }> = ({ page, total, onChange }) => {
+  const arrow = 'flex h-9 w-9 items-center justify-center rounded-full border border-[#dfe3ea] bg-white text-[#061748] hover:border-[#4156b8] cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:border-[#dfe3ea]';
+  return (
+    <nav aria-label="Páginas" className="flex items-center justify-center gap-1.5 pt-2">
+      <button type="button" aria-label="Página anterior" disabled={page <= 1} onClick={() => onChange(page - 1)} className={arrow}>
+        <span className="material-symbols-outlined text-[20px]">chevron_left</span>
+      </button>
+      {pageNumbers(page, total).map((item, index) => item === null ? (
+        <span key={`gap-${index}`} className="px-1 text-sm text-[#9ca3af]">…</span>
+      ) : (
+        <button
+          key={item}
+          type="button"
+          aria-current={item === page ? 'page' : undefined}
+          onClick={() => onChange(item)}
+          className={`h-9 min-w-9 rounded-full px-3 text-sm font-bold cursor-pointer ${
+            item === page ? 'bg-[#061748] text-white' : 'bg-white border border-[#dfe3ea] text-[#4b5563] hover:border-[#4156b8]'
+          }`}
+        >
+          {item}
+        </button>
+      ))}
+      <button type="button" aria-label="Próxima página" disabled={page >= total} onClick={() => onChange(page + 1)} className={arrow}>
+        <span className="material-symbols-outlined text-[20px]">chevron_right</span>
+      </button>
+    </nav>
+  );
+};
+
 const Box: React.FC<{ title?: string; children: React.ReactNode; className?: string }> = ({ title, children, className = '' }) => (
   <section className={`bg-white rounded-2xl border border-[#eceef0] shadow-sm p-5 sm:p-6 min-w-0 ${className}`}>
     {title && <h2 className="text-base font-bold text-[#061748] mb-4">{title}</h2>}
@@ -350,6 +394,7 @@ export const OrdersPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('todas');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     try {
@@ -384,15 +429,26 @@ export const OrdersPage: React.FC = () => {
       || order.items.some((line) => (line.product?.name || '').toLowerCase().includes(term))));
   }, [orders, filter, search]);
 
-  // Agrupa por dia, como no ML
+  // Filtro ou busca novos voltam para a primeira página
+  useEffect(() => { setPage(1); }, [filter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  // Agrupa por dia (só os pedidos da página atual), como no ML
   const groups = useMemo(() => {
     const map = new Map<string, CustomerOrder[]>();
-    for (const order of visible) {
+    for (const order of visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)) {
       const day = longDate(order.created_at);
       map.set(day, [...(map.get(day) || []), order]);
     }
     return [...map.entries()];
-  }, [visible]);
+  }, [visible, currentPage]);
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const selected = selectedId ? orders?.find((order) => order.id === selectedId) : null;
 
@@ -467,14 +523,17 @@ export const OrdersPage: React.FC = () => {
             ) : groups.length === 0 ? (
               <Box><p className="text-sm text-[#6b7280] text-center py-6">Nenhuma compra encontrada.</p></Box>
             ) : (
-              groups.map(([day, list]) => (
-                <section key={day} className="flex flex-col gap-3">
-                  <h2 className="text-sm font-bold text-[#4b5563] px-1">{day}</h2>
-                  {list.map((order) => (
-                    <OrderCard key={order.id} order={order} onOpen={() => navigate(`/minhas-compras?pedido=${order.id}`)} />
-                  ))}
-                </section>
-              ))
+              <>
+                {groups.map(([day, list]) => (
+                  <section key={day} className="flex flex-col gap-3">
+                    <h2 className="text-sm font-bold text-[#4b5563] px-1">{day}</h2>
+                    {list.map((order) => (
+                      <OrderCard key={order.id} order={order} onOpen={() => navigate(`/minhas-compras?pedido=${order.id}`)} />
+                    ))}
+                  </section>
+                ))}
+                {totalPages > 1 && <Pager page={currentPage} total={totalPages} onChange={changePage} />}
+              </>
             )}
           </div>
         )}
