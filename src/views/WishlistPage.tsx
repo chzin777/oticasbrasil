@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePromotions, withOffer } from '../lib/promotions';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
@@ -11,9 +12,11 @@ export const WishlistPage: React.FC = () => {
   const { ids, remove, clear } = useWishlist();
   const cardPlan = useCardInstallmentPlan();
   const [query, setQuery] = useState('');
+  usePromotions();
   const saved = ids
     .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
-    .filter((p): p is NonNullable<typeof p> => !!p);
+    .filter((p): p is NonNullable<typeof p> => !!p)
+    .map(withOffer);
   const q = query.trim().toLowerCase();
   const products = q
     ? saved.filter((p) => [p.name, p.brand, p.colorName, p.shape].some((v) => v?.toLowerCase().includes(q)))

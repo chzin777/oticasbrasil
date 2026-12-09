@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { BuyTogether, FlashOfferBanner, PriceAlertButton, ProductFreeShippingNote, useFreeShippingBadge } from '../components/ProductPromotions';
+import { usePromotions, withOffer } from '../lib/promotions';
 import { ProductCardImage } from '../components/ProductCardImage';
 import { VariantSwatches } from '../components/ProductCard';
 import { useNavigate } from '../lib/navigation';
@@ -17,7 +19,7 @@ import { ProductMiniShelf, ProductQuestions, useProductDiscovery } from '../comp
 
 interface ProductPageProps {
   product: EyewearProduct;
-  onGoToCheckout: (item: OrderItem) => void;
+  onGoToCheckout: (item: OrderItem | OrderItem[]) => void;
   onOpenLensGuide: () => void;
   onOpenCepModal: () => void;
   onSelectProduct?: (product: EyewearProduct) => void;
@@ -60,21 +62,24 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const navigate = useNavigate();
   const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies, faq } = useStoreSettings();
   const cardPlan = useCardInstallmentPlan();
+  const promotions = usePromotions();
+  const hasFreeShipping = useFreeShippingBadge();
   // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
   const similarProducts = useMemo(() => {
     // Outras cores do mesmo modelo já aparecem na escolha de variação, não nos similares
     const ownGroup = variantKeyOf(product);
     return collapseVariants(CATALOG_PRODUCTS.filter(
       (p) => p.active === true && p.brand === product.brand && p.id !== product.id && (!ownGroup || variantKeyOf(p) !== ownGroup),
-    )).slice(0, 20);
-  }, [product.brand, product.id, CATALOG_PRODUCTS.length]);
+    )).slice(0, 20).map(withOffer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.brand, product.id, CATALOG_PRODUCTS.length, promotions]);
 
   // Vistos recentemente (neste navegador) e "quem viu este também viu" (visitas anônimas de todos)
   const { recentIds, alsoViewedIds } = useProductDiscovery(product.id);
   const activeById = useMemo(
-    () => new Map(CATALOG_PRODUCTS.filter((p) => p.active === true).map((p) => [p.id, p])),
+    () => new Map(CATALOG_PRODUCTS.filter((p) => p.active === true).map((p) => [p.id, withOffer(p)])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [CATALOG_PRODUCTS.length],
+    [CATALOG_PRODUCTS.length, promotions],
   );
   const recentProducts = recentIds.map((id) => activeById.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, 12);
   const alsoViewedProducts = alsoViewedIds
@@ -461,6 +466,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </div>
             </section>
 
+            {/* Compre junto: kits do painel com este produto */}
+            <BuyTogether
+              product={product}
+              pixDiscountPercent={pixDiscountPercent}
+              onBuy={(kitItems) => onGoToCheckout(kitItems)}
+              onSelectProduct={onSelectProduct}
+              style={{ order: sectionOrder('specifications') }}
+            />
+
             {/* Avaliações de clientes (logo depois da ficha técnica) */}
             <ProductReviewsSection data={reviewData} style={{ order: sectionOrder('specifications') }} />
 
@@ -519,7 +533,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                     const original = simProduct.originalPrice || simProduct.price;
                     const simPixPrice = simProduct.price * (1 - pixDiscountPercent / 100);
                     const plan = cardPlan(simProduct.price);
-                    const freeShipping = false;
+                    const freeShipping = hasFreeShipping(simProduct);
                     return (
                       <div
                         key={`similar-${simProduct.id}-${idx}`}
@@ -630,6 +644,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* Price */}
             <div className="bg-[#f7f9fb] px-4 py-3 rounded-2xl border border-[#eceef0] flex flex-col gap-1.5">
+              <FlashOfferBanner product={product} />
               {product.originalPrice && product.originalPrice > totalPrice && (
                 <div className="flex items-center gap-2 text-xs">
                   <span className="text-[#8a8d96] line-through">R$ {product.originalPrice.toFixed(2).replace('.', ',')}</span>
@@ -657,6 +672,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   : 'no cartão'}
                 <span className="text-[#9ca3af]"> · R$ {totalPrice.toFixed(2).replace('.', ',')}</span>
               </p>
+              {!outOfStock && <PriceAlertButton productId={product.id} />}
             </div>
 
             {/* Color + Calibre */}
@@ -802,6 +818,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <StoreAvailability product={product} />
               </>
             )}
+
+            <ProductFreeShippingNote product={product} />
 
             {/* Trust + shipping */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#45464f]">

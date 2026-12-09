@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
 
@@ -40,6 +41,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const total = items.reduce((acc, i) => acc + i.price * i.quantity, 0);
   const { products } = useCatalogProducts();
+  const { kits } = useCartPromotions(items);
   const [bestSellers, setBestSellers] = useState<string[]>(bestSellersCache ?? []);
 
   useEffect(() => {
@@ -196,9 +198,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
           {/* Footer */}
           <div className="p-6 bg-[#f2f4f6] border-t border-[#e0e3e5] flex flex-col gap-3">
+            <FreeShippingBar items={items} />
+            {kits.discount > 0 && (
+              <div className="flex justify-between items-center text-xs font-bold text-emerald-700">
+                <span className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px]">redeem</span>
+                  Desconto do kit
+                </span>
+                <span>- R$ {kits.discount.toFixed(2).replace('.', ',')}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center text-sm font-bold text-[#061748]">
               <span>Subtotal:</span>
-              <span className="text-xl">R$ {total.toFixed(2).replace('.', ',')}</span>
+              <span className="text-xl">R$ {Math.max(0, total - kits.discount).toFixed(2).replace('.', ',')}</span>
             </div>
             <button
               onClick={() => {

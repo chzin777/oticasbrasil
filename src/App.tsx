@@ -6,6 +6,8 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
+import { withOffer } from './lib/promotions';
+import { useCartPromotions } from './components/CartPromotions';
 import { useParams, usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
 import { SiteRoutesContext } from './siteRoutes';
@@ -123,7 +125,7 @@ function ProductPageRoute({
   onSelectProduct,
   onGoToCheckoutWithProduct
 }: {
-  onGoToCheckout: (item: OrderItem) => void;
+  onGoToCheckout: (item: OrderItem | OrderItem[]) => void;
   onOpenLensGuide: () => void;
   onOpenCepModal: () => void;
   onSelectProduct?: (product: EyewearProduct) => void;
@@ -136,7 +138,10 @@ function ProductPageRoute({
   let productId = rawSlug;
   try { productId = decodeURIComponent(rawSlug); } catch { /* slug já decodificado */ }
   const product = products.find(p => p.id === productId || p.id === rawSlug)
-    || CATALOG_PRODUCTS.find(p => (p.id === productId || p.id === rawSlug) && p.active === true);
+    || (() => {
+      const fallback = CATALOG_PRODUCTS.find(p => (p.id === productId || p.id === rawSlug) && p.active === true);
+      return fallback ? withOffer(fallback) : undefined;
+    })();
 
   if (!product) {
     if (loading || (products.length === 0 && !error)) {
@@ -213,6 +218,26 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD);
   const [items, setItems] = useState<OrderItem[]>([]);
   const pickupStores = usePickupStores();
+
+  // Preço da sacola acompanha o catálogo: oferta relâmpago que começa ou acaba muda o valor do item
+  const { products: storeProducts } = useCatalogProducts();
+  useEffect(() => {
+    if (!storeProducts.length) return;
+    const byId = new Map(storeProducts.map((product) => [product.id, product]));
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        const product = byId.get(item.id);
+        if (!product) return item;
+        const lensExtra = LENS_OPTIONS.find((lens) => lens.name === item.lensType)?.includedPrice ?? 0;
+        const price = Math.round((Number(product.price) + lensExtra) * 100) / 100;
+        if (Math.abs(price - item.price) < 0.005) return item;
+        changed = true;
+        return { ...item, price };
+      });
+      return changed ? next : prev;
+    });
+  }, [storeProducts]);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
   /* Sacola e escolhas do checkout sobrevivem a recarga (ligação, app do banco, bateria). Cartão nunca é guardado.
@@ -564,7 +589,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Calculations
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const totalAutomaticDiscount = couponDiscount + policyDiscount;
+  // Kits (compre junto) completos na sacola: mesmo desconto que o servidor aplica
+  const { kits: kitPromo } = useCartPromotions(items, deliveryMethod === 'sedex' ? address.state || null : null);
+  const kitDiscount = Math.min(Math.max(0, subtotal - policyDiscount), kitPromo.discount);
+  const totalAutomaticDiscount = couponDiscount + policyDiscount + kitDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (settings.payment.pix.discountPercent / 100) : 0;
   const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount;
@@ -745,8 +773,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       const lines = (event as CustomEvent<Array<{ productId: string; quantity: number; options?: Record<string, string> }>>).detail || [];
       const nextItems: OrderItem[] = [];
       for (const line of lines) {
-        const product = CATALOG_PRODUCTS.find((item) => item.id === line.productId && item.active === true);
-        if (!product) continue;
+        const found = CATALOG_PRODUCTS.find((item) => item.id === line.productId && item.active === true);
+        if (!found) continue;
+        const product = withOffer(found);
         const lensType = line.options?.lensType || '';
         const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
         const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
@@ -785,12 +814,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       });
   };
 
-  const handleGoToCheckoutFromProductPage = (orderItem: OrderItem) => {
+  // Um item (Comprar Agora) ou vários (kit do Compre junto)
+  const handleGoToCheckoutFromProductPage = (orderItem: OrderItem | OrderItem[]) => {
     if (!account) {
       redirectToLoginWithTransition();
       return;
     }
-    setItems([orderItem]);
+    setItems(Array.isArray(orderItem) ? orderItem : [orderItem]);
     navigateTo('checkout');
   };
 

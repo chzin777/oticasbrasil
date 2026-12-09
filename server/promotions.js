@@ -1,0 +1,366 @@
+/* Promoções do Marketing: frete grátis, ofertas relâmpago, kits (compre junto) e aviso de baixa de preço.
+   As regras de preço são espelhadas em src/lib/promotions.ts (a loja mostra o mesmo que o servidor cobra). */
+
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const flag = (value, fallback) => (typeof value === 'boolean' ? value : fallback);
+const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+const number = (value, fallback, min, max) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+};
+const money = (value) => Math.round(number(value, 0, 0, 1000000) * 100) / 100;
+const stringList = (value, max = 500, length = 120) => (Array.isArray(value)
+  ? [...new Set(value.filter((item) => typeof item === 'string').map((item) => item.trim().slice(0, length)).filter(Boolean))].slice(0, max)
+  : []);
+const isoDate = (value) => {
+  const time = Date.parse(String(value || ''));
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+};
+const id = (value) => (typeof value === 'string' && /^[a-z0-9-]{4,64}$/i.test(value) ? value : `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+
+/* Produtos, marcas e categorias de uma regra; tudo vazio = vale para todos */
+const normalizeScope = (value) => {
+  const scope = object(value);
+  return {
+    productIds: stringList(scope.productIds, 2000),
+    brands: stringList(scope.brands, 300),
+    categories: stringList(scope.categories, 20),
+  };
+};
+
+const scopeIsEmpty = (scope) => !scope.productIds.length && !scope.brands.length && !scope.categories.length;
+
+const lower = (value) => String(value || '').trim().toLowerCase();
+
+export const matchesScope = (product, scope, emptyMatches) => {
+  if (!product) return false;
+  if (scopeIsEmpty(scope)) return emptyMatches;
+  return scope.productIds.includes(product.id)
+    || scope.brands.some((brand) => lower(brand) === lower(product.brand))
+    || scope.categories.includes(product.category);
+};
+
+export const defaultPromotions = {
+  freeShipping: {
+    enabled: false,
+    minSubtotal: 0,
+    minItems: 1,
+    include: { productIds: [], brands: [], categories: [] },
+    exclude: { productIds: [], brands: [], categories: [] },
+    states: [],
+  },
+  flashOffers: [],
+  kits: [],
+};
+
+export const normalizePromotions = (input) => {
+  const source = object(input);
+  const shipping = object(source.freeShipping);
+  return {
+    freeShipping: {
+      enabled: flag(shipping.enabled, false),
+      minSubtotal: money(shipping.minSubtotal),
+      minItems: Math.round(number(shipping.minItems, 1, 1, 99)),
+      include: normalizeScope(shipping.include),
+      exclude: normalizeScope(shipping.exclude),
+      states: stringList(shipping.states, 27, 2).map((uf) => uf.toUpperCase()).filter((uf) => UFS.includes(uf)),
+    },
+    flashOffers: (Array.isArray(source.flashOffers) ? source.flashOffers : []).slice(0, 50).map((raw) => {
+      const offer = object(raw);
+      return {
+        id: id(offer.id),
+        name: text(offer.name, 80) || 'Oferta relâmpago',
+        active: flag(offer.active, true),
+        startsAt: isoDate(offer.startsAt),
+        endsAt: isoDate(offer.endsAt),
+        discountType: offer.discountType === 'fixed' ? 'fixed' : 'percentage',
+        discountValue: offer.discountType === 'fixed' ? money(offer.discountValue) : number(offer.discountValue, 0, 0, 95),
+        scope: normalizeScope(offer.scope),
+        unitsPerProduct: Math.round(number(offer.unitsPerProduct, 0, 0, 100000)),
+        showOnHome: flag(offer.showOnHome, true),
+      };
+    }),
+    kits: (Array.isArray(source.kits) ? source.kits : []).slice(0, 100).map((raw) => {
+      const kit = object(raw);
+      const items = (Array.isArray(kit.items) ? kit.items : [])
+        .map((item) => ({ productId: text(object(item).productId, 120), quantity: Math.round(number(object(item).quantity, 1, 1, 10)) }))
+        .filter((item, index, list) => item.productId && list.findIndex((other) => other.productId === item.productId) === index)
+        .slice(0, 6);
+      return {
+        id: id(kit.id),
+        name: text(kit.name, 80) || 'Compre junto',
+        active: flag(kit.active, true),
+        items,
+        discountType: kit.discountType === 'fixed' ? 'fixed' : 'percentage',
+        discountValue: kit.discountType === 'fixed' ? money(kit.discountValue) : number(kit.discountValue, 0, 0, 90),
+      };
+    }),
+  };
+};
+
+export class PromotionsError extends Error {}
+
+export const validatePromotions = (promotions) => {
+  for (const offer of promotions.flashOffers) {
+    if (!offer.startsAt || !offer.endsAt) throw new PromotionsError(`Informe o início e o fim da oferta "${offer.name}".`);
+    if (Date.parse(offer.endsAt) <= Date.parse(offer.startsAt)) throw new PromotionsError(`O fim da oferta "${offer.name}" precisa ser depois do início.`);
+    if (!(offer.discountValue > 0)) throw new PromotionsError(`Informe o desconto da oferta "${offer.name}".`);
+    if (scopeIsEmpty(offer.scope)) throw new PromotionsError(`Escolha os produtos, marcas ou categorias da oferta "${offer.name}".`);
+  }
+  for (const kit of promotions.kits) {
+    if (kit.items.length < 2) throw new PromotionsError(`O kit "${kit.name}" precisa de pelo menos 2 produtos.`);
+    if (!(kit.discountValue > 0)) throw new PromotionsError(`Informe o desconto do kit "${kit.name}".`);
+  }
+};
+
+export const loadPromotions = async (pool) => {
+  const { rows } = await pool.query('SELECT data FROM store_promotions WHERE id = 1');
+  return normalizePromotions(rows[0]?.data);
+};
+
+/* ---------- Ofertas relâmpago ---------- */
+
+const round = (value) => Math.round(value * 100) / 100;
+
+const offerRunning = (offer, now) => offer.active
+  && offer.startsAt && offer.endsAt
+  && Date.parse(offer.startsAt) <= now && now < Date.parse(offer.endsAt);
+
+/* Unidades vendidas em cada oferta (pedidos cancelados devolvem as unidades): chave "oferta:produto" */
+export const loadFlashSold = async (pool) => {
+  const { rows } = await pool.query(
+    `SELECT oi.product_snapshot->>'flashOfferId' AS offer_id, oi.product_id, SUM(oi.quantity)::int AS sold
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+      WHERE o.status <> 'canceled' AND oi.product_snapshot ? 'flashOfferId'
+      GROUP BY 1, 2`,
+  );
+  return new Map(rows.map((row) => [`${row.offer_id}:${row.product_id}`, row.sold]));
+};
+
+/* Oferta que vale agora para o produto (a primeira da lista que ainda tem unidades) */
+export const flashOfferFor = (product, offers, sold, now = Date.now()) => {
+  for (const offer of offers) {
+    if (!offerRunning(offer, now) || !matchesScope(product, offer.scope, false)) continue;
+    const remaining = offer.unitsPerProduct > 0
+      ? Math.max(0, offer.unitsPerProduct - (sold.get(`${offer.id}:${product.id}`) || 0))
+      : null;
+    if (remaining === 0) continue;
+    const base = Number(product.price) || 0;
+    const price = offer.discountType === 'fixed'
+      ? Math.max(0.01, round(base - offer.discountValue))
+      : Math.max(0.01, round(base * (1 - offer.discountValue / 100)));
+    if (price >= base) continue;
+    return { offer, price, basePrice: base, remaining };
+  }
+  return null;
+};
+
+/* Produto com o preço da oferta aplicado (o "De" passa a ser o preço normal) */
+export const withFlashOffer = (product, offers, sold, now = Date.now()) => {
+  const match = flashOfferFor(product, offers, sold, now);
+  if (!match) return product;
+  return {
+    ...product,
+    price: match.price,
+    originalPrice: Math.max(Number(product.originalPrice) || 0, match.basePrice),
+    flashOffer: { id: match.offer.id, name: match.offer.name, endsAt: match.offer.endsAt, remaining: match.remaining, basePrice: match.basePrice },
+  };
+};
+
+/* ---------- Frete grátis ---------- */
+
+/* lines: [{ product, quantity, unitPrice }]; state: UF do endereço (null = ainda não informado) */
+export const evaluateFreeShipping = (config, lines, state = null) => {
+  if (!config.enabled) return { enabled: false, applies: false, remaining: 0 };
+  const eligible = lines.filter((line) => matchesScope(line.product, config.include, true) && !matchesScope(line.product, config.exclude, false));
+  const subtotal = eligible.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const quantity = eligible.reduce((sum, line) => sum + line.quantity, 0);
+  const regionOk = !config.states.length || !state || config.states.includes(String(state).toUpperCase());
+  return {
+    enabled: true,
+    applies: quantity > 0 && quantity >= config.minItems && subtotal >= config.minSubtotal && regionOk,
+    remaining: round(Math.max(0, config.minSubtotal - subtotal)),
+    missingItems: Math.max(0, config.minItems - quantity),
+    regionOk,
+  };
+};
+
+/* ---------- Kits (compre junto) ---------- */
+
+/* Desconto dos kits completos na sacola; cada unidade entra em um kit só (o de maior desconto primeiro) */
+export const evaluateKits = (kits, lines) => {
+  const available = new Map();
+  const prices = new Map();
+  for (const line of lines) {
+    available.set(line.product.id, (available.get(line.product.id) || 0) + line.quantity);
+    prices.set(line.product.id, line.unitPrice);
+  }
+  const candidates = kits
+    .filter((kit) => kit.active && kit.items.length >= 2 && kit.items.every((item) => prices.has(item.productId)))
+    .map((kit) => {
+      const value = kit.items.reduce((sum, item) => sum + prices.get(item.productId) * item.quantity, 0);
+      const discount = kit.discountType === 'fixed' ? Math.min(value, kit.discountValue) : value * kit.discountValue / 100;
+      return { kit, discount };
+    })
+    .sort((a, b) => b.discount - a.discount);
+  let total = 0;
+  const applied = [];
+  for (const { kit, discount } of candidates) {
+    const times = Math.min(...kit.items.map((item) => Math.floor((available.get(item.productId) || 0) / item.quantity)));
+    if (times < 1) continue;
+    kit.items.forEach((item) => available.set(item.productId, available.get(item.productId) - item.quantity * times));
+    total += discount * times;
+    applied.push({ id: kit.id, name: kit.name, times, discount: round(discount * times) });
+  }
+  return { discount: round(total), applied };
+};
+
+/* ---------- Rotas ---------- */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const registerPromotions = (app, deps) => {
+  const {
+    pool, redis, jsonError, requireSameOrigin, requireAdmin, getSession, loadStoreState, currentProducts,
+    sendEmail, emailLayout, escapeHtml, limitByIp, siteUrl, audit,
+  } = deps;
+
+  /* Configuração pública: o que a loja precisa para mostrar preços, barra de frete e kits */
+  app.get('/api/store/offers', async (_req, res, next) => {
+    try {
+      const [promotions, sold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
+      const now = Date.now();
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        serverTime: new Date(now).toISOString(),
+        freeShipping: promotions.freeShipping,
+        // Só as ofertas que ainda vão acontecer ou estão valendo (com o que já foi vendido de cada produto)
+        flashOffers: promotions.flashOffers
+          .filter((offer) => offer.active && offer.endsAt && Date.parse(offer.endsAt) > now)
+          .map((offer) => ({
+            ...offer,
+            sold: Object.fromEntries([...sold.entries()]
+              .filter(([key]) => key.startsWith(`${offer.id}:`))
+              .map(([key, value]) => [key.slice(offer.id.length + 1), value])),
+          })),
+        kits: promotions.kits.filter((kit) => kit.active),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/admin/promotions', requireAdmin('catalog'), async (_req, res, next) => {
+    try {
+      res.json({ promotions: await loadPromotions(pool) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/admin/promotions', requireSameOrigin, requireAdmin('catalog'), async (req, res, next) => {
+    try {
+      const promotions = normalizePromotions(req.body);
+      validatePromotions(promotions);
+      await pool.query(
+        `INSERT INTO store_promotions (id, data, updated_at) VALUES (1, $1::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(promotions)],
+      );
+      if (audit) await audit(req.admin, 'promotions.update', 'promotions', null, {}).catch(() => {});
+      res.json({ promotions });
+    } catch (error) {
+      if (error instanceof PromotionsError) return jsonError(res, 400, error.message);
+      next(error);
+    }
+  });
+
+  /* ---------- Avise-me se baixar o preço ---------- */
+
+  const effectivePrices = async () => {
+    const [state, promotions, sold] = await Promise.all([loadStoreState(), loadPromotions(pool), loadFlashSold(pool)]);
+    const now = Date.now();
+    return new Map(currentProducts(state)
+      .filter((product) => product?.active === true)
+      .map((product) => [product.id, withFlashOffer(product, promotions.flashOffers, sold, now)]));
+  };
+
+  app.post('/api/store/price-alerts', requireSameOrigin, async (req, res, next) => {
+    try {
+      if (!(await limitByIp(req, res, 'price-alert-attempts', 30, 3600))) return;
+      let email = String(req.body?.email || '').trim().toLowerCase().slice(0, 254);
+      // Logado: usa o e-mail da conta (a lista de desejos inscreve sozinha)
+      if (!email) {
+        const session = await getSession(req).catch(() => null);
+        if (session?.role === 'customer') {
+          const { rows } = await pool.query('SELECT email FROM customers WHERE id = $1', [session.id]);
+          email = String(rows[0]?.email || '').toLowerCase();
+        }
+        if (!email) return jsonError(res, 401, 'Informe seu e-mail.');
+      }
+      if (!EMAIL.test(email)) return jsonError(res, 400, 'Informe um e-mail válido.');
+      const productId = String(req.body?.productId || '').slice(0, 120);
+      const product = (await effectivePrices()).get(productId);
+      if (!product) return jsonError(res, 404, 'Produto não encontrado.');
+      // Uma inscrição pendente por e-mail e produto: inscrever de novo atualiza o preço de referência
+      await pool.query(
+        `INSERT INTO price_alerts (email, product_id, base_price) VALUES ($1, $2, $3)
+         ON CONFLICT (LOWER(email), product_id) WHERE notified_at IS NULL
+         DO UPDATE SET base_price = EXCLUDED.base_price, created_at = NOW()`,
+        [email, productId, Number(product.price)],
+      );
+      res.status(201).json({ ok: true, email });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* Preço caiu (preço novo ou oferta relâmpago): um aviso por inscrição */
+  const notifyPriceDrops = async () => {
+    const { rows } = await pool.query(
+      'SELECT id, email, product_id, base_price FROM price_alerts WHERE notified_at IS NULL ORDER BY created_at LIMIT 1000',
+    );
+    if (!rows.length) return;
+    const products = await effectivePrices();
+    for (const alert of rows) {
+      const product = products.get(alert.product_id);
+      const before = Number(alert.base_price);
+      if (!product || !(Number(product.price) < before - 0.009)) continue;
+      const { rowCount } = await pool.query(
+        'UPDATE price_alerts SET notified_at = NOW(), notified_price = $2 WHERE id = $1 AND notified_at IS NULL',
+        [alert.id, Number(product.price)],
+      );
+      if (!rowCount) continue;
+      const brl = (value) => `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+      const ending = product.flashOffer
+        ? ` A oferta vale até ${new Date(product.flashOffer.endsAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`
+        : '';
+      await sendEmail(
+        alert.email,
+        `Baixou o preço: ${product.name}`,
+        emailLayout({
+          title: 'O preço baixou',
+          intro: `<strong>${escapeHtml(product.name)}</strong> saiu de <span style="text-decoration:line-through;">${brl(before)}</span> para <strong>${brl(product.price)}</strong>.${ending}`,
+          body: '',
+          cta: { label: 'Ver produto', url: `${siteUrl}/produto/${encodeURIComponent(product.id)}` },
+          footnote: 'Você recebeu este e-mail porque pediu para ser avisado quando o preço deste produto baixasse (ou o colocou na sua lista de desejos). Este é um aviso único.',
+        }),
+      ).catch((error) => console.error('[baixou-o-preco] Falha ao enviar:', error.message));
+    }
+  };
+
+  return {
+    start: () => {
+      const run = async () => {
+        const locked = await redis.set('promotions:price-drop-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 240 } }).catch(() => null);
+        if (!locked) return;
+        await notifyPriceDrops().catch((error) => console.error('[baixou-o-preco] Falha na rotina:', error.message));
+      };
+      setTimeout(() => void run(), 90 * 1000);
+      setInterval(() => void run(), 5 * 60 * 1000);
+    },
+  };
+};

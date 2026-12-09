@@ -17,6 +17,9 @@ const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ 
 const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
 const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
 const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
+const FreeShippingTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
+const FlashOffersTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FlashOffersTab })));
+const KitsTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.KitsTab })));
 const BannersTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
 const SettingsTab = React.lazy(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
 const PageEditorTab = React.lazy(() =>
@@ -34,6 +37,9 @@ const TAB_PATHS: Record<string, string> = {
   reviews: 'avaliacoes',
   discounts: 'descontos',
   coupons: 'cupons',
+  'free-shipping': 'frete-gratis',
+  'flash-offers': 'ofertas-relampago',
+  kits: 'kits',
   banners: 'banners',
   'page-editor': 'editor-de-paginas',
   settings: 'configuracoes',
@@ -68,6 +74,9 @@ const TABS: TabDef[] = [
   { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', el: <QuestionsTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
+  { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', el: <FreeShippingTab /> },
+  { id: 'flash-offers', label: 'Ofertas relâmpago', desc: 'Preço por tempo limitado com contador', icon: 'bolt', permission: 'catalog', el: <FlashOffersTab /> },
+  { id: 'kits', label: 'Kits', desc: 'Compre junto com desconto', icon: 'redeem', permission: 'catalog', el: <KitsTab /> },
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
   { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
   { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
@@ -77,7 +86,7 @@ const TABS: TabDef[] = [
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'customers'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'showcases', 'tags', 'reviews', 'questions'] },
-  { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'banners', 'page-editor'] },
+  { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'kits', 'banners', 'page-editor'] },
 ];
 
 const ADMIN_TABS_KEY = 'oticas_admin_tabs';

@@ -1,4 +1,5 @@
 import React from 'react';
+import { usePromotions, withOffer } from '../lib/promotions';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
 import { useCompare } from '../components/CompareContext';
@@ -18,9 +19,11 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) 
   const navigate = useNavigate();
   const { ids, remove, clear } = useCompare();
   const stores = usePickupStores();
+  usePromotions();
   const products = ids
     .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
-    .filter((p): p is EyewearProduct => !!p);
+    .filter((p): p is EyewearProduct => !!p)
+    .map(withOffer);
 
   const availability = (product: EyewearProduct) => {
     if (!product.stockByStore) return 'Disponível';

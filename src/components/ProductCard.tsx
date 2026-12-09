@@ -1,4 +1,5 @@
 import React from 'react';
+import { CardPromoLines } from './ProductPromotions';
 import { EyewearProduct } from '../types';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
 import { ProductCardImage } from './ProductCardImage';
@@ -120,6 +121,7 @@ const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan,
             ou R$ {brl(product.price)} em <span className="text-[#00a650]">{plan.count}x R$ {plan.value} sem juros</span>
           </p>
         )}
+        <CardPromoLines product={product} className="mt-1.5" />
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -188,6 +190,7 @@ const GridCard: React.FC<CardParts & { discountPct: number; showListActions: boo
           {plan && (
             <p className="text-xs text-[#4156b8] font-semibold">ou {plan.count}x de R$ {plan.value} sem juros</p>
           )}
+          <CardPromoLines product={product} />
           <div className="flex gap-2 pt-3">
             <button
               type="button"

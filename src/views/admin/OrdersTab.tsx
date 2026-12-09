@@ -16,6 +16,7 @@ interface OrderRecord {
   discount: string;
   total: string;
   coupon_code: string | null;
+  free_shipping?: boolean;
   tracking_code: string | null;
   created_at: string;
   installments?: number;
@@ -270,6 +271,7 @@ export const OrdersTab: React.FC = () => {
                     <p className="mt-1 text-xs text-amber-700">
                       Pagamento: {paymentLabel[order.payment_status] || order.payment_status}
                       {order.coupon_code ? ` · cupom ${order.coupon_code}` : ''}
+                      {order.free_shipping ? ' · frete grátis' : ''}
                     </p>
                     {order.payment_url && (
                       <a href={order.payment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-[#4156b8] hover:underline">

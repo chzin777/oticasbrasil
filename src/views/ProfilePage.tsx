@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withOffer } from '../lib/promotions';
 import { useNavigate } from '../lib/navigation';
 import { CustomerData, AddressData, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
@@ -139,7 +140,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const favorites = ids
     .map((id) => CATALOG_PRODUCTS.find((p) => p.id === id && p.active === true))
-    .filter((p): p is NonNullable<typeof p> => !!p);
+    .filter((p): p is NonNullable<typeof p> => !!p)
+    .map(withOffer);
 
   const cartCount = cartItems.reduce((acc, i) => acc + i.quantity, 0);
   const cartTotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useCartPromotions } from '../components/CartPromotions';
 import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount';
 import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
@@ -111,8 +112,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const { payment } = useStoreSettings();
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  // Inclui o desconto automático, como no resumo do pedido e no valor cobrado
-  const baseSubtotalAfterCoupon = Math.max(0, subtotal - couponDiscount - (policyDiscount || 0));
+  const shippingState = deliveryMethod === 'sedex' ? address.state || null : null;
+  const { kits: kitPromo } = useCartPromotions(items, shippingState);
+  const kitDiscount = Math.min(Math.max(0, subtotal - (policyDiscount || 0)), kitPromo.discount);
+  // Inclui o desconto automático e o dos kits, como no resumo do pedido e no valor cobrado
+  const baseSubtotalAfterCoupon = Math.max(0, subtotal - couponDiscount - (policyDiscount || 0) - kitDiscount);
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterCoupon * (payment.pix.discountPercent / 100) : 0;
   const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount;
 
@@ -490,6 +494,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               onApplyCoupon={onApplyCoupon}
               couponDiscount={couponDiscount}
               policyDiscount={policyDiscount}
+              shippingState={shippingState}
               onCheckout={finishOrder}
               isSubmitting={isSubmitting}
               onOpenLensCustomizer={onOpenLensCustomizer}

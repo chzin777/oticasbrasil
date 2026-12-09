@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { FlashOfferShelves } from '../components/ProductPromotions';
 import { useCatalogProducts } from '../lib/siteStore';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
@@ -157,6 +158,20 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         {hasProducts && (
           <div className="flex flex-col gap-16 sm:gap-20">
+            {/* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago) */}
+            <FlashOfferShelves
+              products={CATALOG_PRODUCTS}
+              renderShelf={(offerId, items) => (
+                <HomeShelf
+                  list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: items.length, active: true, placement: 'featured', rows: 1 }}
+                  products={collapseVariants(items)}
+                  variant="row"
+                  pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+                  onSelectProduct={onSelectProduct}
+                  onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+                />
+              )}
+            />
             {shelvesFor('featured').map(({ list, items }) => (
               <HomeShelf
                 key={list.id}

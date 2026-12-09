@@ -4,6 +4,7 @@ import type { Data } from '@puckeditor/core';
 import { AVAILABLE_COUPONS, Coupon } from '../data/mockData';
 import { EyewearProduct } from '../types';
 import { collapseVariants, variantKeyOf } from './variants';
+import { applyFlashOffers, subscribeOffers } from './promotions';
 
 /* Catálogo global mutável — inicia vazio; preenchido exclusivamente pela API */
 export const CATALOG_PRODUCTS: EyewearProduct[] = [];
@@ -1552,7 +1553,8 @@ export const useCatalogProducts = (
 ): { products: EyewearProduct[]; loading: boolean; error: boolean } => {
   useSiteData();
   const includeInactive = options.includeInactive === true;
-  const visibleProducts = () => (includeInactive ? mergedCatalog() : mergedCatalog().filter(isProductActive));
+  // Na loja o preço das ofertas relâmpago já vem aplicado; o painel (includeInactive) vê sempre o preço cadastrado
+  const visibleProducts = () => (includeInactive ? mergedCatalog() : applyFlashOffers(mergedCatalog().filter(isProductActive)));
   const [state, setState] = useState<{ products: EyewearProduct[]; loading: boolean; error: boolean }>({
     products: visibleProducts(),
     loading: catalogLoading,
@@ -1601,8 +1603,10 @@ export const useCatalogProducts = (
     const retryInterval = setInterval(checkAndRetry, 5000);
 
     listeners.add(syncState);
+    const unsubscribeOffers = includeInactive ? () => {} : subscribeOffers(syncState);
     return () => {
       listeners.delete(syncState);
+      unsubscribeOffers();
       clearInterval(retryInterval);
       if (retryTimer) clearTimeout(retryTimer);
     };

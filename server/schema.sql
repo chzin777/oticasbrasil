@@ -372,3 +372,27 @@ CREATE TRIGGER orders_paid_at BEFORE INSERT OR UPDATE OF payment_status ON order
   FOR EACH ROW EXECUTE FUNCTION orders_set_paid_at();
 -- Pedidos já pagos no cartão: aprovados na hora da compra
 UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND payment_method = 'card' AND payment_status IN ('paid', 'refunded');
+
+-- Promoções do Marketing (frete grátis, ofertas relâmpago e kits), editadas no painel
+CREATE TABLE IF NOT EXISTS store_promotions (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Pedido que se enquadrou na regra de frete grátis
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS free_shipping BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Avise-me se baixar o preço (botão do produto e lista de desejos)
+CREATE TABLE IF NOT EXISTS price_alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  base_price NUMERIC(12, 2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  notified_at TIMESTAMPTZ,
+  notified_price NUMERIC(12, 2)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS price_alerts_pending_idx
+  ON price_alerts (LOWER(email), product_id)
+  WHERE notified_at IS NULL;

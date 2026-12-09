@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
@@ -14,6 +15,8 @@ interface OrderSummaryProps {
   onApplyCoupon: (code: string | null, discountAmount: number) => void;
   couponDiscount: number;
   policyDiscount?: number;
+  /** UF do endereço de entrega (regra de frete grátis por estado) */
+  shippingState?: string | null;
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenLensCustomizer?: (item: OrderItem) => void;
@@ -29,6 +32,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   onApplyCoupon,
   couponDiscount,
   policyDiscount = 0,
+  shippingState = null,
   onCheckout,
   isSubmitting,
   canCheckout = true,
@@ -42,7 +46,9 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const totalAutomaticDiscount = couponDiscount + policyDiscount;
+  const { kits: kitPromo, freeShipping } = useCartPromotions(items, shippingState);
+  const kitDiscount = Math.min(Math.max(0, subtotal - policyDiscount), kitPromo.discount);
+  const totalAutomaticDiscount = couponDiscount + policyDiscount + kitDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const { payment } = useStoreSettings();
   const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts, payment.card);
@@ -197,10 +203,23 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             </div>
           )}
 
+          {kitDiscount > 0 && (
+            <div className="flex justify-between text-emerald-700 font-medium">
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[14px]">redeem</span>
+                Desconto do kit
+              </span>
+              <span>- R$ {kitDiscount.toFixed(2).replace('.', ',')}</span>
+            </div>
+          )}
+
           <div className="flex justify-between text-[#45464f]">
             <span>{deliveryMethod === 'boutique' ? 'Retirada na loja' : 'Frete Correios com Seguro'}</span>
-            <span className="text-[#4156b8] font-bold">Grátis</span>
+            <span className={deliveryMethod === 'sedex' && freeShipping.applies ? 'font-bold text-emerald-700' : 'text-[#4156b8] font-bold'}>
+              {deliveryMethod === 'sedex' && freeShipping.applies ? 'Frete grátis' : 'Grátis'}
+            </span>
           </div>
+          {deliveryMethod === 'sedex' && <FreeShippingBar items={items} state={shippingState} className="pt-1" />}
 
           {paymentMethod === 'pix' && pixDiscount > 0 && (
             <div className="flex justify-between items-center text-[#F7915E] font-semibold">

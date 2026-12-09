@@ -15,6 +15,7 @@ import { loadSettings, maxInstallmentsFor } from './settings.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
+import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
   enqueueHistoricalSync,
@@ -404,8 +405,10 @@ app.get('/api/store/settings', async (_req, res, next) => {
 
 app.get('/api/store/products', async (_req, res, next) => {
   try {
-    const state = await loadStoreState();
-    res.json({ products: currentProducts(state) });
+    const [state, promotions, flashSold] = await Promise.all([loadStoreState(), loadPromotions(pool), loadFlashSold(pool)]);
+    const now = Date.now();
+    // Preço da oferta relâmpago já aplicado (a sacola restaurada usa este preço)
+    res.json({ products: currentProducts(state).map((product) => withFlashOffer(product, promotions.flashOffers, flashSold, now)) });
   } catch (error) {
     next(error);
   }
@@ -1598,6 +1601,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
 
     const state = await loadStoreState();
     const products = new Map(currentProducts(state).map((product) => [product.id, product]));
+    const [promotions, flashSold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
     const orderItems = [];
     for (const item of items) {
       const product = products.get(item?.productId);
@@ -1609,7 +1613,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       const options = item.options && typeof item.options === 'object' ? item.options : {};
       // Acréscimo da lente escolhida (mesma tabela exibida na loja)
       const lensExtra = product.id === accessoryProduct.id ? 0 : (lensUpcharges[String(options.lensType || '')] || 0);
-      const price = Number(product.price) + lensExtra;
+      // Oferta relâmpago valendo agora: preço da oferta, até acabarem as unidades reservadas para ela
+      const flash = product.id === accessoryProduct.id ? null : flashOfferFor(product, promotions.flashOffers, flashSold);
+      if (flash && flash.remaining !== null && item.quantity > flash.remaining) {
+        return jsonError(res, 400, `A oferta de ${product.name} tem só ${flash.remaining} ${flash.remaining === 1 ? 'unidade restante' : 'unidades restantes'}. Ajuste a quantidade.`);
+      }
+      const price = (flash ? flash.price : Number(product.price)) + lensExtra;
       if (!Number.isFinite(price) || price < 0) {
         return jsonError(res, 400, 'O preço de um produto está inválido.');
       }
@@ -1618,6 +1627,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         quantity: item.quantity,
         options,
         unitPrice: Math.round(price * 100) / 100,
+        flashOfferId: flash ? flash.offer.id : null,
       });
     }
 
@@ -1713,13 +1723,20 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
     discount += appliedPolicyDiscount;
 
+    // Kits (compre junto) completos na sacola
+    const promoLines = orderItems.map((item) => ({ product: item.product, quantity: item.quantity, unitPrice: item.unitPrice }));
+    const kitDiscount = Math.min(subtotal - appliedPolicyDiscount, evaluateKits(promotions.kits, promoLines).discount);
+    discount += kitDiscount;
+    // Frete grátis pela regra do painel (o valor do frete entra quando o cálculo dos Correios estiver ligado)
+    const freeShipping = deliveryMethod === 'sedex' && evaluateFreeShipping(promotions.freeShipping, promoLines, safeAddress.state).applies;
+
     const normalizedCode = normalizeCouponCode(couponCode);
     if (normalizedCode) {
       const result = evaluateCoupon(state, normalizedCode, subtotal);
       if (result.error) {
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${result.error}`);
       }
-      discount += Math.min(subtotal - appliedPolicyDiscount, result.discount);
+      discount += Math.min(subtotal - appliedPolicyDiscount - kitDiscount, result.discount);
     }
     if (paymentMethod === 'pix') discount += (subtotal - discount) * settings.payment.pix.discountPercent / 100;
     discount = Math.round(discount * 100) / 100;
@@ -1765,8 +1782,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     await client.query('BEGIN');
     const { rows } = await client.query(
       `INSERT INTO orders
-        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13)
+        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
       [
         randomUUID(),
@@ -1782,6 +1799,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         asaasConfigured ? 'pending' : 'demo_unpaid',
         installments,
         idempotencyKey,
+        freeShipping,
       ],
     );
     const order = rows[0];
@@ -1792,7 +1810,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     // Entrega em casa: o endereço entra na lista de endereços salvos (ou só sobe para o topo se já existir)
     if (deliveryMethod === 'sedex') await rememberAddress(client, req.session.id, safeAddress);
     for (const item of orderItems) {
-      const productSnapshot = { ...item.product, selectedOptions: item.options };
+      const productSnapshot = { ...item.product, selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
       await client.query(
         `INSERT INTO order_items (order_id, product_id, product_snapshot, quantity, unit_price)
          VALUES ($1, $2, $3::jsonb, $4, $5)`,
@@ -2085,6 +2103,22 @@ registerShopExtras(app, {
   onOrderChanged: (orderId) => enqueueOrder(pool, orderId),
 });
 
+const promotionsModule = registerPromotions(app, {
+  pool,
+  redis,
+  jsonError,
+  requireSameOrigin,
+  requireAdmin,
+  getSession,
+  loadStoreState,
+  currentProducts,
+  sendEmail: engagement.sendEmail,
+  emailLayout: engagement.emailLayout,
+  escapeHtml: engagement.escapeHtml,
+  limitByIp: engagement.limitByIp,
+  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+});
+
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
 // Fotos de produtos hospedadas no servidor (volume oticas_site_media); nomes nunca mudam, então cache longo
 app.use('/media', express.static(path.join(root, 'media'), { maxAge: '365d', immutable: true, index: false, fallthrough: false }));
@@ -2140,6 +2174,7 @@ const start = async () => {
   }
   startIntegrationWorker(pool);
   engagement.start();
+  promotionsModule.start();
   createServer(app).listen(port, '0.0.0.0', () => {
     console.info(`Óticas Brasil disponível na porta ${port}.`);
   });

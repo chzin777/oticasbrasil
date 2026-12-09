@@ -35,6 +35,15 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (id: string) => {
       const removing = ids.includes(id);
       setIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+      // Logado: favoritar já inscreve no aviso de baixa de preço (sem conta o servidor recusa e nada acontece)
+      if (!removing) {
+        void fetch('/api/store/price-alerts', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: id }),
+        }).catch(() => {});
+      }
       toast.success(removing ? 'Removido da lista de desejos' : 'Adicionado à lista de desejos');
     },
     [ids, toast]
