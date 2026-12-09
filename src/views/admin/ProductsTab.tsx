@@ -125,7 +125,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
   const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();
   const [p, setP] = useState<EyewearProduct>(initial);
-  const [priceInput, setPriceInput] = useState(() => initial.price > 0 ? formatPriceInput(initial.price) : '0,00');
+  // O campo Preço mostra o preço cheio (VM7); com desconto, o preço de venda é o preço cheio menos o desconto
+  const [priceInput, setPriceInput] = useState(() => {
+    const base = initial.originalPrice && initial.originalPrice > initial.price ? initial.originalPrice : initial.price;
+    return base > 0 ? formatPriceInput(base) : '0,00';
+  });
   const [invalidFields, setInvalidFields] = useState<{ name: boolean; price: boolean; photos: boolean }>({
     name: false,
     price: false,
@@ -250,19 +254,22 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
   };
 
   const num = (v: string) => (v === '' ? 0 : Number(v));
-  const discountPct = p.originalPrice && p.originalPrice > p.price && p.price > 0 ? Math.round((1 - p.price / p.originalPrice) * 100) : 0;
+  const basePrice = p.originalPrice && p.originalPrice > p.price ? p.originalPrice : p.price;
+  const exactDiscount = p.originalPrice && p.originalPrice > p.price && p.originalPrice > 0 ? (1 - p.price / p.originalPrice) * 100 : 0;
+  const discountPct = Math.round(exactDiscount * 100) / 100;
   const applyPercent = (pct: number) => {
-    const base = p.originalPrice && p.originalPrice > p.price ? p.originalPrice : p.price;
-    if (!(base > 0)) return;
-    if (!(pct > 0)) {
-      setPriceInput(formatPriceInput(base) || '0,00');
-      return setP((prev) => ({ ...prev, price: base, originalPrice: undefined }));
-    }
+    if (!(basePrice > 0)) return;
+    if (!(pct > 0)) return setP((prev) => ({ ...prev, price: basePrice, originalPrice: undefined }));
     const safe = Math.min(pct, 95);
-    const price = Math.round(base * (1 - safe / 100) * 100) / 100;
-    setPriceInput(formatPriceInput(price) || '0,00');
-    setP((prev) => ({ ...prev, originalPrice: base, price }));
+    setP((prev) => ({ ...prev, originalPrice: basePrice, price: Math.round(basePrice * (1 - safe / 100) * 100) / 100 }));
   };
+  /* Novo preço cheio: mantém o mesmo desconto em % */
+  const setBasePrice = (base: number) => setP((prev) => {
+    const prevBase = prev.originalPrice && prev.originalPrice > prev.price ? prev.originalPrice : prev.price;
+    const pct = prev.originalPrice && prev.originalPrice > prev.price && prevBase > 0 ? 1 - prev.price / prevBase : 0;
+    if (!(pct > 0) || !(base > 0)) return { ...prev, price: base, originalPrice: undefined };
+    return { ...prev, originalPrice: base, price: Math.round(base * (1 - pct) * 100) / 100 };
+  });
   const [step, setStep] = useState(0);
   const [editTab, setEditTab] = useState<(typeof PRODUCT_STEPS)[number]['id']>('basics');
   const activeStep = PRODUCT_STEPS[step];
@@ -393,7 +400,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             <Field label="Subcategoria" className="col-span-1 md:col-span-3">
               <input className={inputCls} placeholder="Ex.: ARM ACETATO" value={p.subcategory ?? ''} onChange={(e) => set('subcategory', e.target.value)} />
             </Field>
-            <Field label="Preço (R$)" required className="col-span-1 md:col-span-3">
+            <Field label="Preço (R$)" hint="Preço cheio, antes do desconto" required className="col-span-1 md:col-span-3">
               <input
                 type="text"
                 inputMode="decimal"
@@ -405,14 +412,14 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                   if (e.ctrlKey || e.metaKey || e.altKey) return;
                   const input = e.currentTarget;
                   const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-                  const currentDigits = selectedAll ? '0' : String(Math.round(p.price * 100));
+                  const currentDigits = selectedAll ? '0' : String(Math.round(basePrice * 100));
 
                   if (/^\d$/.test(e.key)) {
                     e.preventDefault();
                     if (currentDigits.length >= 14) return;
                     const price = priceFromDigits(`${currentDigits}${e.key}`);
                     setPriceInput(formatPriceInput(price) || '0,00');
-                    set('price', price);
+                    setBasePrice(price);
                     if (price > 0) clearInvalidField('price');
                     requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
                     return;
@@ -423,7 +430,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                     const digits = selectedAll ? '0' : currentDigits.slice(0, -1) || '0';
                     const price = priceFromDigits(digits);
                     setPriceInput(formatPriceInput(price) || '0,00');
-                    set('price', price);
+                    setBasePrice(price);
                     if (price > 0) clearInvalidField('price');
                     requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
                   }
@@ -439,14 +446,14 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                     : priceFromDigits(digits);
                   if (!Number.isFinite(price) || price < 0) return;
                   setPriceInput(formatPriceInput(price) || '0,00');
-                  set('price', price);
+                  setBasePrice(price);
                   if (price > 0) clearInvalidField('price');
                 }}
                 onChange={(e) => {
                   const digits = e.target.value.replace(/\D/g, '');
                   const price = priceFromDigits(digits);
                   setPriceInput(formatPriceInput(price) || '0,00');
-                  set('price', price);
+                  setBasePrice(price);
                   if (price > 0) clearInvalidField('price');
                 }}
               />
@@ -467,15 +474,15 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 <StoreStockList product={p} />
               </Field>
             )}
-            <Field label="Preço original (R$)" className="col-span-1 md:col-span-3">
-              <input type="number" min={0} step="0.01" className={inputCls} placeholder="Opcional" value={p.originalPrice ?? ''} onChange={(e) => set('originalPrice', e.target.value === '' ? undefined : num(e.target.value))} />
+            <Field label="Preço final (R$)" hint="Preço com o desconto: é o que o cliente paga" className="col-span-1 md:col-span-3">
+              <input className={`${inputCls} font-bold`} disabled value={fmtBRL(p.price)} />
             </Field>
             <Field label="Desconto (%)" className="col-span-1 md:col-span-2">
               <input
                 type="number"
                 min={0}
                 max={95}
-                step="1"
+                step="0.01"
                 placeholder="0"
                 className={inputCls}
                 value={discountPct || ''}
@@ -1470,9 +1477,14 @@ export const ProductsTab: React.FC = () => {
                       </button>
                     </td>
                     <td className="px-2 py-3">
-                      <span className="font-bold text-[#061748]">{fmtBRL(p.price)}</span>
-                      {discount > 0 && (
-                        <span className="ml-2 text-[10px] font-black bg-[#C4D600] text-[#061748] px-2 py-0.5 rounded-full">-{discount}%</span>
+                      {discount > 0 ? (
+                        <>
+                          <span className="block text-[11px] text-[#767680] line-through">{fmtBRL(p.originalPrice!)}</span>
+                          <span className="font-bold text-[#061748]">{fmtBRL(p.price)}</span>
+                          <span className="ml-2 text-[10px] font-black bg-[#C4D600] text-[#061748] px-2 py-0.5 rounded-full">-{discount}%</span>
+                        </>
+                      ) : (
+                        <span className="font-bold text-[#061748]">{fmtBRL(p.price)}</span>
                       )}
                       {p.erpOfferPrice != null && p.erpOfferPrice > 0 && (
                         <span className="block text-[11px] text-[#767680]" title="Preço Oferta do VM7: só informativo, a loja sempre usa o Preço">
