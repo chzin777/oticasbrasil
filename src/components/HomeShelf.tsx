@@ -49,6 +49,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 
   if (products.length === 0) return null;
   const isRow = variant === 'row';
+  const rows = Math.min(3, Math.max(1, list.rows ?? 1));
 
   return (
     // w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos
@@ -65,7 +66,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
             {list.subtitle && <p className="text-xs text-[#45464f] max-w-2xl">{list.subtitle}</p>}
           </>
         )}
-        {overflowing && (
+        {rows === 1 && overflowing && (
           <div className={`flex items-center gap-1${isRow ? '' : ' mt-2'}`}>
             <button
               type="button"
@@ -87,6 +88,22 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
         )}
       </div>
 
+      {rows > 1 ? (
+        /* Grade de 2 ou 3 linhas: mostra só o que cabe nas linhas em cada largura de tela (2, 3 ou 4 por linha) */
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+          {products.slice(0, rows * 4).map((product, index) => (
+            <div key={product.id} className={gridCellClass(index, rows)}>
+              <ProductCard
+                product={product}
+                pixDiscountPercent={pixDiscountPercent}
+                onSelectProduct={onSelectProduct}
+                onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+                className="h-full"
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
       <div
         ref={trackRef}
         className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
@@ -102,6 +119,16 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
           />
         ))}
       </div>
+      )}
     </div>
   );
 };
+
+/* Visível se o card cabe nas linhas: 1 por linha (celular), 2 (tablet), 3 (xl), 4 (2xl). Classes literais para o Tailwind. */
+const gridCellClass = (index: number, rows: number) =>
+  [
+    index < rows ? 'block' : 'hidden',
+    index < rows * 2 ? 'sm:block' : 'sm:hidden',
+    index < rows * 3 ? 'xl:block' : 'xl:hidden',
+    index < rows * 4 ? '2xl:block' : '2xl:hidden',
+  ].join(' ');

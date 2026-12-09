@@ -12,6 +12,7 @@ const OrdersTab = React.lazy(() => import('./admin/OrdersTab').then((m) => ({ de
 const CustomersTab = React.lazy(() => import('./admin/CustomersTab').then((m) => ({ default: m.CustomersTab })));
 const ProductsTab = React.lazy(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
 const TagsTab = React.lazy(() => import('./admin/TagsTab'));
+const ShowcasesTab = React.lazy(() => import('./admin/ShowcasesTab').then((m) => ({ default: m.ShowcasesTab })));
 const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
 const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
 const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
@@ -28,6 +29,7 @@ const TAB_PATHS: Record<string, string> = {
   orders: 'pedidos',
   customers: 'clientes',
   products: 'produtos',
+  showcases: 'vitrines',
   tags: 'tags',
   reviews: 'avaliacoes',
   discounts: 'descontos',
@@ -60,6 +62,7 @@ const TABS: TabDef[] = [
   { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', el: <OrdersTab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', el: <CustomersTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', el: <ProductsTab /> },
+  { id: 'showcases', label: 'Vitrines', desc: 'Seções de produtos da home e da página Todos os produtos', icon: 'view_carousel', permission: 'catalog', el: <ShowcasesTab /> },
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
   { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', el: <ReviewsTab /> },
   { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', el: <QuestionsTab /> },
@@ -73,7 +76,7 @@ const TABS: TabDef[] = [
 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'customers'] },
-  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'tags', 'reviews', 'questions'] },
+  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'showcases', 'tags', 'reviews', 'questions'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'banners', 'page-editor'] },
 ];
 

@@ -220,6 +220,8 @@ export interface HomeProductList {
   placement: HomeListPlacement;
   /** Vitrines automáticas: produtos fixados numa posição (1 = primeiro); o resto preenche sozinho */
   pins?: { productId: string; position: number }[];
+  /** Linhas de produtos (1 = fileira com rolagem; 2 ou 3 = grade sem rolagem) */
+  rows?: number;
 }
 
 export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
@@ -234,7 +236,7 @@ export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
 
 export const HOME_LIST_PLACEMENTS: { value: HomeListPlacement; label: string }[] = [
   { value: 'featured', label: 'Destaques (logo após o banner)' },
-  { value: 'exclusive', label: 'Linha exclusiva (após "Por que escolher a gente?")' },
+  { value: 'exclusive', label: 'Linha exclusiva (após Os mais desejados)' },
   { value: 'collection', label: 'Explore a coleção (fim da página)' },
   { value: 'catalog', label: 'Página Todos os produtos (acima da lista)' },
 ];
@@ -253,6 +255,7 @@ export const DEFAULT_HOME_LISTS: HomeProductList[] = [
     source: 'all',
     limit: 20,
     placement: 'featured',
+    rows: 2,
   }),
   defaultList({
     id: 'oculos-de-sol-em-alta',
@@ -261,14 +264,16 @@ export const DEFAULT_HOME_LISTS: HomeProductList[] = [
     source: 'oculos-de-sol',
     limit: 20,
     placement: 'featured',
+    rows: 2,
   }),
   defaultList({
     id: 'linha-exclusiva',
     title: 'Conheça a Linha Exclusiva',
     subtitle: 'Peças selecionadas com design autoral e acabamento premium para quem busca algo único.',
     source: 'all',
-    limit: 10,
+    limit: 12,
     placement: 'exclusive',
+    rows: 3,
   }),
   defaultList({
     id: 'armacoes-exclusivas',
@@ -277,6 +282,7 @@ export const DEFAULT_HOME_LISTS: HomeProductList[] = [
     source: 'armacoes',
     limit: 20,
     placement: 'exclusive',
+    rows: 3,
   }),
   defaultList({ id: 'novidades-da-semana', title: 'Novidades da Semana', subtitle: '', source: 'all', limit: 20, placement: 'collection' }),
   defaultList({ id: 'mais-vendidos', title: 'Mais Vendidos', subtitle: '', source: 'armacoes', limit: 20, placement: 'collection' }),
@@ -349,6 +355,7 @@ const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
       limit: Math.min(40, Math.max(1, Math.round(Number(list.limit) || 20))),
       active: list.active !== false,
       placement: placements.includes(list.placement as HomeListPlacement) ? list.placement as HomeListPlacement : 'featured',
+      rows: Math.min(3, Math.max(1, Math.round(Number(list.rows) || 1))),
       pins: Array.isArray(list.pins)
         ? list.pins
           .filter((pin): pin is { productId: string; position: number } => !!pin && typeof pin.productId === 'string' && !!pin.productId)

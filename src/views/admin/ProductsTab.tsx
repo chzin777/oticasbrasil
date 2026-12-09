@@ -19,7 +19,6 @@ import {
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { BulkEditModal } from './BulkEditModal';
 import { autoVariantKey, groupByVariant, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
-import { HomeListsPanel } from './HomeListsPanel';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
 const CATEGORIES: { value: EyewearProduct['category']; label: string }[] = [
@@ -827,7 +826,6 @@ export const ProductsTab: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [storeFilter, setStoreFilter] = useState('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
-  const [homeListsOpen, setHomeListsOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const storeLabel = useStoreLabel();
   /* Ordenação pelo título da coluna: números começam do maior pro menor, SKU em ordem crescente; 3º clique desliga */
@@ -1099,7 +1097,6 @@ export const ProductsTab: React.FC = () => {
   return (
     <div className="space-y-5">
       {editorModals}
-      {homeListsOpen && <HomeListsPanel products={catalogProducts} onClose={() => setHomeListsOpen(false)} />}
       {bulkEditOpen && (
         <BulkEditModal
           products={products.filter((p) => selectedIds.has(p.id))}
@@ -1150,9 +1147,17 @@ export const ProductsTab: React.FC = () => {
         subtitle={`${products.length} ${products.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => setHomeListsOpen(true)} className={ghostBtn}>
+            <button
+              type="button"
+              onClick={() => {
+                // Abre a página Vitrines do painel (o AdminPage troca de tela pelo endereço)
+                window.history.pushState(null, '', '/admin/vitrines');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }}
+              className={ghostBtn}
+            >
               <span className="material-symbols-outlined text-[18px]">view_carousel</span>
-              Vitrines (home e catálogo)
+              Vitrines
             </button>
             <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
               <span className="material-symbols-outlined text-[18px]">add</span>
