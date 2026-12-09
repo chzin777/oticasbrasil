@@ -236,8 +236,9 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
   const [busy, setBusy] = useState(false);
   const paid = ['paid', 'partially_paid'].includes(order.payment_status || '');
 
-  if (!['awaiting_payment', 'payment_confirmed'].includes(order.status)) {
-    if (!['processing', 'shipped'].includes(order.status) || !whatsapp) return null;
+  // Cancela até a preparação; depois de enviado / pronto para retirada, só devolução
+  if (!['awaiting_payment', 'payment_confirmed', 'processing'].includes(order.status)) {
+    if (order.status !== 'shipped' || !whatsapp) return null;
     return (
       <a
         href={`https://wa.me/${whatsapp.length <= 11 ? `55${whatsapp}` : whatsapp}?text=${encodeURIComponent(`Olá! Preciso de ajuda com o pedido #${order.id.slice(0, 8).toUpperCase()}.`)}`}

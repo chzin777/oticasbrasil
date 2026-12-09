@@ -364,8 +364,9 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
-  /* Cancelamento pelo cliente: enquanto o pedido não entrou em preparação. Estorno automático no cartão e no Pix. */
-  const CANCELABLE = ['awaiting_payment', 'payment_confirmed'];
+  /* Cancelamento pelo cliente: até a preparação (antes de sair para entrega ou ficar pronto para retirada).
+     Estorno automático no cartão e no Pix. */
+  const CANCELABLE = ['awaiting_payment', 'payment_confirmed', 'processing'];
   app.post('/api/orders/:id/cancel', requireSameOrigin, requireCustomer, async (req, res, next) => {
     if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     const reason = String(req.body?.reason || '').trim().slice(0, 300) || null;
@@ -387,7 +388,7 @@ export const registerShopExtras = (app, deps) => {
         await client.query('ROLLBACK');
         return jsonError(res, 409, order.status === 'canceled'
           ? 'Este pedido já foi cancelado.'
-          : 'Este pedido já está em preparação e não pode mais ser cancelado por aqui. Fale com a gente pelo WhatsApp.');
+          : 'Este pedido já saiu para entrega ou está pronto para retirada e não pode mais ser cancelado. Fale com a gente pelo WhatsApp.');
       }
       const paymentStatus = asaasConfigured
         ? await settleCanceledPayment({
