@@ -126,6 +126,12 @@ const swatchesOf = (list: EyewearProduct[]) => {
   return [...seen.values()];
 };
 
+/* Todo card mostra ao menos a cor do próprio produto (mesmo esgotado), para exibir "1 cor disponível" */
+const swatchesWithFallback = (list: EyewearProduct[], own: EyewearProduct = list[0]) => {
+  const swatches = swatchesOf(list);
+  return swatches.length ? swatches : [{ name: variantColorOf(own), hex: variantHexOf(own, ''), image: own.image }];
+};
+
 /* Vitrines: um card por grupo (a variação principal, ou a primeira com estoque), mantendo a ordem da lista */
 export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] => {
   const groups = groupByVariant(products);
@@ -136,14 +142,14 @@ export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] =
   products.forEach((p) => {
     const key = variantKeyOf(p);
     if (!key) {
-      result.push(p);
+      result.push({ ...p, variantSwatches: swatchesWithFallback([p]) });
       return;
     }
     if (seen.has(key)) return;
     seen.add(key);
     const list = groups.get(key)!;
     const pick = chosen.get(key)!;
-    result.push(list.length > 1 ? { ...pick, variantCount: list.length, variantSwatches: swatchesOf(list) } : pick);
+    result.push({ ...pick, variantCount: list.length, variantSwatches: swatchesWithFallback(list, pick) });
   });
   return result;
 };

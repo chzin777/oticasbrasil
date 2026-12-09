@@ -5,9 +5,9 @@ import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
 
-/* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só quando há mais de uma cor) */
+/* Círculos das cores disponíveis do modelo + "N cores disponíveis" (em todo card) */
 export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: string }> = ({ product, className = '' }) => {
-  if ((product.variantSwatches?.length ?? 0) < 2) return null;
+  if (!product.variantSwatches?.length) return null;
   return (
           <div className={`flex items-center gap-2 ${className}`} title={product.variantSwatches!.map((s) => s.name).join(', ')}>
             <div className="flex -space-x-1">
@@ -22,7 +22,7 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
               ))}
             </div>
             <span className="text-[11px] font-semibold text-[#4156b8]">
-              {product.variantSwatches!.length} cores disponíveis
+              {product.variantSwatches!.length} {product.variantSwatches!.length === 1 ? 'cor disponível' : 'cores disponíveis'}
             </span>
           </div>
   );
