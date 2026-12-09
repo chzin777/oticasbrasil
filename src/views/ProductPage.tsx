@@ -5,7 +5,7 @@ import { EyewearProduct, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
-import { collapseVariants, variantKeyOf, variantLabelOf, variantsOf } from '../lib/variants';
+import { collapseVariants, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
 import { StockAlertForm } from '../components/StockAlertForm';
@@ -141,7 +141,46 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const { products: catalogForVariants } = useCatalogProducts();
   const variants = useMemo(() => variantsOf(product, catalogForVariants), [product, catalogForVariants]);
   const hasVariants = variants.length > 1;
-  const colorLabel = hasVariants ? variantLabelOf(product) : selectedColor.name;
+  const currentColor = variantColorOf(product);
+  const currentSize = variantSizeOf(product);
+  const colorLabel = hasVariants ? currentColor : selectedColor.name;
+  const isSoldOut = (p: EyewearProduct) => p.stockByStore !== undefined && (p.stock ?? 0) <= 0;
+  // Cores do modelo (um círculo cada) e tamanhos da cor escolhida
+  const variantColors = useMemo(() => {
+    const map = new Map<string, { name: string; hex: string; image: string; soldOut: boolean }>();
+    variants.forEach((v) => {
+      const name = variantColorOf(v);
+      const prev = map.get(name);
+      if (!prev) map.set(name, { name, hex: variantHexOf(v, ''), image: v.image, soldOut: isSoldOut(v) });
+      else if (!isSoldOut(v)) prev.soldOut = false;
+    });
+    return [...map.values()];
+  }, [variants]);
+  const variantSizes = useMemo(() => {
+    const map = new Map<string, { name: string; available: boolean; soldOut: boolean }>();
+    variants.forEach((v) => {
+      const name = variantSizeOf(v);
+      if (!name) return;
+      const sameColor = variantColorOf(v) === currentColor;
+      const prev = map.get(name) ?? { name, available: false, soldOut: true };
+      if (sameColor) {
+        prev.available = true;
+        if (!isSoldOut(v)) prev.soldOut = false;
+      }
+      map.set(name, prev);
+    });
+    const list = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+    return list.length > 1 || (list.length === 1 && variantColors.length > 1) ? list : [];
+  }, [variants, currentColor, variantColors.length]);
+  // Troca de cor/tamanho abre o código do VM7 correspondente (mesmo tamanho se existir; senão o primeiro com estoque)
+  const goToVariant = (color: string, size: string) => {
+    const sameColor = variants.filter((v) => variantColorOf(v) === color);
+    const pick = sameColor.find((v) => variantSizeOf(v) === size && !isSoldOut(v))
+      || sameColor.find((v) => variantSizeOf(v) === size)
+      || sameColor.find((v) => !isSoldOut(v))
+      || sameColor[0];
+    if (pick && pick.id !== product.id) onSelectProduct?.(pick);
+  };
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
@@ -161,7 +200,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // Garantia vem do cadastro do produto no painel; sem valor, não é exibida
   const warranty = hasValue(product.specs?.warranty) ? product.specs.warranty!.trim() : '';
   const infoCardCount = [hasValue(product.material), hasValue(product.specs?.weight), !!warranty].filter(Boolean).length;
-  const itemSubtitle = [colorLabel, selectedCalibre].filter(hasValue).join(' • ');
+  const itemSubtitle = [colorLabel, hasVariants ? currentSize : selectedCalibre].filter(hasValue).join(' • ');
 
   // Título, descrição, link canônico e dados estruturados vêm do servidor (app/produto/[slug]/page.tsx)
   const reviewData = useProductReviews(product.id);
@@ -174,7 +213,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       name: product.name,
       subtitle: itemSubtitle,
       color: colorLabel,
-      size: selectedCalibre,
+      size: hasVariants ? currentSize : selectedCalibre,
       lensType: '',
       price: totalPrice,
       image: images[0],
@@ -609,36 +648,69 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             {/* Color + Calibre */}
             <div className="flex flex-col gap-3">
               {hasVariants ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Cor</span>
-                  <span className="text-xs text-[#767680] truncate">{colorLabel}</span>
+              <div className="flex flex-col gap-3">
+                {variantColors.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Cor</span>
+                    <span className="text-xs text-[#767680] truncate">{currentColor}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {variantColors.map((color) => {
+                      const current = color.name === currentColor;
+                      return (
+                        <button
+                          key={color.name}
+                          type="button"
+                          onClick={() => !current && goToVariant(color.name, currentSize)}
+                          aria-pressed={current}
+                          aria-label={color.soldOut ? `${color.name} (esgotado)` : color.name}
+                          title={color.soldOut ? `${color.name} (esgotado)` : color.name}
+                          className={`relative h-8 w-8 rounded-full border-2 transition-all cursor-pointer ${
+                            current ? 'border-[#061748] ring-2 ring-white ring-inset' : 'border-[#e0e3e5] hover:scale-110'
+                          } ${color.soldOut ? 'opacity-40' : ''}`}
+                          // Sem cor definida no painel, o círculo mostra a foto da variação
+                          style={color.hex ? { backgroundColor: color.hex } : { backgroundImage: `url("${color.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                        >
+                          {color.soldOut && <span className="absolute left-1/2 top-1/2 h-[2px] w-9 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-[#767680]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {variants.map((variant) => {
-                    const current = variant.id === product.id;
-                    const soldOut = variant.stockByStore !== undefined && (variant.stock ?? 0) <= 0;
-                    const label = variantLabelOf(variant);
-                    return (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        onClick={() => !current && onSelectProduct?.(variant)}
-                        aria-pressed={current}
-                        title={soldOut ? `${label} (esgotado)` : label}
-                        className={`flex w-[76px] flex-col items-center gap-1 rounded-xl border-2 bg-white p-1.5 transition-all cursor-pointer ${
-                          current ? 'border-[#061748]' : 'border-[#e0e3e5] hover:border-[#4156b8]'
-                        } ${soldOut ? 'opacity-50' : ''}`}
-                      >
-                        <img src={variant.image} alt={label} loading="lazy" className="h-12 w-full rounded-lg object-cover bg-[#eceef0]" />
-                        <span className={`w-full truncate text-center text-[10px] font-bold text-[#061748] ${soldOut ? 'line-through' : ''}`}>{label}</span>
-                        {variant.price !== product.price && (
-                          <span className="text-[10px] text-[#45464f]">R$ {variant.price.toFixed(2).replace('.', ',')}</span>
-                        )}
-                      </button>
-                    );
-                  })}
+                )}
+                {variantSizes.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Tamanho</span>
+                    <button type="button" onClick={onOpenLensGuide} className="text-[11px] font-bold text-[#4156b8] hover:underline cursor-pointer">
+                      Guia de medidas
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {variantSizes.map((size) => {
+                      const current = size.name === currentSize;
+                      return (
+                        <button
+                          key={size.name}
+                          type="button"
+                          disabled={!size.available}
+                          onClick={() => !current && goToVariant(currentColor, size.name)}
+                          aria-pressed={current}
+                          title={!size.available ? 'Indisponível nesta cor' : size.soldOut ? 'Esgotado' : size.name}
+                          className={`min-w-[44px] px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            current
+                              ? 'bg-[#061748] text-white border-[#061748]'
+                              : 'bg-white text-[#061748] border-[#e0e3e5] hover:border-[#061748] cursor-pointer'
+                          } ${!size.available ? 'opacity-35 line-through cursor-not-allowed' : size.soldOut ? 'opacity-50' : ''}`}
+                        >
+                          {size.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+                )}
               </div>
               ) : (
               <div className="flex items-center justify-between gap-3">
@@ -666,7 +738,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </div>
               )}
 
-              {calibreOptions.length > 0 && (
+              {calibreOptions.length > 0 && !hasVariants && (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Calibre</span>

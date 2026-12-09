@@ -18,7 +18,7 @@ import {
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { BulkEditModal } from './BulkEditModal';
-import { autoVariantKey, groupByVariant, variantKeyOf, variantLabelOf, variantsOf } from '../../lib/variants';
+import { autoVariantKey, groupByVariant, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
 import { HomeListsPanel } from './HomeListsPanel';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
@@ -520,9 +520,23 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                     </div>
                   )}
                   <div className="mt-3 grid gap-3 md:grid-cols-2">
-                    <Field label="Nome da opção (cor/tamanho)" hint={`Vazio usa "${variantLabelOf({ ...p, variantLabel: '' })}"`}>
-                      <input className={inputCls} placeholder="Ex.: Preto Fosco" value={p.variantLabel ?? ''} onChange={(e) => set('variantLabel', e.target.value)} />
-                    </Field>
+                    <div className="grid grid-cols-[1fr_auto_90px] items-end gap-2">
+                      <Field label="Cor" hint={`Vazio usa "${variantColorOf({ ...p, variantLabel: '' })}"`}>
+                        <input className={inputCls} placeholder="Ex.: Preto Fosco" value={p.variantLabel ?? ''} onChange={(e) => set('variantLabel', e.target.value)} />
+                      </Field>
+                      <Field label="Círculo">
+                        <input
+                          type="color"
+                          aria-label="Cor do círculo"
+                          className="h-[38px] w-12 cursor-pointer rounded-lg border border-[#c6c5d0] bg-white p-1"
+                          value={variantHexOf(p)}
+                          onChange={(e) => set('variantColorHex', e.target.value)}
+                        />
+                      </Field>
+                      <Field label="Tamanho">
+                        <input className={inputCls} placeholder={variantSizeOf({ ...p, variantSize: '' }) || 'Ex.: 53'} value={p.variantSize ?? ''} onChange={(e) => set('variantSize', e.target.value)} />
+                      </Field>
+                    </div>
                     <div className="flex flex-col justify-end gap-2">
                       <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#24324b]">
                         <input type="checkbox" className="h-4 w-4 accent-[#4156b8]" checked={p.variantPrimary === true} disabled={p.variantGroup === 'none'} onChange={(e) => set('variantPrimary', e.target.checked)} />

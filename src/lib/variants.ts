@@ -27,13 +27,65 @@ export const variantKeyOf = (product: EyewearProduct): string | null => {
   return product.variantGroup || autoVariantKey(product);
 };
 
-/* Nome da opção: o definido no painel, senão a cor editada, senão o código de cor/tamanho do nome do VM7 */
-export const variantLabelOf = (product: EyewearProduct): string => {
-  if (product.variantLabel?.trim()) return product.variantLabel.trim();
+/* Resto do nome do VM7 depois do modelo: "1230 53" -> cor "1230", tamanho "53" (tamanho = número final de 2 dígitos entre 38 e 70) */
+const splitRest = (rest: string): { color: string; size: string } => {
+  const tokens = rest.split(' ').filter(Boolean);
+  const last = tokens[tokens.length - 1];
+  if (tokens.length >= 2 && /^\d{2}$/.test(last) && Number(last) >= 38 && Number(last) <= 70) {
+    return { color: tokens.slice(0, -1).join(' '), size: last };
+  }
+  return { color: rest, size: '' };
+};
+
+const clean = (v?: string) => (v && v.trim() && v.trim() !== 'N/A' && v.trim() !== 'Padrão' ? v.trim() : '');
+
+/* Cor: a definida no painel, senão a cor editada no produto, senão o código de cor do nome do VM7 */
+export const variantColorOf = (product: EyewearProduct): string => {
+  if (clean(product.variantLabel)) return clean(product.variantLabel);
   const parsed = parseName(product);
-  const color = product.colorName?.trim();
-  if (color && color !== 'Padrão' && color !== 'N/A' && (!parsed || !parsed.rest.includes(color))) return color;
-  return parsed?.rest || color || product.sku || product.id;
+  const color = clean(product.colorName);
+  if (color && (!parsed || !parsed.rest.includes(color))) return color;
+  return (parsed ? splitRest(parsed.rest).color : '') || color || product.sku || product.id;
+};
+
+/* Tamanho: o definido no painel, senão o lido do nome do VM7, senão o calibre do cadastro */
+export const variantSizeOf = (product: EyewearProduct): string => {
+  if (clean(product.variantSize)) return clean(product.variantSize);
+  const parsed = parseName(product);
+  return (parsed ? splitRest(parsed.rest).size : '') || clean(product.calibre);
+};
+
+export const variantLabelOf = (product: EyewearProduct): string =>
+  [variantColorOf(product), variantSizeOf(product)].filter(Boolean).join(' · ');
+
+const COLOR_WORDS: [RegExp, string][] = [
+  [/preto|black|onix|ônix/i, '#1b1b1b'],
+  [/branc|white/i, '#f5f5f5'],
+  [/transparente|cristal|crystal|clear/i, '#e8eef2'],
+  [/havana|tartaruga|tortoise|demi/i, '#7a4a26'],
+  [/marrom|brown|caf[eé]|chocolate/i, '#5d3a1a'],
+  [/nude|bege|champanhe|creme/i, '#d8c2a8'],
+  [/dourad|ouro|gold/i, '#c9a43a'],
+  [/prata|silver|cromad/i, '#bfc3c7'],
+  [/grafite|gunmetal|chumbo/i, '#4a4e52'],
+  [/cinza|gr[ae]y/i, '#8a8d91'],
+  [/azul|blue|navy|marinho/i, '#1f4fa8'],
+  [/verde|green|militar/i, '#2e7d32'],
+  [/vermelh|red|cereja/i, '#c62828'],
+  [/vinho|bord[oô]|burgundy/i, '#6d1a2a'],
+  [/rosa|pink|ros[eé]/i, '#e48aa8'],
+  [/roxo|lil[aá]s|lavanda|purple|violet/i, '#7e57c2'],
+  [/amarel|yellow/i, '#f2c230'],
+  [/laranja|orange/i, '#ef7d22'],
+];
+
+/* Cor do círculo: a escolhida no painel, senão a cor do cadastro, senão deduzida do nome; sem pista usa o fallback
+   (na loja: vazio, e o círculo mostra a foto da variação) */
+export const variantHexOf = (product: EyewearProduct, fallback = '#9aa0a6'): string => {
+  if (product.variantColorHex && /^#[0-9a-f]{6}$/i.test(product.variantColorHex)) return product.variantColorHex;
+  if (product.colorHex && /^#[0-9a-f]{6}$/i.test(product.colorHex) && product.colorHex.toLowerCase() !== '#333333') return product.colorHex;
+  const name = variantColorOf(product);
+  return COLOR_WORDS.find(([re]) => re.test(name))?.[1] ?? fallback;
 };
 
 /* Ordem dentro do grupo: principal primeiro, depois com estoque, depois pelo nome */
