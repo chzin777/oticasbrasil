@@ -533,7 +533,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <div ref={similarRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => {
                     const original = simProduct.originalPrice || simProduct.price;
-                    const simPixPrice = simProduct.price * (1 - pixDiscountPercent / 100);
+                    // Cards não mostram o desconto do Pix (só a página do produto)
+                    const simPixPrice = simProduct.price;
                     const plan = cardPlan(simProduct.price);
                     const freeShipping = hasFreeShipping(simProduct);
                     return (
@@ -571,7 +572,6 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                             )}
                             <div className="flex items-baseline gap-1.5">
                               <span className="text-lg font-black text-[#061748]">R$ {simPixPrice.toFixed(2).replace('.', ',')}</span>
-                              <span className="text-[10px] text-[#45464f]">à vista no PIX</span>
                             </div>
                             {plan && (
                               <p className="text-[11px] text-[#4156b8] font-semibold">

@@ -95,8 +95,8 @@ export const ProductMiniShelf: React.FC<{
             <div className="p-3 flex flex-col gap-1 min-w-0">
               <p className="text-[10px] uppercase tracking-wide text-[#45464f] truncate">{product.brand}</p>
               <p className="text-xs font-bold text-[#061748] line-clamp-2 break-words">{product.name}</p>
-              <p className="text-sm font-black text-[#061748]">R$ {brl(product.price * (1 - pixDiscountPercent / 100))}</p>
-              <p className="text-[10px] text-[#45464f]">à vista no Pix</p>
+              {/* Cards não mostram o desconto do Pix (só a página do produto) */}
+              <p className="text-sm font-black text-[#061748]">R$ {brl(product.price)}</p>
             </div>
           </button>
         ))}

@@ -31,7 +31,7 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
 
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
-/* Card de produto da loja (home e listagens): foto com troca no mouse, desconto em destaque, preço no PIX,
+/* Card de produto da loja (home e listagens): foto com troca no mouse, desconto em destaque, preço (o desconto do Pix só aparece na página do produto),
    parcelamento, "Comprar Agora" e carrinho. A largura vem de className (fileira da home ou grade da listagem). */
 export const ProductCard: React.FC<{
   product: EyewearProduct;
@@ -44,7 +44,9 @@ export const ProductCard: React.FC<{
 }> = ({ product, pixDiscountPercent, onSelectProduct, onGoToCheckoutWithProduct, className = '', showListActions = false }) => {
   const cardPlan = useCardInstallmentPlan();
   const original = product.originalPrice || product.price;
-  const pixPrice = product.price * (1 - pixDiscountPercent / 100);
+  // O desconto do Pix só aparece na página do produto: o card mostra o preço normal
+  void pixDiscountPercent;
+  const pixPrice = product.price;
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
   const plan = cardPlan(product.price);
   if (showListActions) {
@@ -114,11 +116,10 @@ const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan,
         <div className={`${original > pixPrice ? 'mt-0.5' : 'mt-2'} flex flex-wrap items-center gap-x-1.5 gap-y-1`}>
           <PriceSplit value={pixPrice} />
           {pixOff > 0 && <span className="rounded bg-[#00a650] px-1 py-0.5 text-[11px] font-bold leading-none text-white">{pixOff}% OFF</span>}
-          <span className="text-[12px] font-semibold text-[#00a650]">no Pix</span>
         </div>
         {plan && (
           <p className="mt-1 text-[12px] leading-snug text-[#45464f]">
-            ou R$ {brl(product.price)} em <span className="text-[#00a650]">{plan.count}x R$ {plan.value} sem juros</span>
+            em <span className="text-[#00a650]">{plan.count}x R$ {plan.value} sem juros</span>
           </p>
         )}
         <CardPromoLines product={product} className="mt-1.5" />
@@ -185,7 +186,6 @@ const GridCard: React.FC<CardParts & { discountPct: number; showListActions: boo
           )}
           <div className="flex items-baseline gap-2">
             <span className="text-xl font-black text-[#061748]">R$ {brl(pixPrice)}</span>
-            <span className="text-[11px] text-[#45464f]">à vista no PIX</span>
           </div>
           {plan && (
             <p className="text-xs text-[#4156b8] font-semibold">ou {plan.count}x de R$ {plan.value} sem juros</p>
