@@ -1163,7 +1163,7 @@ app.post('/api/auth/google/callback', requireSameOrigin, limitAttempts, async (r
 
       // Try to find existing user by google_sub or email
       let { rows } = await client.query(
-        'SELECT id, email, name, cpf, phone, address, blocked FROM customers WHERE google_sub = $1 OR email = $2 LIMIT 1',
+        'SELECT id, email, google_sub, name, cpf, phone, address, blocked FROM customers WHERE google_sub = $1 OR email = $2 LIMIT 1',
         [googleSub, email],
       );
 
