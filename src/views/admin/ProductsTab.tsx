@@ -78,7 +78,7 @@ const blankProduct = (): EyewearProduct => ({
   specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '', warranty: '' },
 });
 
-type SortKey = 'sku' | 'cost' | 'stock' | 'price';
+type SortKey = 'sku' | 'cost' | 'stock' | 'status' | 'price';
 
 /* Nome da loja no padrão do CRM ("Loja 18 · Setor Bueno"), a partir do código da unidade no ERP */
 const useStoreLabel = () => {
@@ -938,7 +938,8 @@ export const ProductsTab: React.FC = () => {
     const skuOf = (p: EyewearProduct) => p.sku || p.id;
     products.sort((a, b) => {
       if (sort.key === 'sku') return dir * skuOf(a).localeCompare(skuOf(b), 'pt-BR', { numeric: true, sensitivity: 'base' });
-      const value = (p: EyewearProduct) => (sort.key === 'cost' ? p.cost ?? 0 : sort.key === 'stock' ? stockOf(p) : p.price);
+      // Status: crescente = ativos primeiro
+      const value = (p: EyewearProduct) => (sort.key === 'cost' ? p.cost ?? 0 : sort.key === 'stock' ? stockOf(p) : sort.key === 'status' ? (p.active === true ? 0 : 1) : p.price);
       return dir * (value(a) - value(b));
     });
   }
@@ -1368,7 +1369,7 @@ export const ProductsTab: React.FC = () => {
                 <th className="px-2 py-2 font-bold">Marca</th>
                 {sortHeader('cost', 'Custo')}
                 {sortHeader('stock', storeFilter === 'all' ? 'Estoque' : `Estoque Loja ${storeFilter.replace(/^0+(?=\d)/, '')}`)}
-                <th className="px-2 py-2 font-bold">Status</th>
+                {sortHeader('status', 'Status')}
                 {sortHeader('price', 'Preço')}
               </tr>
             </thead>
