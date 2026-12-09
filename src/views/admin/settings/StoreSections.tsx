@@ -336,3 +336,70 @@ export const SeasonalSection: React.FC<SectionProps> = ({ settings, saving, onSa
     </Card>
   );
 };
+
+export const FaqSection: React.FC<SectionProps> = ({ settings, saving, onSave }) => {
+  const toast = useToast();
+  const { draft, setDraft, dirty } = useDraft(settings.faq);
+  const setItem = (index: number, patch: Partial<{ question: string; answer: string }>) =>
+    setDraft({ ...draft, items: draft.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
+  const move = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= draft.items.length) return;
+    const items = [...draft.items];
+    [items[index], items[target]] = [items[target], items[index]];
+    setDraft({ ...draft, items });
+  };
+
+  const save = () => {
+    const items = draft.items.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() }));
+    if (items.some((item) => !item.question || !item.answer)) {
+      toast.error('Preencha pergunta e resposta', 'Remova as dúvidas que ficarem em branco.');
+      return;
+    }
+    void onSave({ ...settings, faq: { ...draft, items } }, 'Dúvidas atualizadas');
+  };
+
+  return (
+    <Card title="Dúvidas na página do produto" subtitle="Perguntas frequentes exibidas em todos os produtos, como frete e devoluções.">
+      <Toggle
+        label="Exibir a seção Dúvidas"
+        description="Aparece na página de cada produto, logo abaixo das perguntas dos clientes."
+        checked={draft.enabled}
+        onChange={(enabled) => setDraft({ ...draft, enabled })}
+      />
+      <div className="mt-4 space-y-3">
+        {draft.items.map((item, index) => (
+          <div key={index} className="rounded-xl border border-[#e1e5ec] bg-[#fafbfd] p-3 sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#596276]">Dúvida {index + 1}</span>
+              <div className="flex items-center gap-1">
+                <button type="button" title="Subir" className="rounded-md p-1 text-[#68748a] hover:bg-white hover:cursor-pointer disabled:opacity-30" disabled={index === 0} onClick={() => move(index, -1)}>
+                  <span className="material-symbols-outlined text-[18px]">arrow_upward</span>
+                </button>
+                <button type="button" title="Descer" className="rounded-md p-1 text-[#68748a] hover:bg-white hover:cursor-pointer disabled:opacity-30" disabled={index === draft.items.length - 1} onClick={() => move(index, 1)}>
+                  <span className="material-symbols-outlined text-[18px]">arrow_downward</span>
+                </button>
+                <button type="button" title="Remover" className="rounded-md p-1 text-red-600 hover:bg-white hover:cursor-pointer" onClick={() => setDraft({ ...draft, items: draft.items.filter((_, i) => i !== index) })}>
+                  <span className="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+            </div>
+            <Field label="Pergunta">
+              <input className={inputCls} maxLength={200} value={item.question} onChange={(e) => setItem(index, { question: e.target.value })} />
+            </Field>
+            <Field label="Resposta" className="mt-3">
+              <textarea className={`${inputCls} min-h-28`} maxLength={3000} value={item.answer} onChange={(e) => setItem(index, { answer: e.target.value })} />
+            </Field>
+          </div>
+        ))}
+        {draft.items.length < 20 && (
+          <button type="button" className={ghostBtn} onClick={() => setDraft({ ...draft, items: [...draft.items, { question: '', answer: '' }] })}>
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Adicionar dúvida
+          </button>
+        )}
+      </div>
+      <SaveBar dirty={dirty} saving={saving} onSave={save} onReset={() => setDraft(settings.faq)} />
+    </Card>
+  );
+};

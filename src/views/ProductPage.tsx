@@ -55,7 +55,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   }, [inlineCtaEl]);
 
   const navigate = useNavigate();
-  const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies } = useStoreSettings();
+  const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies, faq } = useStoreSettings();
   const cardPlan = useCardInstallmentPlan();
   // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
   const similarProducts = useMemo(() => CATALOG_PRODUCTS.filter(
@@ -398,6 +398,27 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* Perguntas e respostas (respondidas pelo painel) */}
             <ProductQuestions productId={product.id} style={{ order: sectionOrder('specifications') }} />
+
+            {/* Dúvidas frequentes (frete, devoluções...), editáveis em Configurações > Dúvidas do produto */}
+            {faq.enabled && faq.items.length > 0 && (
+              <section style={{ order: sectionOrder('specifications') }} className="mt-8 flex flex-col gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#4156b8] text-[20px]">help</span>
+                  <h2 className="text-lg font-bold text-[#061748]">Dúvidas</h2>
+                </div>
+                <div className="flex flex-col divide-y divide-[#eceef0] rounded-2xl border border-[#eceef0] bg-white">
+                  {faq.items.map((item, index) => (
+                    <details key={index} className="group px-5 py-4">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-[#061748] [&::-webkit-details-marker]:hidden">
+                        {item.question}
+                        <span className="material-symbols-outlined text-[20px] text-[#767680] transition-transform group-open:rotate-180">expand_more</span>
+                      </summary>
+                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#45464f]">{item.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Similar Products Carousel — Below Ficha Técnica */}
             {similarProducts.length > 0 && (

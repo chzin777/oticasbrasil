@@ -33,6 +33,7 @@ export interface StoreSettings {
   policies: { exchangeDays: number; exchangeFree: boolean };
   maintenance: { enabled: boolean; message: string };
   seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
+  faq: { enabled: boolean; items: { question: string; answer: string }[] };
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -59,6 +60,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',
   },
   seasonal: { christmasEnabled: true, christmasCouponCode: 'BRILHONATAL' },
+  faq: { enabled: true, items: [] },
 };
 
 let current = DEFAULT_SETTINGS;

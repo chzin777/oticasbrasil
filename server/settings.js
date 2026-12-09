@@ -28,6 +28,20 @@ export const defaultSettings = {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',
   },
+  /* Dúvidas exibidas na página do produto (frete, devoluções...) */
+  faq: {
+    enabled: true,
+    items: [
+      {
+        question: 'Como funciona o frete?',
+        answer: 'O valor e o prazo de entrega são calculados no carrinho a partir do seu CEP, antes de você finalizar a compra. O prazo começa a contar após a confirmação do pagamento e você recebe o código de rastreio por e-mail assim que o pedido for enviado. Se preferir, escolha retirar o pedido em uma de nossas lojas, sem custo de frete.',
+      },
+      {
+        question: 'Como funcionam as trocas e devoluções?',
+        answer: 'Você tem até 7 dias corridos após o recebimento para desistir da compra ou solicitar a troca, conforme o Código de Defesa do Consumidor. O produto deve estar sem sinais de uso, com a embalagem original e todos os acessórios. Para solicitar, acesse Minhas compras ou fale com a gente pelo WhatsApp. Após recebermos o produto, o estorno é feito na mesma forma de pagamento.',
+      },
+    ],
+  },
   seasonal: {
     christmasEnabled: true,
     /* Cupom revelado pela estrela escondida da barra de anúncio (precisa existir em Cupons) */
@@ -61,6 +75,7 @@ export const normalizeSettings = (input) => {
   const maintenance = object(source.maintenance);
   const policies = object(source.policies);
   const seasonal = object(source.seasonal);
+  const faq = object(source.faq);
   const base = defaultSettings;
 
   const settings = {
@@ -109,6 +124,15 @@ export const normalizeSettings = (input) => {
     seasonal: {
       christmasEnabled: flag(seasonal.christmasEnabled, base.seasonal.christmasEnabled),
       christmasCouponCode: text(seasonal.christmasCouponCode, base.seasonal.christmasCouponCode, 40).toUpperCase(),
+    },
+    faq: {
+      enabled: flag(faq.enabled, base.faq.enabled),
+      items: Array.isArray(faq.items)
+        ? faq.items
+          .map((item) => ({ question: text(object(item).question, '', 200), answer: text(object(item).answer, '', 3000) }))
+          .filter((item) => item.question && item.answer)
+          .slice(0, 20)
+        : base.faq.items.map((item) => ({ ...item })),
     },
   };
   settings.payment.pix.discountPercent = Math.round(settings.payment.pix.discountPercent * 100) / 100;

@@ -3,16 +3,17 @@ import { AdminPermission, AdminUser } from '../../lib/adminApi';
 import { AccountSection } from './settings/AccountSection';
 import { AuditSection } from './settings/AuditSection';
 import { DataSection } from './settings/DataSection';
-import { CheckoutSection, MaintenanceSection, SeasonalSection, StoreInfoSection } from './settings/StoreSections';
+import { CheckoutSection, FaqSection, MaintenanceSection, SeasonalSection, StoreInfoSection } from './settings/StoreSections';
 import { RolesSection } from './settings/RolesSection';
 import { TeamSection } from './settings/TeamSection';
 import { useRemoteSettings } from './settings/useRemoteSettings';
 
-type SectionId = 'store' | 'checkout' | 'maintenance' | 'seasonal' | 'team' | 'roles' | 'audit' | 'account' | 'data';
+type SectionId = 'store' | 'checkout' | 'faq' | 'maintenance' | 'seasonal' | 'team' | 'roles' | 'audit' | 'account' | 'data';
 
 const SECTIONS: { id: SectionId; label: string; desc: string; icon: string; permission?: AdminPermission }[] = [
   { id: 'store', label: 'Dados da loja', desc: 'Nome, contato e documentos', icon: 'storefront', permission: 'settings' },
   { id: 'checkout', label: 'Pagamento e entrega', desc: 'Formas aceitas no checkout', icon: 'payments', permission: 'settings' },
+  { id: 'faq', label: 'Dúvidas do produto', desc: 'Frete, devoluções e afins', icon: 'help', permission: 'settings' },
   { id: 'maintenance', label: 'Manutenção', desc: 'Tirar a loja do ar', icon: 'construction', permission: 'settings' },
   { id: 'seasonal', label: 'Tema de Natal', desc: 'Decoração sazonal da loja', icon: 'park', permission: 'settings' },
   { id: 'team', label: 'Usuários', desc: 'Pessoas com acesso ao painel', icon: 'group', permission: 'team' },
@@ -27,7 +28,7 @@ export const SettingsTab: React.FC<{ user: AdminUser; onUserChange: (user: Admin
   const [selected, setSelected] = useState<SectionId>(available[0].id);
   const { settings, saving, save } = useRemoteSettings(user.permissions.includes('settings'));
   const section = available.find((item) => item.id === selected) ?? available[0];
-  const needsSettings = section.id === 'store' || section.id === 'checkout' || section.id === 'maintenance' || section.id === 'seasonal';
+  const needsSettings = section.id === 'store' || section.id === 'checkout' || section.id === 'faq' || section.id === 'maintenance' || section.id === 'seasonal';
 
   const content = () => {
     if (needsSettings && !settings) {
@@ -37,6 +38,7 @@ export const SettingsTab: React.FC<{ user: AdminUser; onUserChange: (user: Admin
     switch (section.id) {
       case 'store': return shared && <StoreInfoSection {...shared} />;
       case 'checkout': return shared && <CheckoutSection {...shared} />;
+      case 'faq': return shared && <FaqSection {...shared} />;
       case 'maintenance': return shared && <MaintenanceSection {...shared} />;
       case 'seasonal': return shared && <SeasonalSection {...shared} />;
       case 'team': return <TeamSection currentUser={user} />;

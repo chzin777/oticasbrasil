@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
@@ -341,8 +342,8 @@ const CustomerDetailsModal: React.FC<{
     onCustomerUpdated(updated);
   };
 
-  return (
-  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#101a2c]/55 p-3 sm:p-6" role="presentation" onMouseDown={(event) => {
+  return createPortal(
+  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#101a2c]/55 p-3 sm:p-6" role="presentation" onMouseDown={(event) => {
     if (event.target === event.currentTarget) onClose();
   }}>
     <section
@@ -482,7 +483,8 @@ const CustomerDetailsModal: React.FC<{
         ) : null}
       </div>
     </section>
-  </div>
+  </div>,
+  document.body,
   );
 };
 
@@ -738,22 +740,6 @@ export const CustomersTab: React.FC = () => {
         )}
       </Card>
 
-      {target && (
-        <ConfirmDialog
-          title={target.blocked ? 'Reativar cliente?' : 'Inativar cliente?'}
-          heading={target.blocked ? 'O cliente voltará a comprar' : 'O cliente perderá o acesso'}
-          message={target.blocked ? 'A conta poderá entrar na loja e fazer pedidos novamente.' : 'A conta será desconectada e não poderá entrar nem fazer novos pedidos. Pedidos existentes são mantidos.'}
-          subjectLabel="Cliente selecionado"
-          subject={`${target.name} · ${target.email}`}
-          confirmLabel={target.blocked ? 'Reativar cliente' : 'Inativar cliente'}
-          cancelLabel="Cancelar"
-          icon={target.blocked ? 'check_circle' : 'block'}
-          danger={!target.blocked}
-          busy={busy}
-          onConfirm={() => void toggleBlock()}
-          onClose={() => setTarget(null)}
-        />
-      )}
       {detailsCustomer && (
         <CustomerDetailsModal
           customer={detailsCustomer}
@@ -769,6 +755,22 @@ export const CustomersTab: React.FC = () => {
           }}
           toastSuccess={toast.success}
           toastError={toast.error}
+        />
+      )}
+      {target && (
+        <ConfirmDialog
+          title={target.blocked ? 'Reativar cliente?' : 'Inativar cliente?'}
+          heading={target.blocked ? 'O cliente voltará a comprar' : 'O cliente perderá o acesso'}
+          message={target.blocked ? 'A conta poderá entrar na loja e fazer pedidos novamente.' : 'A conta será desconectada e não poderá entrar nem fazer novos pedidos. Pedidos existentes são mantidos.'}
+          subjectLabel="Cliente selecionado"
+          subject={`${target.name} · ${target.email}`}
+          confirmLabel={target.blocked ? 'Reativar cliente' : 'Inativar cliente'}
+          cancelLabel="Cancelar"
+          icon={target.blocked ? 'check_circle' : 'block'}
+          danger={!target.blocked}
+          busy={busy}
+          onConfirm={() => void toggleBlock()}
+          onClose={() => setTarget(null)}
         />
       )}
     </div>
