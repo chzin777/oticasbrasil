@@ -12,11 +12,13 @@ import {
   restoreProduct,
   saveProduct,
   setProductsActive,
+  updateProducts,
   useCatalogProducts,
   useSiteData,
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { BulkEditModal } from './BulkEditModal';
+import { autoVariantKey, groupByVariant, variantKeyOf, variantLabelOf, variantsOf } from '../../lib/variants';
 import { HomeListsPanel } from './HomeListsPanel';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
@@ -494,6 +496,51 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 </span>
               </label>
             </div>
+            {!isNew && (() => {
+              const siblings = variantsOf(p, catalogProducts).filter((v) => v.id !== p.id);
+              const manual = !!p.variantGroup && p.variantGroup !== 'none';
+              return (
+                <div className="col-span-2 md:col-span-12 mt-2 rounded-xl border border-[#e1e5ec] bg-[#fafbfd] p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] font-bold text-[#142344]">Variações no site</p>
+                    <span className="text-[11px] text-[#767680]">
+                      {p.variantGroup === 'none' ? 'Separado: aparece sozinho na loja'
+                        : siblings.length === 0 ? 'Sem outras cores/tamanhos do mesmo modelo'
+                        : `${siblings.length + 1} opções ${manual ? '(agrupadas à mão)' : '(agrupadas pelo modelo)'}`}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#767680]">O pedido e a nota sempre saem com o código do VM7 desta variação ({p.sku || p.id}).</p>
+                  {siblings.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {siblings.map((v) => (
+                        <span key={v.id} className={`rounded-full border px-2 py-0.5 text-[11px] ${v.active ? 'border-[#cbd3e5] bg-white text-[#24324b]' : 'border-dashed border-[#d5d9e2] text-[#8992a4]'}`} title={v.name}>
+                          {variantLabelOf(v)} · {v.sku || v.id}{v.active ? '' : ' (inativo)'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    <Field label="Nome da opção (cor/tamanho)" hint={`Vazio usa "${variantLabelOf({ ...p, variantLabel: '' })}"`}>
+                      <input className={inputCls} placeholder="Ex.: Preto Fosco" value={p.variantLabel ?? ''} onChange={(e) => set('variantLabel', e.target.value)} />
+                    </Field>
+                    <div className="flex flex-col justify-end gap-2">
+                      <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#24324b]">
+                        <input type="checkbox" className="h-4 w-4 accent-[#4156b8]" checked={p.variantPrimary === true} disabled={p.variantGroup === 'none'} onChange={(e) => set('variantPrimary', e.target.checked)} />
+                        Mostrar esta opção nas vitrines (principal)
+                      </label>
+                      {p.variantGroup === 'none' ? (
+                        <button type="button" className={`${ghostBtn} self-start`} onClick={() => set('variantGroup', undefined)}>Voltar a agrupar pelo modelo</button>
+                      ) : (
+                        <button type="button" className={`${ghostBtn} self-start`} onClick={() => setP((prev) => ({ ...prev, variantGroup: 'none', variantPrimary: false }))}>Separar das outras opções</button>
+                      )}
+                      {manual && autoVariantKey(p) !== p.variantGroup && (
+                        <button type="button" className="self-start text-[11px] font-bold text-[#4156b8] hover:underline cursor-pointer" onClick={() => set('variantGroup', undefined)}>Desfazer agrupamento manual</button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -899,6 +946,23 @@ export const ProductsTab: React.FC = () => {
       return next;
     });
   };
+  const variantGroups = useMemo(() => groupByVariant(catalogProducts), [catalogProducts]);
+  const bulkSetVariants = (group: boolean) => {
+    if (selectedFilteredIds.length < (group ? 2 : 1)) {
+      toast.error('Selecione pelo menos 2 produtos', 'Marque as cores/tamanhos do mesmo modelo para agrupar.');
+      return;
+    }
+    const key = `manual:${selectedFilteredIds[0]}`;
+    if (!updateProducts(selectedFilteredIds, (p) => (group ? { ...p, variantGroup: key } : { ...p, variantGroup: 'none', variantPrimary: false }))) {
+      toast.error('Não foi possível salvar', STORAGE_FULL_MSG);
+      return;
+    }
+    toast.success(
+      group ? 'Variações agrupadas' : 'Variações separadas',
+      group ? `${selectedFilteredIds.length} produtos viraram opções de um mesmo produto na loja.` : `${selectedFilteredIds.length} produtos passam a aparecer sozinhos na loja.`,
+    );
+    setSelectedIds(new Set());
+  };
   const bulkSetActive = (active: boolean) => {
     if (!selectedFilteredIds.length) return;
     if (!setProductsActive(selectedFilteredIds, active)) {
@@ -1238,6 +1302,14 @@ export const ProductsTab: React.FC = () => {
                 <span className="material-symbols-outlined text-[16px]">edit_note</span>
                 Editar em massa
               </button>
+              <button type="button" onClick={() => bulkSetVariants(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd3e5] bg-white px-3.5 py-2 text-xs font-bold text-[#24324b] shadow-sm transition hover:bg-[#eef1fb] cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">join</span>
+                Agrupar como variações
+              </button>
+              <button type="button" onClick={() => bulkSetVariants(false)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd3e5] bg-white px-3.5 py-2 text-xs font-bold text-[#24324b] shadow-sm transition hover:bg-[#eef1fb] cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">call_split</span>
+                Separar variações
+              </button>
               <button type="button" onClick={() => bulkSetActive(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer">
                 <span className="material-symbols-outlined text-[16px]">check_circle</span>
                 Ativar
@@ -1304,7 +1376,14 @@ export const ProductsTab: React.FC = () => {
                         <img src={p.image} alt="" className="w-20 h-14 rounded-xl object-cover bg-[#eceef0] border border-[#eceef0]" />
                         <div className="min-w-0">
                           <p className="font-bold text-[#061748] truncate max-w-[180px] lg:max-w-[260px]">{p.name}</p>
-                          <p className="text-[11px] text-[#767680]">{p.brand}{isCustomProduct(p.id) && ' • novo'}</p>
+                          <p className="text-[11px] text-[#767680]">
+                            {p.brand}{isCustomProduct(p.id) && ' • novo'}
+                            {(() => {
+                              const key = variantKeyOf(p);
+                              const count = key ? variantGroups.get(key)?.length ?? 1 : 1;
+                              return count > 1 ? <span className="ml-1.5 rounded-full bg-[#eef1fb] px-1.5 py-0.5 text-[10px] font-bold text-[#4156b8]" title="Opções do mesmo modelo no site">{count} variações{p.variantPrimary ? ' · principal' : ''}</span> : null;
+                            })()}
+                          </p>
                         </div>
                       </div>
                     </td>

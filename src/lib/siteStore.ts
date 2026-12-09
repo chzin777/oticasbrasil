@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Data } from '@puckeditor/core';
 import { AVAILABLE_COUPONS, Coupon } from '../data/mockData';
 import { EyewearProduct } from '../types';
+import { collapseVariants, variantKeyOf } from './variants';
 
 /* Catálogo global mutável — inicia vazio; preenchido exclusivamente pela API */
 export const CATALOG_PRODUCTS: EyewearProduct[] = [];
@@ -802,9 +803,9 @@ export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearPr
     const byId = new Map(activeProducts.map((p) => [p.id, p]));
     return list.productIds.map((id) => byId.get(id)).filter((p): p is EyewearProduct => !!p).slice(0, list.limit);
   }
-  return activeProducts
+  return collapseVariants(activeProducts
     .filter((p) => list.source === 'all'
-      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source))
+      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source)))
     .slice(0, list.limit);
 };
 
@@ -1134,6 +1135,16 @@ export const saveProduct = (input: EyewearProduct, tagIds?: string[]): boolean =
     data.overrides[product.id] = product;
   }
   if (tagIds) syncProductTags(product.id, tagIds);
+  // Só uma variação principal por grupo: as outras do mesmo modelo deixam de ser principal
+  const group = product.variantPrimary ? variantKeyOf(product) : null;
+  if (group) {
+    mergedCatalog().forEach((other) => {
+      if (other.id === product.id || !other.variantPrimary || variantKeyOf(other) !== group) return;
+      const next = { ...clone(other), variantPrimary: false };
+      if (isCustomProduct(other.id)) data.custom = data.custom.map((p) => (p.id === other.id ? next : p));
+      else data.overrides[other.id] = next;
+    });
+  }
   return commit();
 };
 

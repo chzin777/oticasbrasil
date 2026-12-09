@@ -103,6 +103,15 @@ export interface EyewearProduct {
   active?: boolean;
   /** Quando o produto foi ativado no painel (ISO); usado para sugerir o ativado mais recente */
   activatedAt?: string;
+  /** Grupo de variações no site (vários códigos do VM7 viram um produto com opções).
+      Vazio = grupo automático pelo modelo do nome; 'none' = produto sem variações. */
+  variantGroup?: string;
+  /** Nome da opção exibido na escolha de variação (ex.: "Preto"); vazio = código da cor do VM7 */
+  variantLabel?: string;
+  /** Variação mostrada nas vitrines no lugar das outras do grupo */
+  variantPrimary?: boolean;
+  /** Só nas vitrines: quantas opções o grupo tem (calculado, não salvo) */
+  variantCount?: number;
 }
 
 export interface OpticalStore {

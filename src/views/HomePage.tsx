@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useCatalogProducts } from '../lib/siteStore';
+import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
 import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
 import CustomBannerHero from '../components/CustomBannerHero';
@@ -38,7 +39,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   const shelves = homeLists
-    .map((list) => ({ list, items: resolveHomeList(list, CATALOG_PRODUCTS) }))
+    .map((list) => ({ list, items: collapseVariants(resolveHomeList(list, CATALOG_PRODUCTS)) }))
     .filter(({ items }) => items.length > 0);
   const shelvesFor = (placement: HomeListPlacement) => shelves.filter(({ list }) => list.placement === placement);
 

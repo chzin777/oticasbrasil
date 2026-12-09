@@ -4,7 +4,8 @@ import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
-import { getPageEditorConfig, useSiteData } from '../lib/siteStore';
+import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
+import { collapseVariants, variantKeyOf, variantLabelOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
 import { StockAlertForm } from '../components/StockAlertForm';
@@ -58,9 +59,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies, faq } = useStoreSettings();
   const cardPlan = useCardInstallmentPlan();
   // Memoizado: recriar a lista a cada render reiniciava o carrossel ao trocar cor/lente
-  const similarProducts = useMemo(() => CATALOG_PRODUCTS.filter(
-    (p) => p.active === true && p.brand === product.brand && p.id !== product.id
-  ).slice(0, 20), [product.brand, product.id, CATALOG_PRODUCTS.length]);
+  const similarProducts = useMemo(() => {
+    // Outras cores do mesmo modelo já aparecem na escolha de variação, não nos similares
+    const ownGroup = variantKeyOf(product);
+    return collapseVariants(CATALOG_PRODUCTS.filter(
+      (p) => p.active === true && p.brand === product.brand && p.id !== product.id && (!ownGroup || variantKeyOf(p) !== ownGroup),
+    )).slice(0, 20);
+  }, [product.brand, product.id, CATALOG_PRODUCTS.length]);
 
   // Vistos recentemente (neste navegador) e "quem viu este também viu" (visitas anônimas de todos)
   const { recentIds, alsoViewedIds } = useProductDiscovery(product.id);
@@ -132,6 +137,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState(product.availableColors?.[0] || { name: product.colorName, hex: product.colorHex });
   const [selectedCalibre, setSelectedCalibre] = useState(product.calibre);
+  // Variações: outros códigos do VM7 do mesmo modelo; cada um mantém o próprio código no pedido/NF
+  const { products: catalogForVariants } = useCatalogProducts();
+  const variants = useMemo(() => variantsOf(product, catalogForVariants), [product, catalogForVariants]);
+  const hasVariants = variants.length > 1;
+  const colorLabel = hasVariants ? variantLabelOf(product) : selectedColor.name;
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
@@ -151,7 +161,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // Garantia vem do cadastro do produto no painel; sem valor, não é exibida
   const warranty = hasValue(product.specs?.warranty) ? product.specs.warranty!.trim() : '';
   const infoCardCount = [hasValue(product.material), hasValue(product.specs?.weight), !!warranty].filter(Boolean).length;
-  const itemSubtitle = [selectedColor.name, selectedCalibre].filter(hasValue).join(' • ');
+  const itemSubtitle = [colorLabel, selectedCalibre].filter(hasValue).join(' • ');
 
   // Título, descrição, link canônico e dados estruturados vêm do servidor (app/produto/[slug]/page.tsx)
   const reviewData = useProductReviews(product.id);
@@ -163,7 +173,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       id: product.id,
       name: product.name,
       subtitle: itemSubtitle,
-      color: selectedColor.name,
+      color: colorLabel,
       size: selectedCalibre,
       lensType: '',
       price: totalPrice,
@@ -598,6 +608,39 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
             {/* Color + Calibre */}
             <div className="flex flex-col gap-3">
+              {hasVariants ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Cor</span>
+                  <span className="text-xs text-[#767680] truncate">{colorLabel}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {variants.map((variant) => {
+                    const current = variant.id === product.id;
+                    const soldOut = variant.stockByStore !== undefined && (variant.stock ?? 0) <= 0;
+                    const label = variantLabelOf(variant);
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => !current && onSelectProduct?.(variant)}
+                        aria-pressed={current}
+                        title={soldOut ? `${label} (esgotado)` : label}
+                        className={`flex w-[76px] flex-col items-center gap-1 rounded-xl border-2 bg-white p-1.5 transition-all cursor-pointer ${
+                          current ? 'border-[#061748]' : 'border-[#e0e3e5] hover:border-[#4156b8]'
+                        } ${soldOut ? 'opacity-50' : ''}`}
+                      >
+                        <img src={variant.image} alt={label} loading="lazy" className="h-12 w-full rounded-lg object-cover bg-[#eceef0]" />
+                        <span className={`w-full truncate text-center text-[10px] font-bold text-[#061748] ${soldOut ? 'line-through' : ''}`}>{label}</span>
+                        {variant.price !== product.price && (
+                          <span className="text-[10px] text-[#45464f]">R$ {variant.price.toFixed(2).replace('.', ',')}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              ) : (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Cor</span>
@@ -621,6 +664,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   ))}
                 </div>
               </div>
+              )}
 
               {calibreOptions.length > 0 && (
               <div className="flex items-center justify-between gap-3">

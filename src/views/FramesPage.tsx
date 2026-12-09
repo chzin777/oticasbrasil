@@ -1,3 +1,4 @@
+import { collapseVariants } from '../lib/variants';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -90,7 +91,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return framesProducts.filter((product) => {
+    return collapseVariants(framesProducts.filter((product) => {
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
@@ -99,7 +100,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (filters.material.length > 0 && !filters.material.some((m) => product.material.includes(m))) return false;
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
-    });
+    }));
   }, [framesProducts, filters, searchQuery]);
 
   const activeFilterCount = useMemo(() => {
@@ -356,6 +357,9 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                           <div className="p-4 flex flex-col flex-1">
                             <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{prod.brand}</p>
                             <h3 className="text-sm font-bold text-[#061748] mb-2 truncate leading-tight">{prod.name}</h3>
+                            {(prod.variantCount ?? 0) > 1 && (
+                              <p className="-mt-1 mb-2 text-[11px] font-semibold text-[#4156b8]">{prod.variantCount} opções de cor/tamanho</p>
+                            )}
                             <div className="mt-auto space-y-1.5">
                               {original > prod.price && (
                                 <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
