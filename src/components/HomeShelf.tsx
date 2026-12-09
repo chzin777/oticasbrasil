@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
-import { useCardInstallmentPlan } from '../lib/storeSettings';
-import { ProductCardImage } from './ProductCardImage';
+import { ProductCard } from './ProductCard';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -15,8 +14,6 @@ interface HomeShelfProps {
   /** Dentro de uma coluna que já tem margem (ex.: página Todos os produtos): sem padding lateral */
   flush?: boolean;
 }
-
-const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
 /* Vitrine da home: cada produto aparece uma única vez; com poucos itens a fileira fica centralizada
    (margens automáticas no primeiro/último card) e, se não couber na tela, rola na horizontal. */
@@ -31,7 +28,6 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
-  const cardPlan = useCardInstallmentPlan();
 
   useEffect(() => {
     const track = trackRef.current;
@@ -95,64 +91,16 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
         ref={trackRef}
         className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
       >
-        {products.map((product) => {
-          const original = product.originalPrice || product.price;
-          const pixPrice = product.price * (1 - pixDiscountPercent / 100);
-          const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
-          return (
-            <div
-              key={product.id}
-              className="group flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex flex-col"
-            >
-              <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
-                {discountPct > 0 && (
-                  <span className="absolute top-3 left-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">
-                    -{discountPct}%
-                  </span>
-                )}
-                <ProductCardImage product={product} />
-              </div>
-              <div className="p-5 flex flex-col flex-1">
-                <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>
-                <h3
-                  className="text-base font-bold text-[#061748] mb-3 truncate cursor-pointer hover:text-[#4156b8] transition-colors"
-                  onClick={() => onSelectProduct(product)}
-                >
-                  {product.name}
-                </h3>
-                <div className="mt-auto space-y-2">
-                  {discountPct > 0 && (
-                    <p className="text-xs text-[#8a8d96] line-through">De R$ {brl(original)}</p>
-                  )}
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-black text-[#061748]">R$ {brl(pixPrice)}</span>
-                    <span className="text-[11px] text-[#45464f]">à vista no PIX</span>
-                  </div>
-                  {cardPlan(product.price) && (
-                    <p className="text-xs text-[#4156b8] font-semibold">ou {cardPlan(product.price)?.count}x de R$ {cardPlan(product.price)?.value} sem juros</p>
-                  )}
-                  <div className="flex gap-2 pt-3">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct(product); }}
-                      className="flex-[2] bg-[#061748] text-white text-sm font-bold py-3 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
-                    >
-                      Comprar Agora
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-                      aria-label={`Ver ${product.name}`}
-                      className="flex items-center justify-center p-3 border border-[#061748] text-[#061748] rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {products.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            pixDiscountPercent={pixDiscountPercent}
+            onSelectProduct={onSelectProduct}
+            onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+            className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start"
+          />
+        ))}
       </div>
     </div>
   );

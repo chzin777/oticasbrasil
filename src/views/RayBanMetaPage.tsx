@@ -1,13 +1,11 @@
 import { collapseVariants } from '../lib/variants';
-import { ProductCardImage } from '../components/ProductCardImage';
+import { ProductCard } from '../components/ProductCard';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
-import { WishlistButton } from '../components/WishlistContext';
-import { CompareButton } from '../components/CompareContext';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
-import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
+import { useStoreSettings } from '../lib/storeSettings';
 
 interface RayBanMetaPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
@@ -51,7 +49,6 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
   const storeVersion = useSiteData();
   const { products: catalogProducts, loading: catalogLoading } = useCatalogProducts();
   const pixDiscountPercent = useStoreSettings().payment.pix.discountPercent;
-  const cardPlan = useCardInstallmentPlan();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -298,74 +295,15 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 xl:gap-5">
-                {filteredProducts.map((prod, index) => (
-                  <div
+                {filteredProducts.map((prod) => (
+                  <ProductCard
                     key={prod.id}
-                    onClick={() => handleChooseProduct(prod)}
-                    className="group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-xl hover:border-[#C4D600]/40 transition-all duration-300 flex flex-col cursor-pointer"
-                  >
-                    {(() => {
-                      const original = prod.originalPrice || prod.price;
-                      const pixPrice = prod.price * (1 - pixDiscountPercent / 100);
-                      const plan = cardPlan(prod.price);
-                      const freeShipping = false;
-                      const discountPercent = original > prod.price ? Math.round(((original - prod.price) / original) * 100) : 0;
-                      return (
-                        <>
-                          <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative">
-                            {freeShipping && (
-                              <span className="absolute top-3 left-3 z-10 bg-[#061748] text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                                Frete Grátis
-                              </span>
-                            )}
-                            {discountPercent > 0 && (
-                              <span className="absolute top-3 right-3 z-10 bg-[#C4D600] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full shadow-md">
-                                -{discountPercent}%
-                              </span>
-                            )}
-                            {prod.badge && !freeShipping && discountPercent === 0 && (
-                              <span className="absolute top-3 left-3 z-10 bg-[#dbee2c] text-[#061748] text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                                {prod.badge}
-                              </span>
-                            )}
-                            <ProductCardImage product={prod} />
-                            <WishlistButton productId={prod.id} className="absolute bottom-2 right-2" />
-                            <CompareButton productId={prod.id} className="absolute bottom-2 right-12" />
-                          </div>
-                          <div className="p-4 flex flex-col flex-1">
-                            <p className="text-[10px] text-[#45464f] mb-0.5 uppercase tracking-wide">{prod.brand}</p>
-                            <h3 className="text-sm font-bold text-[#061748] mb-2 truncate leading-tight">{prod.name}</h3>
-                            {(prod.variantCount ?? 0) > 1 && (
-                              <p className="-mt-1 mb-2 text-[11px] font-semibold text-[#4156b8]">{prod.variantCount} opções de cor/tamanho</p>
-                            )}
-                            <div className="mt-auto space-y-1.5">
-                              {original > prod.price && (
-                                <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
-                              )}
-                              <div className="flex items-baseline gap-1.5">
-                                <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
-                                <span className="text-[10px] text-[#45464f]">à vista no PIX</span>
-                              </div>
-                              {plan && (
-                                <p className="text-[11px] text-[#4156b8] font-semibold">
-                                  ou {plan.count}x de R$ {plan.value} sem juros
-                                </p>
-                              )}
-                              <div className="flex gap-2 pt-2">
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); handleChooseProduct(prod); }}
-                                  className="flex-1 bg-[#061748] text-white text-xs font-bold py-2.5 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
-                                >
-                                  Ver Produto
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </>
-                      );
-                    })()}
-                  </div>
+                    product={prod}
+                    pixDiscountPercent={pixDiscountPercent}
+                    onSelectProduct={handleChooseProduct}
+                    onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
+                    showListActions
+                  />
                 ))}
               </div>
             )}
