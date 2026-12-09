@@ -182,14 +182,17 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica em Minhas compras até você pagar.
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="text-xs font-bold text-[#4156b8] hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">print</span>
-            <span>Imprimir Comprovante</span>
-          </button>
+          {orderId && (
+            <a
+              href={`/comprovante/${orderId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-bold text-[#4156b8] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+              <span>Ver comprovante</span>
+            </a>
+          )}
           <div className="flex gap-2">
             <button
               type="button"

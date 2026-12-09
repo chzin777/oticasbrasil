@@ -325,6 +325,10 @@ const OrderDetail: React.FC<{
                   Preciso de ajuda
                 </a>
               )}
+              <a href={`/comprovante/${order.id}`} target="_blank" rel="noreferrer" className={secondaryBtn}>
+                <span className="material-symbols-outlined text-[16px]">receipt_long</span>
+                Comprovante
+              </a>
               <CancelOrder order={order} onCanceled={onChanged} />
             </div>
           </Box>

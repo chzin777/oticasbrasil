@@ -161,7 +161,8 @@ function ProductPageRoute({
 export default function App({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const settings = useStoreSettings();
-  if (pathname.startsWith('/admin')) return <>{children}</>;
+  // Painel e comprovante (página de impressão) não usam o cabeçalho/rodapé da loja
+  if (pathname.startsWith('/admin') || pathname.startsWith('/comprovante')) return <>{children}</>;
   if (settings.maintenance.enabled) {
     return <MaintenancePage storeName={settings.store.name} message={settings.maintenance.message} />;
   }

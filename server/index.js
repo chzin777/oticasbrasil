@@ -12,7 +12,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor } from './settings.js';
-import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
+import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import {
@@ -1560,7 +1560,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
 
     const { rows: customerRows } = await pool.query(
-      'SELECT id, name, cpf, phone, email, address, asaas_customer_id FROM customers WHERE id = $1',
+      'SELECT id, name, cpf, phone, email, address, asaas_customer_id, asaas_notifications_off FROM customers WHERE id = $1',
       [req.session.id],
     );
     if (
@@ -1930,6 +1930,71 @@ app.get('/api/orders/:id/payment', requireCustomer, async (req, res, next) => {
         paymentMethod: order.payment_method,
         installments: order.installments,
         ...instructions,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* Comprovante do pedido (página /comprovante/:id): pedido, itens, cliente, loja e dados da transação no Asaas */
+app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query(
+      `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method, o.address, o.coupon_code,
+              o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at,
+              c.name AS customer_name, c.email AS customer_email, c.cpf AS customer_cpf,
+              COALESCE(json_agg(json_build_object(
+                'productId', i.product_id,
+                'name', i.product_snapshot->>'name',
+                'brand', i.product_snapshot->>'brand',
+                'color', COALESCE(i.product_snapshot->>'variantLabel', i.product_snapshot->>'colorName'),
+                'quantity', i.quantity,
+                'unitPrice', i.unit_price
+              ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_items i ON i.order_id = o.id
+       WHERE o.id = $1 AND o.customer_id = $2
+       GROUP BY o.id, c.id`,
+      [req.params.id, req.session.id],
+    );
+    const order = rows[0];
+    if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
+    let transaction = null;
+    if (asaasConfigured && order.asaas_payment_id) {
+      transaction = await getAsaasPaymentReceipt(order.asaas_payment_id).catch((error) => {
+        console.warn('[receipt] Asaas indisponível:', error.message);
+        return null;
+      });
+    }
+    const settings = await loadSettings(pool);
+    const cpf = String(order.customer_cpf || '').replace(/\D/g, '');
+    res.json({
+      receipt: {
+        orderId: order.id,
+        status: order.status,
+        paymentStatus: order.payment_status,
+        paymentMethod: order.payment_method,
+        deliveryMethod: order.delivery_method,
+        address: order.address,
+        couponCode: order.coupon_code,
+        subtotal: Number(order.subtotal),
+        discount: Number(order.discount),
+        total: Number(order.total),
+        installments: order.installments,
+        createdAt: order.created_at,
+        canceledAt: order.canceled_at,
+        items: order.items.map((item) => ({ ...item, unitPrice: Number(item.unitPrice) })),
+        customer: {
+          name: order.customer_name,
+          email: order.customer_email,
+          // CPF parcialmente oculto, como nos comprovantes de maquininha
+          cpf: cpf.length === 11 ? `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : '',
+        },
+        store: settings.store,
+        transaction,
       },
     });
   } catch (error) {

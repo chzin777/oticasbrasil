@@ -353,3 +353,6 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
 
 -- Sino de notificações da loja: até quando o cliente já viu
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS notifications_read_at TIMESTAMPTZ;
+
+-- Avisos de cobrança só pela loja (e-mail/WhatsApp): cliente no Asaas com notificationDisabled
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS asaas_notifications_off BOOLEAN NOT NULL DEFAULT FALSE;

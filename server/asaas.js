@@ -50,8 +50,19 @@ const dueDateIn = (days) => {
 };
 
 /* Cliente do Asaas: reaproveita o id salvo, depois procura pelo CPF e só então cadastra */
+/* A loja avisa o cliente pelo próprio e-mail (Resend) e WhatsApp (Meta): o Asaas não manda nenhuma notificação */
+export const disableAsaasNotifications = (asaasCustomerId) =>
+  request('POST', `/customers/${encodeURIComponent(asaasCustomerId)}`, { notificationDisabled: true });
+
 export const ensureAsaasCustomer = async (queryable, customer) => {
-  if (customer.asaas_customer_id) return customer.asaas_customer_id;
+  if (customer.asaas_customer_id) {
+    // Cadastros antigos: desliga os avisos do Asaas uma vez (marcado no banco)
+    if (!customer.asaas_notifications_off) {
+      await disableAsaasNotifications(customer.asaas_customer_id);
+      await queryable.query('UPDATE customers SET asaas_notifications_off = TRUE WHERE id = $1', [customer.id]);
+    }
+    return customer.asaas_customer_id;
+  }
   const cpf = String(customer.cpf || '').replace(/\D/g, '');
   // Cadastro próprio da loja (pela referência), sem os avisos do Asaas: a loja avisa por e-mail e WhatsApp com o próprio texto.
   // Não reaproveita o cadastro do mesmo CPF feito por outros sistemas, para não mudar os avisos deles.
@@ -73,8 +84,10 @@ export const ensureAsaasCustomer = async (queryable, customer) => {
       notificationDisabled: true,
     });
     asaasId = created.id;
+  } else {
+    await disableAsaasNotifications(asaasId);
   }
-  await queryable.query('UPDATE customers SET asaas_customer_id = $1 WHERE id = $2', [asaasId, customer.id]);
+  await queryable.query('UPDATE customers SET asaas_customer_id = $1, asaas_notifications_off = TRUE WHERE id = $2', [asaasId, customer.id]);
   return asaasId;
 };
 
@@ -134,6 +147,20 @@ export const createAsaasCharge = async ({ asaasCustomerId, orderId, paymentMetho
     savedCard: payment.creditCard?.creditCardToken
       ? { token: payment.creditCard.creditCardToken, brand: payment.creditCard.creditCardBrand || '', last4: payment.creditCard.creditCardNumber || '' }
       : null,
+  };
+};
+
+/* Dados da transação para o comprovante do cliente (final/bandeira do cartão, nº da transação, data de confirmação) */
+export const getAsaasPaymentReceipt = async (paymentId) => {
+  const payment = await request('GET', `/payments/${encodeURIComponent(paymentId)}`);
+  return {
+    paymentId: payment.id,
+    transactionNumber: payment.invoiceNumber || null,
+    status: payment.status || null,
+    confirmedAt: payment.confirmedDate || payment.clientPaymentDate || payment.paymentDate || null,
+    cardBrand: payment.creditCard?.creditCardBrand || null,
+    cardLast4: payment.creditCard?.creditCardNumber || null,
+    officialReceiptUrl: payment.transactionReceiptUrl || null,
   };
 };
 
