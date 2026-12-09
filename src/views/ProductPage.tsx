@@ -581,7 +581,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                             <div className="flex gap-2 pt-2">
                               <button
                                 type="button"
-                                onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct?.(simProduct); }}
+                                onClick={(e) => { e.stopPropagation(); onSelectProduct?.(simProduct); }}
                                 className="flex-1 bg-[#061748] text-white text-xs font-bold py-2.5 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
                               >
                                 Comprar Agora

@@ -126,7 +126,7 @@ const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan,
         <div className="mt-3 flex gap-2">
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct(product); }}
+            onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
             className="flex-1 rounded-lg bg-[#061748] py-2 text-xs font-bold text-white active:scale-95 transition-all cursor-pointer"
           >
             Comprar Agora
@@ -194,7 +194,7 @@ const GridCard: React.FC<CardParts & { discountPct: number; showListActions: boo
           <div className="flex gap-2 pt-3">
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct(product); }}
+              onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
               className="flex-[2] bg-[#061748] text-white text-sm font-bold py-3 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
             >
               Comprar Agora
