@@ -309,8 +309,8 @@ const OrderDetail: React.FC<{
           </Box>
 
           <Box>
-            {/* Ações lado a lado (2 por linha), mesmo estilo de botão */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* Ações uma abaixo da outra, largura total e texto numa linha só */}
+            <div className="flex flex-col gap-2.5 [&>*]:w-full [&>*]:whitespace-nowrap">
               <button type="button" onClick={() => buyAgain(order)} className={primaryBtn}>
                 <span className="material-symbols-outlined text-[16px]">replay</span>
                 Comprar de novo
