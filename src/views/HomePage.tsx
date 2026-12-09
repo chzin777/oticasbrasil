@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { FlashOfferShelves } from '../components/ProductPromotions';
 import { useCatalogProducts } from '../lib/siteStore';
 import { collapseVariants } from '../lib/variants';
@@ -37,6 +37,16 @@ export const HomePage: React.FC<HomePageProps> = ({
   /* Vitrine mostra apenas produtos ativados no painel */
   const { products: CATALOG_PRODUCTS, loading: catalogLoading, error: catalogError } = useCatalogProducts();
   const hasProducts = CATALOG_PRODUCTS.length > 0;
+  const topDiscountProducts = useMemo(
+    () => collapseVariants(CATALOG_PRODUCTS.filter((product) => product.originalPrice && product.originalPrice > product.price))
+      .sort((a, b) => {
+        const discountA = (1 - a.price / (a.originalPrice ?? a.price)) * 100;
+        const discountB = (1 - b.price / (b.originalPrice ?? b.price)) * 100;
+        return discountB - discountA;
+      })
+      .slice(0, 8),
+    [CATALOG_PRODUCTS],
+  );
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   const shelves = homeLists
@@ -127,6 +137,39 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="w-full flex flex-col bg-white">
+      {topDiscountProducts.length > 0 && (
+        <section className="relative order-[-1] overflow-hidden border-b border-[#e9edc7] bg-[#f7f9e8] py-10 sm:py-14">
+          <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-[#C4D600]/20 blur-3xl" />
+          <HomeShelf
+            list={{
+              id: 'home-top-discounts',
+              title: 'Nossos maiores descontos',
+              subtitle: 'Encontre seus favoritos com ofertas especiais por tempo limitado.',
+              source: 'discounted',
+              productIds: [],
+              limit: 8,
+              active: true,
+              placement: 'featured',
+              rows: 1,
+            }}
+            products={topDiscountProducts}
+            pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+            onSelectProduct={onSelectProduct}
+            onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+          />
+          <div className="relative z-10 mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => navigate('/todos-os-produtos')}
+              className="inline-flex items-center gap-2 rounded-full bg-[#061748] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#4156b8]"
+            >
+              Ver todos os produtos
+              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* 1. HERO SECTION — HeroCapa (estilo DAPS com parallax multicamada) */}
       <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
         {activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? (

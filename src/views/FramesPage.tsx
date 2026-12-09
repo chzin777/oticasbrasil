@@ -61,6 +61,14 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     () => (showAll ? catalogProducts : catalogProducts.filter((p) => p.category === 'armacoes')),
     [catalogProducts, showAll, storeVersion]
   );
+  const maxDiscountPercent = useMemo(
+    () => framesProducts.reduce((max, product) => {
+      if (!product.originalPrice || product.originalPrice <= product.price) return max;
+      return Math.max(max, Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100));
+    }, 0),
+    [framesProducts],
+  );
+  const discountPromoThreshold = Math.min(90, Math.floor(maxDiscountPercent / 10) * 10);
 
   const priceCap = useMemo(
     () => Math.max(2000, Math.ceil(Math.max(...framesProducts.map((p) => p.price)) / 100) * 100),
@@ -129,6 +137,12 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   }, [filters, priceCap]);
 
   const clearFilters = () => setFilters(initialFilters);
+  const showTopDiscounts = () => {
+    setFilters({ ...initialFilters, discountRange: [discountPromoThreshold, 100] });
+    setSearchQuery('');
+    setMobileFiltersOpen(false);
+    document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const catalogShelves = useMemo(
     () => (showAll
@@ -343,6 +357,24 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             </button>
           </div>
         </div>
+        {showAll && discountPromoThreshold > 0 && (
+          <div className="mx-auto mt-3 max-w-[1600px]">
+            <button
+              type="button"
+              onClick={showTopDiscounts}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#061748] px-4 py-3 text-left text-white transition-colors hover:bg-[#10265f] sm:px-5"
+            >
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#dbee2c]">Ofertas em destaque</span>
+                <span className="mt-0.5 block text-sm font-bold sm:text-base">Confira produtos com {discountPromoThreshold}% OFF ou mais</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C4D600] px-3 py-2 text-xs font-black text-[#061748] sm:px-4 sm:text-sm">
+                Ver ofertas
+                <span className="material-symbols-outlined text-base">arrow_forward</span>
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Content Layout */}
@@ -376,7 +408,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
           )}
 
           {/* Product Grid */}
-          <main className="flex-1 min-w-0">
+          <main id="catalog-products" className="flex-1 min-w-0 scroll-mt-48">
             {/* Vitrines do catálogo (lugar "Página Todos os produtos" em /admin/produtos); somem ao buscar/filtrar */}
             {showAll && !catalogLoading && !searchQuery.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
               <div className="mb-8 flex flex-col gap-8">

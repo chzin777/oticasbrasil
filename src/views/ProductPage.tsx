@@ -573,6 +573,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </span>
                 <span className="hidden sm:inline-flex"><WishlistToggle productId={product.id} /></span>
               </div>
+              {product.sku && (
+                <span className="inline-flex w-fit items-center rounded-md border border-[#d9e0ed] bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-[#52617a]">
+                  REF. {product.sku}
+                </span>
+              )}
               <h1 className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">
                 {product.name}
               </h1>
@@ -751,23 +756,44 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <StockAlertForm productId={product.id} />
               </div>
             ) : (
-              <>
-                <button
-                  ref={setInlineCtaEl}
-                  type="button"
-                  onClick={handleBuyNow}
-                  className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
-                >
-                  Comprar Agora
-                </button>
-                <StoreAvailability product={product} />
-              </>
+              <button
+                ref={setInlineCtaEl}
+                type="button"
+                onClick={handleBuyNow}
+                className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
+              >
+                Comprar Agora
+              </button>
             )}
 
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setShowShipping((open) => !open)}
+                aria-expanded={showShipping}
+                className={`group flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer ${
+                  showShipping
+                    ? 'border-[#4156b8] bg-[#f4f6fb]'
+                    : 'border-[#d9e0ed] bg-white hover:border-[#4156b8] hover:bg-[#f7f9fb]'
+                }`}
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e8edfa] text-[#4156b8]">
+                  <span className="material-symbols-outlined text-[21px]">local_shipping</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-[#061748]">{showShipping ? 'Ocultar cálculo de entrega' : 'Calcular frete e prazo'}</span>
+                  <span className="mt-0.5 block text-xs text-[#647084]">Consulte as opções pelo seu CEP</span>
+                </span>
+                <span className={`material-symbols-outlined text-[20px] text-[#4156b8] transition-transform ${showShipping ? 'rotate-180' : ''}`}>expand_more</span>
+              </button>
+              {showShipping && <ProductShippingQuote productId={product.id} onClose={() => setShowShipping(false)} />}
+            </div>
+
+            {!outOfStock && <StoreAvailability product={product} />}
             <ProductFreeShippingNote product={product} />
 
-            {/* Trust + shipping */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#45464f]">
+            {/* Purchase guarantees + comparison */}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#45464f]">
               {warranty && (
                 <span className="flex items-center gap-1">
                   <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified</span>
@@ -781,17 +807,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </span>
               )}
               <CompareToggle productId={product.id} />
-              <button
-                type="button"
-                onClick={() => setShowShipping((open) => !open)}
-                aria-expanded={showShipping}
-                className="flex items-center gap-1 font-bold text-[#4156b8] hover:underline cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[16px]">local_shipping</span>
-                Calcular frete e prazo
-              </button>
             </div>
-            {showShipping && <ProductShippingQuote productId={product.id} onClose={() => setShowShipping(false)} />}
           </div>
         </div>
       </div>

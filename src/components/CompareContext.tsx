@@ -92,10 +92,14 @@ export const CompareToggle: React.FC<{ productId: string }> = ({ productId }) =>
       type="button"
       aria-pressed={active}
       onClick={() => toggle(productId)}
-      className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer hover:underline ${active ? 'text-[#061748]' : 'text-[#4156b8]'}`}
+      className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4156b8]/40 ${
+        active
+          ? 'border-[#061748] bg-[#061748] text-white'
+          : 'border-[#d9e0ed] bg-white text-[#061748] hover:border-[#4156b8] hover:bg-[#f4f6fb]'
+      }`}
     >
-      <span className="material-symbols-outlined text-[16px]">{active ? 'check_circle' : 'compare_arrows'}</span>
-      {active ? 'No comparador' : 'Comparar'}
+      <span className="material-symbols-outlined text-[18px]">{active ? 'check_circle' : 'compare_arrows'}</span>
+      {active ? 'No comparador' : 'Comparar produto'}
     </button>
   );
 };

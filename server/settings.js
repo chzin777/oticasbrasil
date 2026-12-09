@@ -21,9 +21,9 @@ export const defaultSettings = {
     /* Frete dos Correios: CEP de onde sai o pedido e a caixa padrão de um óculos (peso cresce por item) */
     originCep: '',
     packageWeight: 300,
-    packageLength: 20,
-    packageWidth: 15,
-    packageHeight: 10,
+    packageLength: 21,
+    packageWidth: 10,
+    packageHeight: 15,
     /* Dias somados ao prazo dos Correios para separar e postar */
     handlingDays: 1,
     services: { pac: true, sedex: true, sedex12: true, sedex10: true },
@@ -169,7 +169,23 @@ export const maxInstallmentsFor = (total, rules) => {
 
 export const loadSettings = async (pool) => {
   const { rows } = await pool.query('SELECT data FROM store_settings WHERE id = 1');
-  return normalizeSettings(rows[0]?.data);
+  const saved = object(rows[0]?.data);
+  const delivery = object(saved.delivery);
+  const hasPreviousDefaultPackage = Number(delivery.packageLength) === 20
+    && Number(delivery.packageWidth) === 15
+    && Number(delivery.packageHeight) === 10;
+
+  if (!rows[0] || !hasPreviousDefaultPackage) return normalizeSettings(rows[0]?.data);
+
+  const settings = normalizeSettings({
+    ...saved,
+    delivery: { ...delivery, packageLength: 21, packageWidth: 10, packageHeight: 15 },
+  });
+  await pool.query(
+    'UPDATE store_settings SET data = $1::jsonb, updated_at = NOW() WHERE id = 1',
+    [JSON.stringify(settings)],
+  );
+  return settings;
 };
 
 export const validateSettings = (settings) => {

@@ -166,33 +166,45 @@ export const ProductShippingQuote: React.FC<{ productId: string; onClose?: () =>
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-[#eceef0] bg-white p-3">
-      <form onSubmit={calculate} className="flex items-center gap-2">
-        <span className="material-symbols-outlined text-[20px] text-[#4156b8]">local_shipping</span>
+    <div className="flex flex-col gap-3 rounded-2xl border border-[#d9e0ed] bg-[#f7f9fb] p-4 shadow-sm sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e8edfa] text-[#4156b8]">
+            <span className="material-symbols-outlined text-[21px]">local_shipping</span>
+          </span>
+          <div>
+            <h3 className="text-sm font-bold text-[#061748]">Calcule a entrega</h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#647084]">Digite seu CEP para consultar preço e prazo.</p>
+          </div>
+        </div>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Fechar cálculo de frete" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[#767680] transition-colors hover:bg-white hover:text-[#061748] cursor-pointer">
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        )}
+      </div>
+      <form onSubmit={calculate} className="flex flex-col gap-2 sm:flex-row">
         <input
           value={formatCep(cep)}
           onChange={(event) => setCep(cepDigits(event.target.value).slice(0, 8))}
           placeholder="Seu CEP"
+          aria-label="CEP de entrega"
           inputMode="numeric"
           autoComplete="postal-code"
-          className="min-w-0 flex-1 rounded-lg border border-[#e0e3e5] px-3 py-2 text-sm focus:outline-none focus:border-[#061748]"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-[#d9e0ed] bg-white px-4 text-sm text-[#061748] placeholder:text-[#8993a5] focus:outline-none focus:border-[#4156b8] focus:ring-2 focus:ring-[#4156b8]/15"
         />
-        <button type="submit" disabled={loading} className="shrink-0 rounded-lg bg-[#061748] px-3 py-2 text-xs font-black text-white hover:bg-[#0a2470] disabled:opacity-60 cursor-pointer">
-          {loading ? 'Calculando...' : 'Calcular'}
+        <button type="submit" disabled={loading} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#061748] px-5 text-sm font-bold text-white transition-colors hover:bg-[#0a2470] disabled:cursor-wait disabled:opacity-60 cursor-pointer">
+          <span className="material-symbols-outlined text-[18px]">{loading ? 'progress_activity' : 'calculate'}</span>
+          {loading ? 'Calculando...' : 'Calcular frete'}
         </button>
-        {onClose && (
-          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#767680] hover:bg-[#f2f4f6] cursor-pointer">
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        )}
       </form>
-      <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener noreferrer" className="w-fit text-[11px] text-[#4156b8] hover:underline">
+      <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener noreferrer" className="w-fit text-xs font-semibold text-[#4156b8] hover:underline">
         Não sei meu CEP
       </a>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      {options && !configured && <p className="text-xs text-[#45464f]">O valor do frete aparece no checkout.</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
+      {options && !configured && <p className="rounded-lg bg-white px-3 py-2 text-xs text-[#45464f]">O valor do frete aparece no checkout.</p>}
       {options && configured && (
-        <ul className="flex flex-col divide-y divide-[#eceef0]">
+        <ul className="flex flex-col divide-y divide-[#e4e9f1] overflow-hidden rounded-xl border border-[#e4e9f1] bg-white px-3">
           {options.map((option) => (
             <li key={option.service} className="flex items-center justify-between gap-3 py-2">
               <span className="flex flex-col leading-tight">
