@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ShippingOptions, type ShippingState } from './ShippingOptions';
 import { AddressData, DeliveryMethod, OrderItem } from '../types';
 import { useStoreSettings } from '../lib/storeSettings';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
@@ -15,6 +16,8 @@ interface StepDeliveryProps {
   items: OrderItem[];
   pickupStoreId: string | null;
   onSelectPickupStore: (storeId: string | null) => void;
+  shipping: ShippingState;
+  onChangeShipping: (next: ShippingState) => void;
 }
 
 interface SavedAddress {
@@ -133,8 +136,12 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   items,
   pickupStoreId,
   onSelectPickupStore,
+  shipping,
+  onChangeShipping,
 }) => {
   const { delivery } = useStoreSettings();
+  // Com o CEP de origem no painel, o frete é calculado pelos Correios (sem ele, segue grátis como antes)
+  const correiosQuote = delivery.originCep.length === 8;
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [cepInput, setCepInput] = useState(address.cep);
   const numberRef = useRef<HTMLInputElement>(null);
@@ -237,7 +244,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
     };
     onUpdateAddress(next);
     setIsEditingAddress(!next.number.trim() || !next.street.trim());
-    setCepFeedback(next.number.trim() ? 'Endereço encontrado. Frete Correios grátis.' : 'Endereço encontrado. Agora informe o número.');
+    setCepFeedback(next.number.trim() ? (correiosQuote ? 'Endereço encontrado. Escolha o frete abaixo.' : 'Endereço encontrado. Frete Correios grátis.') : 'Endereço encontrado. Agora informe o número.');
     setTimeout(() => setCepFeedback(null), 4000);
   };
 
@@ -306,12 +313,22 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
               />
               <span className="text-sm font-bold text-[#061748]">Correios</span>
             </div>
-            <span className="bg-[#dbee2c] text-[#061748] text-[11px] px-2.5 py-0.5 rounded-full font-bold">
-              GRÁTIS
-            </span>
+            {correiosQuote ? (
+              shipping.option && (
+                <span className="bg-[#dbee2c] text-[#061748] text-[11px] px-2.5 py-0.5 rounded-full font-bold">
+                  {shipping.option.free ? 'GRÁTIS' : `R$ ${shipping.option.price.toFixed(2).replace('.', ',')}`}
+                </span>
+              )
+            ) : (
+              <span className="bg-[#dbee2c] text-[#061748] text-[11px] px-2.5 py-0.5 rounded-full font-bold">
+                GRÁTIS
+              </span>
+            )}
           </div>
           <p className="text-xs text-[#45464f] pl-6 leading-relaxed">
-            Entrega em 2 a 4 dias úteis com rastreamento prioritário e seguro integral de lente.
+            {correiosQuote
+              ? 'PAC ou SEDEX com código de rastreio. Valor e prazo calculados pelo seu CEP.'
+              : 'Entrega em 2 a 4 dias úteis com rastreamento prioritário e seguro integral de lente.'}
           </p>
           <div className="pl-6 flex items-center gap-1.5 text-[#263d9f] text-[11px] font-semibold">
             <span className="material-symbols-outlined text-[16px]">local_shipping</span>
@@ -515,6 +532,11 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
                 </div>
               )}
             </>
+          )}
+
+          {/* Frete dos Correios para o endereço escolhido */}
+          {addressComplete && !isEditingAddress && (
+            <ShippingOptions cep={address.cep} state={address.state} items={items} value={shipping} onChange={onChangeShipping} />
           )}
         </div>
       )}

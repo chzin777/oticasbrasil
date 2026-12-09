@@ -18,6 +18,15 @@ export const defaultSettings = {
   delivery: {
     homeEnabled: true,
     pickupEnabled: true,
+    /* Frete dos Correios: CEP de onde sai o pedido e a caixa padrão de um óculos (peso cresce por item) */
+    originCep: '',
+    packageWeight: 300,
+    packageLength: 20,
+    packageWidth: 15,
+    packageHeight: 10,
+    /* Dias somados ao prazo dos Correios para separar e postar */
+    handlingDays: 1,
+    services: { pac: true, sedex: true, sedex12: true, sedex10: true },
   },
   /* Troca exibida perto do botão de compra; 0 dias = não exibe */
   policies: {
@@ -112,6 +121,18 @@ export const normalizeSettings = (input) => {
     delivery: {
       homeEnabled: flag(delivery.homeEnabled, base.delivery.homeEnabled),
       pickupEnabled: flag(delivery.pickupEnabled, base.delivery.pickupEnabled),
+      originCep: text(delivery.originCep, base.delivery.originCep, 9).replace(/\D/g, '').slice(0, 8),
+      packageWeight: Math.round(number(delivery.packageWeight, base.delivery.packageWeight, 10, 30000)),
+      packageLength: Math.round(number(delivery.packageLength, base.delivery.packageLength, 15, 100)),
+      packageWidth: Math.round(number(delivery.packageWidth, base.delivery.packageWidth, 10, 100)),
+      packageHeight: Math.round(number(delivery.packageHeight, base.delivery.packageHeight, 1, 100)),
+      handlingDays: Math.round(number(delivery.handlingDays, base.delivery.handlingDays, 0, 30)),
+      services: {
+        pac: flag(object(delivery.services).pac, base.delivery.services.pac),
+        sedex: flag(object(delivery.services).sedex, base.delivery.services.sedex),
+        sedex12: flag(object(delivery.services).sedex12, base.delivery.services.sedex12),
+        sedex10: flag(object(delivery.services).sedex10, base.delivery.services.sedex10),
+      },
     },
     policies: {
       exchangeDays: Math.round(number(policies.exchangeDays, base.policies.exchangeDays, 0, 90)),
@@ -158,6 +179,12 @@ export const validateSettings = (settings) => {
   }
   if (!settings.delivery.homeEnabled && !settings.delivery.pickupEnabled) {
     throw new SettingsError('Mantenha pelo menos uma forma de entrega ativa.');
+  }
+  if (settings.delivery.originCep && settings.delivery.originCep.length !== 8) {
+    throw new SettingsError('Informe o CEP de origem com 8 números.');
+  }
+  if (!Object.values(settings.delivery.services).some(Boolean)) {
+    throw new SettingsError('Mantenha pelo menos um serviço dos Correios ativo.');
   }
   if (settings.store.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.store.email)) {
     throw new SettingsError('Informe um e-mail de contato válido.');

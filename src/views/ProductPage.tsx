@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { ProductShippingQuote } from '../components/ShippingOptions';
 import { BuyTogether, FlashOfferBanner, PriceAlertButton, ProductFreeShippingNote, useFreeShippingBadge } from '../components/ProductPromotions';
 import { usePromotions, withOffer } from '../lib/promotions';
 import { ProductCardImage } from '../components/ProductCardImage';
@@ -190,6 +191,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     if (pick && pick.id !== product.id) onSelectProduct?.(pick);
   };
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
+  const [showShipping, setShowShipping] = useState(false);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
 
@@ -838,13 +840,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <CompareToggle productId={product.id} />
               <button
                 type="button"
-                onClick={onOpenCepModal}
+                onClick={() => setShowShipping((open) => !open)}
+                aria-expanded={showShipping}
                 className="flex items-center gap-1 font-bold text-[#4156b8] hover:underline cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[16px]">local_shipping</span>
                 Calcular frete e prazo
               </button>
             </div>
+            {showShipping && <ProductShippingQuote productId={product.id} onClose={() => setShowShipping(false)} />}
           </div>
         </div>
       </div>

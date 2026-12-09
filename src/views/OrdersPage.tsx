@@ -190,6 +190,49 @@ const Pager: React.FC<{ page: number; total: number; onChange: (page: number) =>
   );
 };
 
+const SHIPPING_NAMES: Record<string, string> = { pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' };
+
+interface TrackingEvent { code: string; description: string; detail: string; date: string | null; place: string; destination: string }
+
+/* Andamento da entrega lido dos Correios (atualizado a cada 30 minutos no servidor) */
+const TrackingTimeline: React.FC<{ orderId: string }> = ({ orderId }) => {
+  const [events, setEvents] = useState<TrackingEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/orders/${orderId}/tracking`, { credentials: 'same-origin' })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({})) as { tracking?: { events: TrackingEvent[]; message?: string | null } | null; error?: string };
+        if (!response.ok) throw new Error(result.error || 'Não foi possível consultar o rastreio.');
+        if (active) setEvents(result.tracking?.events ?? []);
+      })
+      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Tente novamente.'); });
+    return () => { active = false; };
+  }, [orderId]);
+  if (error) return <p className="mt-3 text-xs text-[#6b7280]">{error}</p>;
+  if (!events) return <p className="mt-3 text-xs text-[#6b7280]">Consultando o rastreio...</p>;
+  if (!events.length) return <p className="mt-3 text-xs text-[#6b7280]">Os Correios ainda não registraram movimentação deste objeto.</p>;
+  return (
+    <ol className="mt-4 flex flex-col">
+      {events.map((event, index) => (
+        <li key={`${event.code}-${event.date}-${index}`} className="relative flex gap-3 pb-4 last:pb-0">
+          {index < events.length - 1 && <span className="absolute left-[7px] top-4 h-full w-0.5 bg-[#e5e7eb]" />}
+          <span className={`relative mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${index === 0 ? 'border-[#4156b8] bg-[#4156b8]' : 'border-[#c6c5d0] bg-white'}`} />
+          <div className="min-w-0">
+            <p className={`text-sm ${index === 0 ? 'font-bold text-[#061748]' : 'text-[#374151]'}`}>{event.description}</p>
+            <p className="text-xs text-[#6b7280]">
+              {event.date ? new Date(event.date).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
+              {event.place ? ` · ${event.place}` : ''}
+              {event.destination ? ` → ${event.destination}` : ''}
+            </p>
+            {event.detail && <p className="text-xs text-[#6b7280]">{event.detail}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 const Box: React.FC<{ title?: string; children: React.ReactNode; className?: string }> = ({ title, children, className = '' }) => (
   <section className={`bg-white rounded-2xl border border-[#eceef0] shadow-sm p-5 sm:p-6 min-w-0 ${className}`}>
     {title && <h2 className="text-base font-bold text-[#061748] mb-4">{title}</h2>}
@@ -215,7 +258,9 @@ const OrderDetail: React.FC<{
   const subtotal = Number(order.subtotal ?? order.total);
   const discount = Number(order.discount || 0);
   const total = Number(order.total);
-  const pixDiscount = Math.max(0, Math.round((subtotal - discount - total) * 100) / 100);
+  const shippingCost = Number(order.shipping_cost || 0);
+  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost - total) * 100) / 100);
+  const shippingName = SHIPPING_NAMES[order.shipping_service || ''] || '';
 
   return (
     <div className="flex flex-col gap-5">
@@ -254,6 +299,7 @@ const OrderDetail: React.FC<{
                 </a>
               </div>
             )}
+            {!pickup && order.tracking_code && <TrackingTimeline orderId={order.id} />}
           </Box>
 
           <Box title={order.items.length === 1 ? 'Produto' : `Produtos (${order.items.length})`}>
@@ -322,6 +368,12 @@ const OrderDetail: React.FC<{
               )}
               {pixDiscount > 0 && (
                 <div className="flex justify-between gap-3"><dt className="text-[#4b5563]">Desconto no Pix</dt><dd className="text-emerald-700">- {money(pixDiscount)}</dd></div>
+              )}
+              {!pickup && (shippingName || shippingCost > 0) && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-[#4b5563]">Frete{shippingName ? ` ${shippingName}` : ''}</dt>
+                  <dd className={shippingCost > 0 ? 'text-[#191c1e]' : 'text-emerald-700'}>{shippingCost > 0 ? money(shippingCost) : 'Grátis'}</dd>
+                </div>
               )}
               <div className="flex justify-between gap-3 border-t border-[#eceef0] pt-3 mt-1 text-base font-bold">
                 <dt className="text-[#061748]">Total</dt><dd className="text-[#061748]">{money(total)}</dd>

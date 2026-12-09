@@ -226,6 +226,56 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
             onChange={(pickupEnabled) => setDraft({ ...draft, delivery: { ...delivery, pickupEnabled } })}
           />
         </div>
+        {delivery.homeEnabled && (
+          <div className="mt-5 space-y-4 border-t border-[#edf0f5] pt-5">
+            <div>
+              <p className="text-sm font-semibold text-[#24324b]">Frete dos Correios</p>
+              <p className="mt-0.5 text-xs text-[#7b8497]">Preço e prazo calculados na hora pela API do contrato. Sem CEP de origem, o frete não é cobrado.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="CEP de origem" hint="De onde os pedidos saem.">
+                <input
+                  value={delivery.originCep.replace(/^(\d{5})(\d)/, '$1-$2')}
+                  onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, originCep: event.target.value.replace(/\D/g, '').slice(0, 8) } })}
+                  placeholder="00000-000"
+                  inputMode="numeric"
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Dias para postar" hint="Somados ao prazo dos Correios.">
+                <input type="number" min={0} max={30} value={delivery.handlingDays} onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, handlingDays: Math.max(0, Math.round(Number(event.target.value) || 0)) } })} className={inputCls} />
+              </Field>
+              <Field label="Peso por óculos (g)" hint="Óculos + estojo + caixa.">
+                <input type="number" min={10} value={delivery.packageWeight} onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, packageWeight: Math.max(10, Math.round(Number(event.target.value) || 0)) } })} className={inputCls} />
+              </Field>
+              <Field label="Comprimento da caixa (cm)" hint="Mínimo 15.">
+                <input type="number" min={15} value={delivery.packageLength} onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, packageLength: Math.round(Number(event.target.value) || 0) } })} className={inputCls} />
+              </Field>
+              <Field label="Largura da caixa (cm)" hint="Mínimo 10.">
+                <input type="number" min={10} value={delivery.packageWidth} onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, packageWidth: Math.round(Number(event.target.value) || 0) } })} className={inputCls} />
+              </Field>
+              <Field label="Altura da caixa (cm)" hint="Cresce a cada 2 óculos.">
+                <input type="number" min={1} value={delivery.packageHeight} onChange={(event) => setDraft({ ...draft, delivery: { ...delivery, packageHeight: Math.round(Number(event.target.value) || 0) } })} className={inputCls} />
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ['pac', 'PAC', 'Mais barato.'],
+                ['sedex', 'SEDEX', 'Mais rápido.'],
+                ['sedex12', 'SEDEX 12', 'Entrega até 12h (só onde os Correios atendem).'],
+                ['sedex10', 'SEDEX 10', 'Entrega até 10h (só onde os Correios atendem).'],
+              ] as const).map(([key, label, description]) => (
+                <Toggle
+                  key={key}
+                  label={label}
+                  description={description}
+                  checked={delivery.services[key]}
+                  onChange={(checked) => setDraft({ ...draft, delivery: { ...delivery, services: { ...delivery.services, [key]: checked } } })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <SaveBar
           dirty={dirty}
           saving={saving}

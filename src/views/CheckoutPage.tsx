@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { ShippingState } from '../components/ShippingOptions';
 import { useCartPromotions } from '../components/CartPromotions';
 import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount';
 import { useToast } from '../components/ToastContext';
@@ -62,6 +63,9 @@ interface CheckoutPageProps {
   onApplyCoupon: (code: string | null, discountAmount: number) => void;
   couponDiscount: number;
   policyDiscount?: number;
+  /** Frete dos Correios escolhido na entrega */
+  shipping: ShippingState;
+  onChangeShipping: (next: ShippingState) => void;
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenCepModal: () => void;
@@ -95,6 +99,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onApplyCoupon,
   couponDiscount,
   policyDiscount,
+  shipping,
+  onChangeShipping,
   onCheckout,
   isSubmitting,
   onOpenCepModal,
@@ -118,7 +124,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   // Inclui o desconto automático e o dos kits, como no resumo do pedido e no valor cobrado
   const baseSubtotalAfterCoupon = Math.max(0, subtotal - couponDiscount - (policyDiscount || 0) - kitDiscount);
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterCoupon * (payment.pix.discountPercent / 100) : 0;
-  const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount;
+  // Frete entra depois dos descontos (o desconto do Pix não vale no frete)
+  const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
+  const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount + shippingCost;
 
   // Como no ML/Shopee: logado com dados completos começa direto na entrega.
   // Decide pelos dados salvos na conta (o formulário é preenchido logo depois), uma vez ao abrir
@@ -162,7 +170,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const pickupStores = usePickupStores();
   const pickupStore = pickupStores?.find((store) => store.id === pickupStoreId);
   const selectedSavedCard = savedCards.find((card) => card.id === cardData.savedCardId);
-  const chosenInstallments = Math.min(Math.max(1, installments), paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterCoupon, payment[paymentMethod]));
+  const chosenInstallments = Math.min(Math.max(1, installments), paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterCoupon + shippingCost, payment[paymentMethod]));
   const paymentSummary = paymentMethod === 'pix'
     ? 'Pix'
     : paymentMethod === 'card'
@@ -204,6 +212,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (currentStep === 'delivery' && deliveryMethod === 'sedex') {
       if (!address.cep.trim() || !address.street.trim() || !address.number.trim() || !address.city.trim() || !address.state.trim()) {
         toast.error('Endereço incompleto', 'Preencha o endereço de entrega antes de continuar.');
+        return;
+      }
+      if (shipping.configured && !shipping.option) {
+        toast.error('Escolha o frete', 'Selecione uma opção de entrega dos Correios para continuar.');
         return;
       }
     }
@@ -390,6 +402,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 items={items}
                 pickupStoreId={pickupStoreId}
                 onSelectPickupStore={onSelectPickupStore}
+                shipping={shipping}
+                onChangeShipping={onChangeShipping}
               />
             )}
 
@@ -408,7 +422,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 billingAddress={deliveryMethod === 'sedex' ? { cep: address.cep, number: address.number } : { cep: '', number: '' }}
                 pixDiscountAmount={pixDiscountAmount}
                 totalWithPix={totalAmount}
-                totalRegular={baseSubtotalAfterCoupon}
+                totalRegular={baseSubtotalAfterCoupon + shippingCost}
               />
             )}
 
@@ -495,6 +509,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               couponDiscount={couponDiscount}
               policyDiscount={policyDiscount}
               shippingState={shippingState}
+              shipping={shipping}
               onCheckout={finishOrder}
               isSubmitting={isSubmitting}
               onOpenLensCustomizer={onOpenLensCustomizer}

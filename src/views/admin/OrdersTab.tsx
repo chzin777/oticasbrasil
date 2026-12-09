@@ -17,6 +17,8 @@ interface OrderRecord {
   total: string;
   coupon_code: string | null;
   free_shipping?: boolean;
+  shipping_service?: string | null;
+  shipping_cost?: string | number;
   tracking_code: string | null;
   created_at: string;
   installments?: number;
@@ -271,7 +273,8 @@ export const OrdersTab: React.FC = () => {
                     <p className="mt-1 text-xs text-amber-700">
                       Pagamento: {paymentLabel[order.payment_status] || order.payment_status}
                       {order.coupon_code ? ` · cupom ${order.coupon_code}` : ''}
-                      {order.free_shipping ? ' · frete grátis' : ''}
+                      {order.shipping_service ? ` · ${({ pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' } as Record<string, string>)[order.shipping_service] || order.shipping_service} ${Number(order.shipping_cost || 0) > 0 ? currency(Number(order.shipping_cost)) : 'grátis'}` : ''}
+                      {order.free_shipping && !order.shipping_service ? ' · frete grátis' : ''}
                     </p>
                     {order.payment_url && (
                       <a href={order.payment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-[#4156b8] hover:underline">

@@ -22,6 +22,8 @@ interface Receipt {
   couponCode: string | null;
   subtotal: number;
   discount: number;
+  shippingCost?: number;
+  shippingService?: string | null;
   total: number;
   installments: number;
   createdAt: string;
@@ -203,6 +205,9 @@ export const ReceiptPage: React.FC = () => {
           <Row label="Subtotal" value={brl(receipt.subtotal)} />
           {receipt.discount > 0 && (
             <Row label={`Descontos${receipt.couponCode ? ` (cupom ${receipt.couponCode})` : ''}`} value={<span className="text-emerald-700">− {brl(receipt.discount)}</span>} />
+          )}
+          {(receipt.shippingCost ?? 0) > 0 && (
+            <Row label={`Frete${receipt.shippingService ? ` ${({ pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' } as Record<string, string>)[receipt.shippingService] || ''}` : ''}`} value={brl(receipt.shippingCost ?? 0)} />
           )}
           <div className="mt-1 border-t border-[#e6e8ee] pt-1">
             <Row label="Total" value={brl(receipt.total)} strong />

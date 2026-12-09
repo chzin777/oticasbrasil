@@ -15,6 +15,7 @@ import { loadSettings, maxInstallmentsFor } from './settings.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
+import { applyFreeShipping, correiosConfigured, CorreiosError, quoteShipping, trackObject } from './correios.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -1740,7 +1741,24 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
     if (paymentMethod === 'pix') discount += (subtotal - discount) * settings.payment.pix.discountPercent / 100;
     discount = Math.round(discount * 100) / 100;
-    const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+
+    // Frete dos Correios (entrega em casa): o servidor recalcula o serviço escolhido; o desconto do Pix não vale no frete
+    let shipping = null;
+    if (deliveryMethod === 'sedex') {
+      try {
+        const quote = await quoteShipping(redis, settings.delivery, safeAddress.cep, orderItems.reduce((sum, item) => sum + item.quantity, 0));
+        if (quote.configured) {
+          const options = applyFreeShipping(quote.options, freeShipping);
+          shipping = options.find((option) => option.service === req.body?.shippingService);
+          if (!shipping) return jsonError(res, 400, 'Escolha uma opção de frete válida para o seu CEP.');
+        }
+      } catch (error) {
+        if (error instanceof CorreiosError) return jsonError(res, 400, `Não foi possível calcular o frete. ${error.message}`);
+        throw error;
+      }
+    }
+    const shippingCost = shipping ? shipping.price : 0;
+    const total = Math.max(0, Math.round((subtotal - discount + shippingCost) * 100) / 100);
 
     // Parcelas: o servidor confere contra as regras do painel (máximo, parcela mínima e valor mínimo do pedido)
     const installmentRules = paymentMethod === 'pix' ? null : settings.payment[paymentMethod];
@@ -1782,8 +1800,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     await client.query('BEGIN');
     const { rows } = await client.query(
       `INSERT INTO orders
-        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14)
+        (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping,
+         shipping_service, shipping_cost, shipping_days)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
       [
         randomUUID(),
@@ -1800,6 +1819,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         installments,
         idempotencyKey,
         freeShipping,
+        shipping ? shipping.service : null,
+        shippingCost,
+        shipping ? shipping.days : null,
       ],
     );
     const order = rows[0];
@@ -1962,6 +1984,7 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method, o.address, o.coupon_code,
               o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at, o.paid_at,
+              o.shipping_service, o.shipping_cost,
               c.name AS customer_name, c.email AS customer_email, c.cpf AS customer_cpf,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
@@ -2000,6 +2023,8 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
         couponCode: order.coupon_code,
         subtotal: Number(order.subtotal),
         discount: Number(order.discount),
+        shippingCost: Number(order.shipping_cost || 0),
+        shippingService: order.shipping_service || null,
         total: Number(order.total),
         installments: order.installments,
         createdAt: order.created_at,
@@ -2027,6 +2052,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
               o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
               o.installments, o.payment_url, o.coupon_code, o.canceled_at,
+              o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
                 'product', i.product_snapshot,
@@ -2045,6 +2071,76 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
     next(error);
   }
 });
+
+/* Frete dos Correios para um CEP: produto (página do produto) ou itens da sacola (checkout) */
+app.post('/api/store/shipping/quote', requireSameOrigin, async (req, res, next) => {
+  try {
+    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const key = `shipping-quote:${address}`;
+    const attempts = await redis.incr(key);
+    if (attempts === 1) await redis.expire(key, 600);
+    if (attempts > 120) return jsonError(res, 429, 'Muitas consultas de frete. Aguarde alguns minutos.');
+    const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 50) : [];
+    const settings = await loadSettings(pool);
+    if (!settings.delivery.homeEnabled) return res.json({ configured: false, options: [] });
+    const [state, promotions, flashSold] = await Promise.all([loadStoreState(), loadPromotions(pool), loadFlashSold(pool)]);
+    const products = new Map(currentProducts(state).map((product) => [product.id, product]));
+    const lines = items.flatMap((item) => {
+      const product = products.get(item?.productId);
+      const quantity = Math.max(1, Math.min(99, Math.round(Number(item?.quantity) || 1)));
+      if (!product) return [];
+      return [{ product, quantity, unitPrice: Number(withFlashOffer(product, promotions.flashOffers, flashSold).price) || 0 }];
+    });
+    const quantity = Math.max(1, lines.reduce((sum, line) => sum + line.quantity, 0));
+    const quote = await quoteShipping(redis, settings.delivery, req.body?.cep, quantity);
+    if (!quote.configured) return res.json({ configured: false, options: [] });
+    const uf = typeof req.body?.state === 'string' ? req.body.state.slice(0, 2).toUpperCase() : null;
+    const free = lines.length > 0 && evaluateFreeShipping(promotions.freeShipping, lines, uf).applies;
+    res.json({ configured: true, options: applyFreeShipping(quote.options, free) });
+  } catch (error) {
+    if (error instanceof CorreiosError) return jsonError(res, 400, error.message);
+    next(error);
+  }
+});
+
+/* Rastreio do pedido do cliente pelos Correios */
+app.get('/api/orders/:id/tracking', requireCustomer, async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query('SELECT tracking_code FROM orders WHERE id = $1 AND customer_id = $2', [req.params.id, req.session.id]);
+    if (!rows[0]) return jsonError(res, 404, 'Pedido não encontrado.');
+    if (!rows[0].tracking_code || !correiosConfigured) return res.json({ tracking: null });
+    res.json({ tracking: await trackObject(redis, rows[0].tracking_code) });
+  } catch (error) {
+    if (error instanceof CorreiosError) return jsonError(res, 502, 'Os Correios não responderam agora. Tente de novo em instantes.');
+    next(error);
+  }
+});
+
+/* Pedido enviado e entregue pelos Correios vira "Concluído" sozinho (o aviso de pedido concluído sai por e-mail) */
+const completeDeliveredOrders = async () => {
+  if (!correiosConfigured) return;
+  const locked = await redis.set('correios:delivered-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 1500 } }).catch(() => null);
+  if (!locked) return;
+  const { rows } = await pool.query(
+    `SELECT id, tracking_code FROM orders
+      WHERE status = 'shipped' AND delivery_method = 'sedex' AND tracking_code IS NOT NULL
+      ORDER BY updated_at LIMIT 200`,
+  );
+  for (const order of rows) {
+    try {
+      const tracking = await trackObject(redis, order.tracking_code);
+      if (!tracking?.delivered) continue;
+      const { rowCount } = await pool.query(
+        "UPDATE orders SET status = 'completed', updated_at = NOW() WHERE id = $1 AND status = 'shipped'",
+        [order.id],
+      );
+      if (rowCount) await enqueueOrder(pool, order.id).catch(() => {});
+    } catch (error) {
+      console.error(`[correios] Falha ao rastrear o pedido ${order.id}:`, error.message);
+    }
+  }
+};
 
 app.get('/api/customer/status', requireCustomer, async (req, res, next) => {
   try {
@@ -2175,6 +2271,8 @@ const start = async () => {
   startIntegrationWorker(pool);
   engagement.start();
   promotionsModule.start();
+  setTimeout(() => void completeDeliveredOrders(), 2 * 60 * 1000);
+  setInterval(() => void completeDeliveredOrders(), 30 * 60 * 1000);
   createServer(app).listen(port, '0.0.0.0', () => {
     console.info(`Óticas Brasil disponível na porta ${port}.`);
   });

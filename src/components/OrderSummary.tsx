@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { EMPTY_SHIPPING, type ShippingState } from './ShippingOptions';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
@@ -17,6 +18,8 @@ interface OrderSummaryProps {
   policyDiscount?: number;
   /** UF do endereço de entrega (regra de frete grátis por estado) */
   shippingState?: string | null;
+  /** Frete dos Correios escolhido (sem valor configurado, aparece "Grátis" como antes) */
+  shipping?: ShippingState;
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenLensCustomizer?: (item: OrderItem) => void;
@@ -33,6 +36,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   couponDiscount,
   policyDiscount = 0,
   shippingState = null,
+  shipping = EMPTY_SHIPPING,
   onCheckout,
   isSubmitting,
   canCheckout = true,
@@ -51,11 +55,12 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const totalAutomaticDiscount = couponDiscount + policyDiscount + kitDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const { payment } = useStoreSettings();
-  const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts, payment.card);
+  const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
+  const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost, payment.card);
 
   const pixDiscount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (payment.pix.discountPercent / 100) : 0;
-  const finalTotal = baseSubtotalAfterDiscounts - pixDiscount;
-  const totalRegular = baseSubtotalAfterDiscounts;
+  const finalTotal = baseSubtotalAfterDiscounts - pixDiscount + shippingCost;
+  const totalRegular = baseSubtotalAfterDiscounts + shippingCost;
   const totalSavings = Math.min(subtotal, totalAutomaticDiscount) + pixDiscount;
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
@@ -214,10 +219,26 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
           )}
 
           <div className="flex justify-between text-[#45464f]">
-            <span>{deliveryMethod === 'boutique' ? 'Retirada na loja' : 'Frete Correios com Seguro'}</span>
-            <span className={deliveryMethod === 'sedex' && freeShipping.applies ? 'font-bold text-emerald-700' : 'text-[#4156b8] font-bold'}>
-              {deliveryMethod === 'sedex' && freeShipping.applies ? 'Frete grátis' : 'Grátis'}
+            <span>
+              {deliveryMethod === 'boutique'
+                ? 'Retirada na loja'
+                : shipping.configured
+                  ? `Frete${shipping.option ? ` ${shipping.option.name} (até ${shipping.option.days} ${shipping.option.days === 1 ? 'dia útil' : 'dias úteis'})` : ''}`
+                  : 'Frete Correios com Seguro'}
             </span>
+            {deliveryMethod === 'sedex' && shipping.configured ? (
+              shipping.option
+                ? (
+                  <span className={shipping.option.free ? 'font-bold text-emerald-700' : 'font-medium text-[#191c1e]'}>
+                    {shipping.option.free ? 'Frete grátis' : `R$ ${shipping.option.price.toFixed(2).replace('.', ',')}`}
+                  </span>
+                )
+                : <span className="text-[#767680]">Informe o CEP</span>
+            ) : (
+              <span className={deliveryMethod === 'sedex' && freeShipping.applies ? 'font-bold text-emerald-700' : 'text-[#4156b8] font-bold'}>
+                {deliveryMethod === 'sedex' && freeShipping.applies ? 'Frete grátis' : 'Grátis'}
+              </span>
+            )}
           </div>
           {deliveryMethod === 'sedex' && <FreeShippingBar items={items} state={shippingState} className="pt-1" />}
 

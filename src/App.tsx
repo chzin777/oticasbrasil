@@ -8,6 +8,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { withOffer } from './lib/promotions';
 import { useCartPromotions } from './components/CartPromotions';
+import { EMPTY_SHIPPING, type ShippingState } from './components/ShippingOptions';
 import { useParams, usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
 import { SiteRoutesContext } from './siteRoutes';
@@ -217,6 +218,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD);
   const [items, setItems] = useState<OrderItem[]>([]);
+  const [shipping, setShipping] = useState<ShippingState>(EMPTY_SHIPPING);
   const pickupStores = usePickupStores();
 
   // Preço da sacola acompanha o catálogo: oferta relâmpago que começa ou acaba muda o valor do item
@@ -595,9 +597,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const totalAutomaticDiscount = couponDiscount + policyDiscount + kitDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (settings.payment.pix.discountPercent / 100) : 0;
-  const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount;
+  // Frete dos Correios depois dos descontos (o desconto do Pix não vale no frete)
+  const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
+  const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount + shippingCost;
   // Parcelas válidas para a forma e o valor atuais (o servidor confere de novo)
-  const allowedInstallments = paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterDiscounts, settings.payment[paymentMethod]);
+  const allowedInstallments = paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost, settings.payment[paymentMethod]);
   const chosenInstallments = Math.min(Math.max(1, installments), allowedInstallments);
 
   // Handlers
@@ -621,6 +625,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     }
     if (!items.length) {
       toast.error('Seu carrinho está vazio', 'Adicione um produto antes de finalizar a compra.');
+      return;
+    }
+    if (deliveryMethod === 'sedex' && shipping.configured && !shipping.option) {
+      toast.error('Escolha o frete', 'Selecione uma opção de entrega dos Correios.');
       return;
     }
     if (paymentMethod === 'card' && settings.payment.card.enabled) {
@@ -671,6 +679,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           })),
           address,
           deliveryMethod,
+          shippingService: deliveryMethod === 'sedex' ? shipping.option?.service ?? null : null,
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           installments: chosenInstallments,
@@ -1056,6 +1065,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onApplyCoupon={handleApplyCoupon}
               couponDiscount={couponDiscount}
               policyDiscount={policyDiscount}
+              shipping={shipping}
+              onChangeShipping={setShipping}
               onCheckout={handleCheckout}
               isSubmitting={isSubmitting}
               account={account}

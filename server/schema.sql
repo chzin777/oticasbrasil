@@ -396,3 +396,8 @@ CREATE TABLE IF NOT EXISTS price_alerts (
 CREATE UNIQUE INDEX IF NOT EXISTS price_alerts_pending_idx
   ON price_alerts (LOWER(email), product_id)
   WHERE notified_at IS NULL;
+
+-- Frete dos Correios escolhido no checkout (serviço, valor cobrado e prazo em dias úteis)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_service TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_days INTEGER;

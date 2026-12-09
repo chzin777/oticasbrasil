@@ -29,7 +29,17 @@ export interface StoreSettings {
     card: InstallmentRules & { enabled: boolean };
     boleto: InstallmentRules & { enabled: boolean; dueDays: number };
   };
-  delivery: { homeEnabled: boolean; pickupEnabled: boolean };
+  delivery: {
+    homeEnabled: boolean;
+    pickupEnabled: boolean;
+    originCep: string;
+    packageWeight: number;
+    packageLength: number;
+    packageWidth: number;
+    packageHeight: number;
+    handlingDays: number;
+    services: { pac: boolean; sedex: boolean; sedex12: boolean; sedex10: boolean };
+  };
   policies: { exchangeDays: number; exchangeFree: boolean };
   maintenance: { enabled: boolean; message: string };
   seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
@@ -53,7 +63,17 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     card: { enabled: true, maxInstallments: 10, minInstallmentValue: 50, minOrderValue: 0 },
     boleto: { enabled: true, maxInstallments: 1, minInstallmentValue: 50, minOrderValue: 0, dueDays: 3 },
   },
-  delivery: { homeEnabled: true, pickupEnabled: true },
+  delivery: {
+    homeEnabled: true,
+    pickupEnabled: true,
+    originCep: '',
+    packageWeight: 300,
+    packageLength: 20,
+    packageWidth: 15,
+    packageHeight: 10,
+    handlingDays: 1,
+    services: { pac: true, sedex: true, sedex12: true, sedex10: true },
+  },
   policies: { exchangeDays: 7, exchangeFree: true },
   maintenance: {
     enabled: false,
