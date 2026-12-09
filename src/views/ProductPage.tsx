@@ -136,6 +136,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     setTimeout(() => { isScrollingProgrammatically.current = false; }, 600);
   };
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
   const [selectedColor, setSelectedColor] = useState(product.availableColors?.[0] || { name: product.colorName, hex: product.colorHex });
   const [selectedCalibre, setSelectedCalibre] = useState(product.calibre);
   // Variações: outros códigos do VM7 do mesmo modelo; cada um mantém o próprio código no pedido/NF
@@ -289,7 +290,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             </div>
 
             {/* Main Stage Image / Virtual Try-On Stage */}
-            <div className="relative w-full h-80 sm:h-96 md:h-[480px] bg-white rounded-3xl p-6 sm:p-10 hidden sm:flex items-center justify-center border border-[#eceef0] shadow-sm overflow-hidden group">
+            <div className="relative w-full h-80 sm:h-96 md:h-[480px] bg-white rounded-3xl p-3 sm:p-4 hidden sm:flex items-center justify-center border border-[#eceef0] shadow-sm overflow-hidden group">
               {product.badge && (
                 <span className="absolute top-5 left-5 bg-[#061748] text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm z-10">
                   {product.badge}
@@ -319,11 +320,27 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </div>
               ) : (
                 <>
-                  <img
-                    src={images[selectedImageIndex]}
-                    alt={product.name}
-                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {/* Zoom ao passar o mouse (estilo Mercado Livre/Amazon): amplia o ponto sob o cursor */}
+                  <div
+                    className="relative h-full w-full cursor-zoom-in overflow-hidden"
+                    onMouseMove={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setZoomOrigin({
+                        x: ((event.clientX - rect.left) / rect.width) * 100,
+                        y: ((event.clientY - rect.top) / rect.height) * 100,
+                      });
+                    }}
+                    onMouseLeave={() => setZoomOrigin(null)}
+                  >
+                    <img
+                      src={images[selectedImageIndex]}
+                      alt={product.name}
+                      className="h-full w-full object-contain transition-transform duration-150 ease-out"
+                      style={zoomOrigin
+                        ? { transform: 'scale(2.4)', transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }
+                        : undefined}
+                    />
+                  </div>
                   {/* Gallery Navigation Arrows */}
                   {images.length > 1 && (
                     <>
