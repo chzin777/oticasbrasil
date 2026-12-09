@@ -77,6 +77,8 @@ interface StepPaymentProps {
   cardData: CardFormData;
   onUpdateCardData: (card: CardFormData) => void;
   savedCards: SavedCard[];
+  /** Só com a tokenização de cartão liberada no Asaas */
+  canSaveCard?: boolean;
   onRemoveSavedCard: (id: string) => Promise<void>;
   billingAddress: { cep: string; number: string };
   pixDiscountAmount: number;
@@ -97,6 +99,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   cardData,
   onUpdateCardData,
   savedCards,
+  canSaveCard = false,
   onRemoveSavedCard,
   billingAddress,
   pixDiscountAmount,
@@ -381,6 +384,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           {billingAddress.cep && (
             <p className="text-[11px] text-[#767680]">Deixe o CEP e o número em branco para usar os do endereço de entrega.</p>
           )}
+          {canSaveCard && (
           <label className="flex items-start gap-2 text-xs text-[#45464f] cursor-pointer">
             <input
               type="checkbox"
@@ -393,6 +397,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
               Guardamos só um código seguro do processador de pagamento, nunca o número completo nem o CVV.
             </span>
           </label>
+          )}
           </>
           )}
           {installmentsSelect}

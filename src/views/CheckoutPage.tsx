@@ -132,14 +132,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   /* Cartões salvos da conta (só bandeira, final e validade; o token fica no servidor) */
   const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
+  const [canSaveCard, setCanSaveCard] = useState(false);
   useEffect(() => {
     if (!account) return;
     let cancelled = false;
     fetch('/api/account/cards', { credentials: 'same-origin' })
       .then((response) => (response.ok ? response.json() : { cards: [] }))
-      .then((result: { cards: SavedCard[] }) => {
+      .then((result: { cards: SavedCard[]; canSave?: boolean }) => {
         if (cancelled) return;
         const cards = result.cards || [];
+        setCanSaveCard(result.canSave === true);
         setSavedCards(cards);
         // Como no ML: o último cartão usado já vem escolhido
         if (cards[0] && !cardData.number && !cardData.savedCardId) onUpdateCardData({ ...cardData, savedCardId: cards[0].id });
@@ -397,6 +399,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 cardData={cardData}
                 onUpdateCardData={onUpdateCardData}
                 savedCards={savedCards}
+                canSaveCard={canSaveCard}
                 onRemoveSavedCard={removeSavedCard}
                 billingAddress={deliveryMethod === 'sedex' ? { cep: address.cep, number: address.number } : { cep: '', number: '' }}
                 pixDiscountAmount={pixDiscountAmount}

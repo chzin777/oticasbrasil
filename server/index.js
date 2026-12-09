@@ -29,7 +29,11 @@ const scrypt = promisify(scryptCallback);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const port = Number(process.env.PORT || 3000);
 const sessionCookieName = 'oticas_session';
-const sessionLifetimeSeconds = 60 * 60 * 24 * 7;
+const sessionLifetimeSeconds = 60 * 60 * 24 * 7; // cliente: 7 dias
+const adminSessionLifetimeSeconds = 60 * 60 * 24; // painel: 24 horas
+const sessionLifetimeFor = (user) => (user?.role === 'admin' ? adminSessionLifetimeSeconds : sessionLifetimeSeconds);
+/* O Asaas só devolve o token do cartão com a tokenização liberada na conta; sem ela a loja não oferece salvar cartão */
+const CARD_TOKENIZATION_KEY = 'asaas:card-tokenization';
 const isCookieSecure = process.env.COOKIE_SECURE === 'true';
 const accessoryProduct = {
   id: 'accessory-zeiss-lens-care',
@@ -134,8 +138,9 @@ const getSession = async (req) => {
 
 const createSession = async (res, user) => {
   const token = randomBytes(32).toString('hex');
-  await redis.set(`session:${token}`, JSON.stringify(user), { EX: sessionLifetimeSeconds });
-  res.setHeader('Set-Cookie', cookieOptions(sessionLifetimeSeconds).replace(`${sessionCookieName}=`, `${sessionCookieName}=${token}`));
+  const lifetime = sessionLifetimeFor(user);
+  await redis.set(`session:${token}`, JSON.stringify(user), { EX: lifetime });
+  res.setHeader('Set-Cookie', cookieOptions(lifetime).replace(`${sessionCookieName}=`, `${sessionCookieName}=${token}`));
 };
 
 const destroySession = async (req, res) => {
@@ -1322,7 +1327,8 @@ app.patch('/api/auth/profile', requireSameOrigin, requireCustomer, async (req, r
       address: rows[0].address,
       role: 'customer',
     };
-    await redis.set(`session:${req.session.token}`, JSON.stringify(updatedSession), { EX: sessionLifetimeSeconds });
+    // Atualiza os dados sem renovar o prazo da sessão
+    await redis.set(`session:${req.session.token}`, JSON.stringify(updatedSession), { KEEPTTL: true });
     res.json({ user: updatedSession });
   } catch (error) {
     if (error?.code === '23505') return jsonError(res, 409, 'Este e-mail já está em uso.');
@@ -1823,6 +1829,10 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       });
       createdCharge = charge;
       paymentUrl = charge.paymentUrl;
+      // Cartão novo aprovado: o token presente (ou não) diz se a tokenização está liberada no Asaas
+      if (paymentMethod === 'card' && !savedCard && charge.approved) {
+        await redis.set(CARD_TOKENIZATION_KEY, charge.savedCard ? 'on' : 'off').catch(() => undefined);
+      }
       if (charge.approved) {
         paymentStatus = 'paid';
         orderStatus = 'payment_confirmed';
@@ -1993,6 +2003,7 @@ const engagement = registerEngagement(app, {
 
 registerShopExtras(app, {
   pool,
+  canSaveCards: async () => (await redis.get(CARD_TOKENIZATION_KEY).catch(() => null)) !== 'off',
   jsonError,
   requireSameOrigin,
   requireCustomer,

@@ -44,7 +44,7 @@ export const rememberAddress = async (queryable, customerId, rawAddress) => {
 
 export const registerShopExtras = (app, deps) => {
   const {
-    pool, jsonError, requireSameOrigin, requireCustomer, requireAdmin,
+    pool, canSaveCards, jsonError, requireSameOrigin, requireCustomer, requireAdmin,
     loadStoreState, currentProducts, sendEmail, emailLayout, escapeHtml, limitByIp, publicName, siteUrl, onOrderChanged,
   } = deps;
 
@@ -126,6 +126,7 @@ export const registerShopExtras = (app, deps) => {
       );
       res.json({
         cards: rows.map((row) => ({ id: row.id, brand: row.brand, last4: row.last4, holderName: row.holder_name, expiry: row.expiry })),
+        canSave: await canSaveCards(),
       });
     } catch (error) {
       next(error);
