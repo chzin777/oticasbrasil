@@ -80,6 +80,8 @@ export interface EyewearProduct {
   reviewCount: number;
   image: string;
   gallery: string[];
+  /** Foto exibida no card ao passar o mouse (ex.: produto no rosto) */
+  hoverImage?: string;
   colorName: string;
   colorHex: string;
   availableColors: ProductColorOption[];

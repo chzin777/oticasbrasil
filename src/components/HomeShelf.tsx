@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
+import { ProductCardImage } from './ProductCardImage';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -109,13 +110,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
                     -{discountPct}%
                   </span>
                 )}
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
-                />
+                <ProductCardImage product={product} />
               </div>
               <div className="p-5 flex flex-col flex-1">
                 <p className="text-[10px] text-[#45464f] mb-1 uppercase tracking-wide">{product.brand}</p>

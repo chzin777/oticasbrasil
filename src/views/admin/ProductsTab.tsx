@@ -633,6 +633,16 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             />
             <button type="button" onClick={addUrl} className={ghostBtn}>Adicionar</button>
           </div>
+          {gallery.length > 1 && (
+            <Field label="Foto ao passar o mouse no card" hint="Ex.: o produto no rosto. Sem escolha, o card não troca de foto." className="mt-4 max-w-sm">
+              <CustomSelect
+                className={inputCls}
+                value={p.hoverImage && gallery.includes(p.hoverImage) ? String(gallery.indexOf(p.hoverImage)) : ''}
+                onChange={(value) => set('hoverImage', value === '' ? undefined : gallery[Number(value)])}
+                options={[{ value: '', label: 'Nenhuma' }, ...gallery.slice(1).map((_, i) => ({ value: String(i + 1), label: `Foto ${i + 2}` }))]}
+              />
+            </Field>
+          )}
         </div>
 
         <div className={`grid gap-5 md:grid-cols-6 ${stepCls('details')}`}>

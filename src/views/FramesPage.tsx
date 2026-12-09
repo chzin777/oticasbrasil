@@ -1,4 +1,5 @@
 import { collapseVariants } from '../lib/variants';
+import { ProductCardImage } from '../components/ProductCardImage';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -374,11 +375,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                                 {prod.badge}
                               </span>
                             )}
-                            <img
-                              src={prod.image}
-                              alt={prod.name}
-                              loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            />
+                            <ProductCardImage product={prod} />
                             <WishlistButton productId={prod.id} className="absolute bottom-2 right-2" />
                             <CompareButton productId={prod.id} className="absolute bottom-2 right-12" />
                           </div>

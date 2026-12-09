@@ -1,4 +1,5 @@
 import { collapseVariants } from '../lib/variants';
+import { ProductCardImage } from '../components/ProductCardImage';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -342,11 +343,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
                                 {prod.badge}
                               </span>
                             )}
-                            <img
-                              src={prod.image}
-                              alt={prod.name}
-                              loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            />
+                            <ProductCardImage product={prod} />
                             <WishlistButton productId={prod.id} className="absolute bottom-2 right-2" />
                           </div>
                           <div className="p-4 flex flex-col flex-1">

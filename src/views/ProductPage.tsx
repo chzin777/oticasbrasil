@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { ProductCardImage } from '../components/ProductCardImage';
 import { useNavigate } from '../lib/navigation';
 import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
@@ -517,13 +518,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                               -{Math.round(((original - simProduct.price) / original) * 100)}%
                             </span>
                           )}
-                          <img
-                            src={simProduct.image}
-                            alt={simProduct.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
+                          <ProductCardImage product={simProduct} />
                           <WishlistButton productId={simProduct.id} className="absolute bottom-2 right-2" />
                           <CompareButton productId={simProduct.id} className="absolute bottom-2 right-12" />
                         </div>
