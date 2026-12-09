@@ -46,8 +46,108 @@ export const ProductCard: React.FC<{
   const pixPrice = product.price * (1 - pixDiscountPercent / 100);
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
   const plan = cardPlan(product.price);
+  if (showListActions) {
+    // Listagens: no celular a linha horizontal (estilo Mercado Livre); do tablet para cima, o card normal
+    return (
+      <>
+        <MobileListRow
+          product={product}
+          original={original}
+          pixPrice={pixPrice}
+          plan={plan}
+          onSelectProduct={onSelectProduct}
+          onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+        />
+        <GridCard {...{ product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions }} className={`hidden sm:flex ${className}`} />
+      </>
+    );
+  }
+  return <GridCard {...{ product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions }} className={`flex ${className}`} />;
+};
+
+type CardPlan = ReturnType<ReturnType<typeof useCardInstallmentPlan>>;
+interface CardParts {
+  product: EyewearProduct;
+  original: number;
+  pixPrice: number;
+  plan: CardPlan;
+  onSelectProduct: (product: EyewearProduct) => void;
+  onGoToCheckoutWithProduct: (product: EyewearProduct) => void;
+}
+
+/* Preço com centavos sobrescritos, como no Mercado Livre: R$ 314⁹⁹ */
+const PriceSplit: React.FC<{ value: number }> = ({ value }) => {
+  const [reais, cents] = brl(value).split(',');
   return (
-    <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex flex-col ${className}`}>
+    <span className="text-[22px] font-normal leading-none text-[#191c1e]">
+      R$ {reais}<sup className="ml-0.5 text-[11px] align-[0.6em]">{cents}</sup>
+    </span>
+  );
+};
+
+/* Linha horizontal do celular: foto à esquerda, informações à direita */
+const MobileListRow: React.FC<CardParts> = ({ product, original, pixPrice, plan, onSelectProduct, onGoToCheckoutWithProduct }) => {
+  const pixOff = original > pixPrice ? Math.round(((original - pixPrice) / original) * 100) : 0;
+  const colors = product.variantSwatches?.length ?? 0;
+  return (
+    <div className="group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
+      <div className="relative w-[42%] shrink-0 self-start">
+        <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
+          <ProductCardImage product={product} className="h-full w-full object-contain" />
+        </div>
+        <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
+        {colors > 1 && (
+          <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-[#45464f] shadow-sm">
+            <span className="h-3 w-3 rounded-full" style={{ background: 'conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935)' }} />
+            {colors}
+          </span>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {product.badge && (
+          <span className="mb-1.5 self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
+        )}
+        <h3 className="line-clamp-2 text-[15px] leading-snug text-[#191c1e]">{product.name}</h3>
+        <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wide text-[#45464f]">{product.brand}</p>
+        {original > pixPrice && <p className="mt-2 text-xs text-[#8a8d96] line-through">R$ {brl(original)}</p>}
+        <div className={`${original > pixPrice ? 'mt-0.5' : 'mt-2'} flex flex-wrap items-center gap-x-1.5 gap-y-1`}>
+          <PriceSplit value={pixPrice} />
+          {pixOff > 0 && <span className="rounded bg-[#00a650] px-1 py-0.5 text-[11px] font-bold leading-none text-white">{pixOff}% OFF</span>}
+          <span className="text-[12px] font-semibold text-[#00a650]">no Pix</span>
+        </div>
+        {plan && (
+          <p className="mt-1 text-[12px] leading-snug text-[#45464f]">
+            ou R$ {brl(product.price)} em <span className="text-[#00a650]">{plan.count}x R$ {plan.value} sem juros</span>
+          </p>
+        )}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onGoToCheckoutWithProduct(product); }}
+            className="flex-1 rounded-lg bg-[#061748] py-2 text-xs font-bold text-white active:scale-95 transition-all cursor-pointer"
+          >
+            Comprar Agora
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
+            aria-label={`Ver ${product.name}`}
+            className="flex items-center justify-center rounded-lg border border-[#061748] px-3 text-[#061748] active:scale-95 cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* Card vertical (home e listagens a partir do tablet) */
+const GridCard: React.FC<CardParts & { discountPct: number; showListActions: boolean; className: string }> = ({
+  product, original, pixPrice, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct, showListActions, className,
+}) => {
+  return (
+    <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
       <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
         {discountPct > 0 && (
           <span className="absolute top-3 left-3 z-10 flex items-baseline gap-1 rounded-lg bg-[#C4D600] px-2.5 py-1 text-[#061748] shadow-md ring-2 ring-white">

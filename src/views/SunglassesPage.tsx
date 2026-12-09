@@ -304,7 +304,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 xl:gap-5">
+              <div className="-mx-4 grid grid-cols-1 border-t border-[#eceef0] sm:mx-0 sm:border-0 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-0 sm:gap-4 xl:gap-5">
                 {filteredProducts.map((prod) => (
                   <ProductCard
                     key={prod.id}

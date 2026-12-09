@@ -182,6 +182,23 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
+      {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
+      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-white py-16 sm:py-20 relative">
+        <SectionShapes variant="circles" bg="white" />
+        <div className="flex flex-col gap-16 sm:gap-20">
+          {shelvesFor('exclusive').map(({ list, items }) => (
+            <HomeShelf
+              key={list.id}
+              list={list}
+              products={items}
+              pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+              onSelectProduct={onSelectProduct}
+              onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+            />
+          ))}
+        </div>
+      </section>
+
       {/* 3. BENEFÍCIOS / DIFERENCIAIS */}
       <section style={{ order: sectionOrder('benefits') }} hidden={sectionHidden('benefits')} className="w-full bg-[#061748] py-24 sm:py-32 relative before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-[clamp(60px,10vh,120px)] before:bg-gradient-to-b before:from-white before:to-transparent before:pointer-events-none">
         <SectionShapes variant="arcs" bg="navy" />
@@ -240,22 +257,36 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute bottom-0 left-0 right-0 h-[clamp(80px,12vh,150px)] bg-gradient-to-b from-transparent via-[#061748]/50 to-white pointer-events-none z-20" />
       </section>
 
-      {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
-      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-white py-16 sm:py-20 relative">
-        <SectionShapes variant="circles" bg="white" />
-        <div className="flex flex-col gap-16 sm:gap-20">
-          {shelvesFor('exclusive').map(({ list, items }) => (
-            <HomeShelf
-              key={list.id}
-              list={list}
-              products={items}
-              pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-              onSelectProduct={onSelectProduct}
-              onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-            />
-          ))}
+      {/* 6. MAIS PRODUTOS — Nova seção após newsletter */}
+      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection') || shelvesFor('collection').length === 0} className="bg-white py-16 sm:py-20 relative">
+        <SectionShapes variant="mixed" bg="white" />
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 relative z-10">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">
+              Explore Nossa Coleção Completa
+            </h2>
+            <p className="text-xs text-[#45464f] mt-2">
+              Descubra mais modelos exclusivos com design premium e tecnologia avançada para todos os estilos.
+            </p>
+          </div>
         </div>
-      </section>
+
+      {/* Fileiras = vitrines com lugar "Explore a coleção" em /admin/produtos */}
+      <div className="flex flex-col gap-10">
+        {shelvesFor('collection').map(({ list, items }) => (
+          <HomeShelf
+            key={list.id}
+            variant="row"
+            list={list}
+            products={items}
+            pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+            onSelectProduct={onSelectProduct}
+            onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+          />
+        ))}
+      </div>
+
+    </section>
 
       {/* 5. NEWSLETTER SECTION */}
       <section style={{ order: sectionOrder('newsletter') }} hidden={sectionHidden('newsletter')} className="w-full bg-[#061748] py-16 sm:py-20 relative overflow-hidden">
@@ -296,37 +327,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       </section>
-
-      {/* 6. MAIS PRODUTOS — Nova seção após newsletter */}
-      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection') || shelvesFor('collection').length === 0} className="bg-white py-16 sm:py-20 relative">
-        <SectionShapes variant="mixed" bg="white" />
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 relative z-10">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">
-              Explore Nossa Coleção Completa
-            </h2>
-            <p className="text-xs text-[#45464f] mt-2">
-              Descubra mais modelos exclusivos com design premium e tecnologia avançada para todos os estilos.
-            </p>
-          </div>
-        </div>
-
-      {/* Fileiras = vitrines com lugar "Explore a coleção" em /admin/produtos */}
-      <div className="flex flex-col gap-10">
-        {shelvesFor('collection').map(({ list, items }) => (
-          <HomeShelf
-            key={list.id}
-            variant="row"
-            list={list}
-            products={items}
-            pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-            onSelectProduct={onSelectProduct}
-            onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-          />
-        ))}
-      </div>
-
-    </section>
 
       <PageBuilderRender data={pageEditor.puck.home} interleave />
 
