@@ -1197,6 +1197,22 @@ export const setProductsActive = (ids: string[], active: boolean): boolean => {
   return commit();
 };
 
+/* Edição em massa: aplica a mesma alteração em vários produtos e salva tudo de uma vez */
+export const updateProducts = (ids: string[], change: (product: EyewearProduct) => EyewearProduct): boolean => {
+  const byId = new Map(mergedCatalog().map((p) => [p.id, p]));
+  ids.forEach((id) => {
+    const current = byId.get(id);
+    if (!current) return;
+    const next = stampActivation(current, change(clone(current)));
+    if (isCustomProduct(id)) {
+      data.custom = data.custom.map((p) => (p.id === id ? next : p));
+    } else {
+      data.overrides[id] = next;
+    }
+  });
+  return commit();
+};
+
 export const clearBulkDiscount = (ids: string[]): boolean => {
   ids.forEach((id) => {
     const current = (catalogCache ?? []).find((p) => p.id === id);

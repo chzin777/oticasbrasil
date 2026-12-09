@@ -16,6 +16,7 @@ import {
   useSiteData,
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
+import { BulkEditModal } from './BulkEditModal';
 import { HomeListsPanel } from './HomeListsPanel';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
@@ -749,6 +750,7 @@ export const ProductsTab: React.FC = () => {
   const [storeFilter, setStoreFilter] = useState('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
   const [homeListsOpen, setHomeListsOpen] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const storeLabel = useStoreLabel();
   /* Ordenação pelo título da coluna: números começam do maior pro menor, SKU em ordem crescente; 3º clique desliga */
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
@@ -1002,6 +1004,17 @@ export const ProductsTab: React.FC = () => {
     <div className="space-y-5">
       {editorModals}
       {homeListsOpen && <HomeListsPanel products={catalogProducts} onClose={() => setHomeListsOpen(false)} />}
+      {bulkEditOpen && (
+        <BulkEditModal
+          products={products.filter((p) => selectedIds.has(p.id))}
+          onClose={() => setBulkEditOpen(false)}
+          onDone={(count) => {
+            setBulkEditOpen(false);
+            setSelectedIds(new Set());
+            toast.success('Produtos atualizados', `${count} ${count === 1 ? 'produto atualizado' : 'produtos atualizados'}.`);
+          }}
+        />
+      )}
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((kpi) => {
@@ -1220,7 +1233,11 @@ export const ProductsTab: React.FC = () => {
                 Limpar seleção
               </button>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setBulkEditOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#061748] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2060] cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">edit_note</span>
+                Editar em massa
+              </button>
               <button type="button" onClick={() => bulkSetActive(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer">
                 <span className="material-symbols-outlined text-[16px]">check_circle</span>
                 Ativar
