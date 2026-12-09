@@ -50,13 +50,13 @@ export const ProductCard: React.FC<{
     <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex flex-col ${className}`}>
       <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative cursor-pointer" onClick={() => onSelectProduct(product)}>
         {discountPct > 0 && (
-          <span className="absolute top-3 left-3 z-10 flex items-baseline gap-1 rounded-xl bg-[#C4D600] px-3 py-1.5 text-[#061748] shadow-lg ring-2 ring-white">
-            <span className="text-lg font-black leading-none">-{discountPct}%</span>
-            <span className="text-[10px] font-black uppercase tracking-wider leading-none">OFF</span>
+          <span className="absolute top-3 left-3 z-10 flex items-baseline gap-1 rounded-lg bg-[#C4D600] px-2.5 py-1 text-[#061748] shadow-md ring-2 ring-white">
+            <span className="text-[15px] font-black leading-none">-{discountPct}%</span>
+            <span className="text-[9px] font-black uppercase tracking-wider leading-none">OFF</span>
           </span>
         )}
         {product.badge && (
-          <span className={`absolute ${discountPct > 0 ? 'top-14' : 'top-3'} left-3 z-10 bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md`}>
+          <span className={`absolute ${discountPct > 0 ? 'top-12' : 'top-3'} left-3 z-10 bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md`}>
             {product.badge}
           </span>
         )}

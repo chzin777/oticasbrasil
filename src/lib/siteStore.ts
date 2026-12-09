@@ -1481,13 +1481,20 @@ export const fileToDataUrl = (file: File, maxSize = 1000): Promise<string> =>
 
 /* ---------- Catálogo via API de Integração ---------- */
 
-const hydrateCatalogFromApi = async (): Promise<void> => {
+/* A loja baixa só os produtos ativos (bem mais leve); o painel (/admin) baixa o catálogo inteiro do VM7 */
+let catalogScope: 'active' | 'all' | null = null;
+let fullCatalogRequested = false;
+const defaultCatalogScope = (): 'active' | 'all' =>
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') ? 'all' : 'active';
+
+const hydrateCatalogFromApi = async (scope: 'active' | 'all' = catalogScope === 'all' ? 'all' : defaultCatalogScope()): Promise<void> => {
   if (catalogLoading) return;
   catalogLoading = true;
   notifyStoreChanged();
   try {
-    const products = await fetchProducts();
+    const products = await fetchProducts(scope);
     if (products.length > 0) {
+      catalogScope = scope;
       catalogCache = products;
       catalogError = false;
       // Produtos da API são exibidos integralmente; overrides/custom só aplicam se coincidirem com SKU real
@@ -1547,6 +1554,11 @@ export const useCatalogProducts = (
 
   useEffect(() => {
     const syncState = () => {
+      // Uma tentativa só (se falhar, não fica repetindo a cada atualização da loja)
+      if (includeInactive && catalogScope === 'active' && !catalogLoading && !fullCatalogRequested) {
+        fullCatalogRequested = true;
+        void hydrateCatalogFromApi('all');
+      }
       setState({
         products: visibleProducts(),
         loading: catalogLoading,
@@ -1557,7 +1569,11 @@ export const useCatalogProducts = (
     syncState();
 
     if (!catalogCache && !catalogLoading) {
-      void hydrateCatalogFromApi().then(syncState);
+      void hydrateCatalogFromApi(includeInactive ? 'all' : undefined).then(syncState);
+    } else if (includeInactive && catalogScope === 'active' && !catalogLoading && !fullCatalogRequested) {
+      // Veio da loja para o painel: troca o catálogo leve pelo completo
+      fullCatalogRequested = true;
+      void hydrateCatalogFromApi('all').then(syncState);
     }
 
     // Retry automático com backoff quando catálogo está vazio e não está carregando

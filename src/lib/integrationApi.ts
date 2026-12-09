@@ -111,11 +111,12 @@ function mapOracleToEyewear(item: OracleProduct): EyewearProduct {
   };
 }
 
-export async function fetchProducts(): Promise<EyewearProduct[]> {
+/* scope 'active' = só os produtos ativos (loja, leve); 'all' = catálogo completo do VM7 (painel) */
+export async function fetchProducts(scope: 'active' | 'all' = 'all'): Promise<EyewearProduct[]> {
   try {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 30000);
-    const res = await fetch(`${API_BASE}/products/all`, {
+    const res = await fetch(`${API_BASE}/products/all${scope === 'active' ? '?scope=active' : ''}`, {
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal,
     });

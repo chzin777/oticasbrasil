@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } fr
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import express from 'express';
 import next from 'next';
 import pg from 'pg';
@@ -611,11 +612,44 @@ const getCatalogStock = async () => {
   return map;
 };
 
+/* JSON comprimido (gzip) quando o navegador aceita: o catálogo é grande e ia sem compressão */
+const sendJsonCompressed = (req, res, payload) => {
+  const body = Buffer.from(JSON.stringify(payload));
+  res.set('Vary', 'Accept-Encoding');
+  res.type('application/json');
+  if (body.length > 1024 && /\bgzip\b/.test(req.get('accept-encoding') || '')) {
+    res.set('Content-Encoding', 'gzip');
+    return res.send(zlib.gzipSync(body, { level: 6 }));
+  }
+  return res.send(body);
+};
+
+/* Loja (scope=active): só as linhas dos produtos ativos e sem custo/markup/preço oferta.
+   O painel continua usando o catálogo completo. */
+const STOREFRONT_HIDDEN_FIELDS = ['CUSTO_ULT_ENT', 'CUSTO_MD', 'MARKUP', 'MARKUP_CAD', 'PRC_OFERTA'];
+const catalogForScope = async (req, payload) => {
+  if (req.query.scope !== 'active') return payload;
+  const state = await loadStoreState();
+  const overrides = state?.overrides && typeof state.overrides === 'object' ? state.overrides : {};
+  const removed = new Set(Array.isArray(state?.removed) ? state.removed : []);
+  const active = new Set(Object.values(overrides)
+    .filter((product) => product && product.active === true && !removed.has(product.id))
+    .map((product) => String(product.id)));
+  const data = (payload?.data ?? [])
+    .filter((row) => active.has(String(row?.SKU ?? '').trim()))
+    .map((row) => {
+      const slim = { ...row };
+      STOREFRONT_HIDDEN_FIELDS.forEach((field) => delete slim[field]);
+      return slim;
+    });
+  return { ...payload, data, total: data.length };
+};
+
 app.get('/api/integration/products/all', async (req, res, next) => {
   if (!INTEGRATION_API_KEY) return jsonError(res, 503, 'Chave da API de integração não configurada.');
   try {
     const cached = await readCachedCatalog(ALL_PRODUCTS_CACHE_KEY);
-    if (cached) return res.json(withoutClosedStoreStock(cached));
+    if (cached) return sendJsonCompressed(req, res, await catalogForScope(req, withoutClosedStoreStock(cached)));
 
     // Cache vencido: responde na hora com o último catálogo válido e atualiza em segundo plano
     const backup = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
@@ -623,10 +657,10 @@ app.get('/api/integration/products/all', async (req, res, next) => {
       refreshAllProducts().catch((error) => {
         console.error('[products-all] Falha ao atualizar catálogo em segundo plano:', error.message);
       });
-      return res.json(withoutClosedStoreStock(backup));
+      return sendJsonCompressed(req, res, await catalogForScope(req, withoutClosedStoreStock(backup)));
     }
 
-    res.json(withoutClosedStoreStock(await refreshAllProducts()));
+    sendJsonCompressed(req, res, await catalogForScope(req, withoutClosedStoreStock(await refreshAllProducts())));
   } catch (error) {
     next(error);
   }
