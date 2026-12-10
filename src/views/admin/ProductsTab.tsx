@@ -940,7 +940,7 @@ export const ProductsTab: React.FC = () => {
         (quickFilter === 'discounted'
           ? Boolean(p.originalPrice && p.originalPrice > p.price)
           : p.category === quickFilter)) &&
-      (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.includes(q)) &&
+      (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)) &&
       (subcategory === 'all' || (p.subcategory?.trim() ?? '') === subcategory) &&
       (brand === 'all' || (p.brand?.trim() ?? '') === brand) &&
       (storeFilter === 'all' || Boolean(p.stockByStore?.some((s) => s.store === storeFilter))) &&
