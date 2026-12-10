@@ -32,6 +32,20 @@ export const Countdown: React.FC<{ endsAt: string; className?: string }> = ({ en
   );
 };
 
+/* Barra "X% vendido" das ofertas relâmpago com limite de unidades */
+export const FlashSoldBar: React.FC<{ offer: NonNullable<EyewearProduct['flashOffer']>; light?: boolean; className?: string }> = ({ offer, light = false, className = '' }) => {
+  if (!offer.units || offer.remaining === null) return null;
+  const percent = Math.min(100, Math.max(0, Math.round(((offer.units - offer.remaining) / offer.units) * 100)));
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      <div className={`h-2 flex-1 overflow-hidden rounded-full ${light ? 'bg-white/30' : 'bg-[#fde2df]'}`}>
+        <div className={`h-full rounded-full ${light ? 'bg-white' : 'bg-gradient-to-r from-[#e8392f] to-[#f7915e]'}`} style={{ width: `${Math.max(percent, 4)}%` }} />
+      </div>
+      <span className={`shrink-0 text-[11px] font-bold ${light ? 'text-white' : 'text-[#e8392f]'}`}>{percent}% vendido</span>
+    </div>
+  );
+};
+
 /* Faixa da oferta relâmpago no preço do produto */
 export const FlashOfferBanner: React.FC<{ product: EyewearProduct }> = ({ product }) => {
   const offer = product.flashOffer;
@@ -49,6 +63,7 @@ export const FlashOfferBanner: React.FC<{ product: EyewearProduct }> = ({ produc
           Termina em <Countdown endsAt={offer.endsAt} className="font-black" />
         </span>
       </span>
+      <FlashSoldBar offer={offer} light className="w-full" />
     </div>
   );
 };
@@ -255,6 +270,7 @@ export const CardPromoLines: React.FC<{ product: EyewearProduct; className?: str
           {product.flashOffer.remaining !== null && <span className="font-semibold text-[#45464f]">· restam {product.flashOffer.remaining}</span>}
         </p>
       )}
+      {product.flashOffer && <FlashSoldBar offer={product.flashOffer} />}
       {freeShipping && (
         <p className="flex items-center gap-1 text-[11px] font-bold text-[#00a650]">
           <span className="material-symbols-outlined text-[15px]">local_shipping</span>

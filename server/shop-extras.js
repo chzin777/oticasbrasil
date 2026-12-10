@@ -488,6 +488,168 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
+  /* ---------- Troca e devolução ---------- */
+
+  const RETURN_WINDOW_DAYS = 30;
+  const RETURN_KINDS = { exchange: 'Troca', refund: 'Devolução' };
+  const RETURN_STATUS = { requested: 'Em análise', approved: 'Aprovada', rejected: 'Recusada', completed: 'Concluída' };
+
+  const publicReturn = (row) => ({
+    id: row.id,
+    orderId: row.order_id,
+    kind: row.kind,
+    reason: row.reason,
+    details: row.details,
+    items: row.items,
+    status: row.status,
+    storeNote: row.store_note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  });
+
+  app.get('/api/returns/mine', requireCustomer, async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (order_id) id, order_id, kind, reason, details, items, status, store_note, created_at, updated_at
+         FROM return_requests WHERE customer_id = $1
+         ORDER BY order_id, created_at DESC`,
+        [req.session.id],
+      );
+      res.json({ returns: rows.map(publicReturn) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/orders/:id/returns', requireSameOrigin, requireCustomer, async (req, res, next) => {
+    try {
+      if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+      if (!(await limitByIp(req, res, 'return-request', 6, 3600))) return;
+      const kind = req.body?.kind;
+      if (!RETURN_KINDS[kind]) return jsonError(res, 400, 'Escolha troca ou devolução.');
+      const reason = String(req.body?.reason || '').trim().slice(0, 120);
+      if (reason.length < 3) return jsonError(res, 400, 'Escolha o motivo.');
+      const details = String(req.body?.details || '').trim().slice(0, 1500);
+      const { rows: orders } = await pool.query(
+        `SELECT o.id, o.status, o.updated_at,
+                COALESCE(json_agg(json_build_object('productId', i.product_id, 'name', i.product_snapshot->>'name', 'quantity', i.quantity))
+                  FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+         FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
+         WHERE o.id = $1 AND o.customer_id = $2
+         GROUP BY o.id`,
+        [req.params.id, req.session.id],
+      );
+      const order = orders[0];
+      if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
+      if (order.status !== 'completed') return jsonError(res, 400, 'A troca ou devolução fica disponível depois que você recebe a compra.');
+      if (Date.now() - new Date(order.updated_at).getTime() > RETURN_WINDOW_DAYS * 86400000) {
+        return jsonError(res, 400, `O prazo de ${RETURN_WINDOW_DAYS} dias para pedir pelo site terminou. Fale com a loja pelo WhatsApp.`);
+      }
+      const wanted = Array.isArray(req.body?.items) ? req.body.items : [];
+      const items = order.items.flatMap((line) => {
+        const pick = wanted.find((item) => item?.productId === line.productId);
+        if (!pick) return [];
+        const quantity = Math.max(1, Math.min(line.quantity, Math.round(Number(pick.quantity) || 1)));
+        return [{ productId: line.productId, name: line.name || line.productId, quantity }];
+      });
+      if (!items.length) return jsonError(res, 400, 'Escolha pelo menos um produto.');
+      const { rows: open } = await pool.query(
+        `SELECT 1 FROM return_requests WHERE order_id = $1 AND status IN ('requested', 'approved')`,
+        [order.id],
+      );
+      if (open.length) return jsonError(res, 409, 'Já existe um pedido de troca ou devolução em andamento para esta compra.');
+      const { rows } = await pool.query(
+        `INSERT INTO return_requests (order_id, customer_id, kind, reason, details, items)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+         RETURNING id, order_id, kind, reason, details, items, status, store_note, created_at, updated_at`,
+        [order.id, req.session.id, kind, reason, details || null, JSON.stringify(items)],
+      );
+      res.status(201).json({ return: publicReturn(rows[0]) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/admin/returns', requireAdmin('orders'), async (req, res, next) => {
+    try {
+      const status = Object.keys(RETURN_STATUS).includes(req.query.status) ? req.query.status : 'requested';
+      const { rows } = await pool.query(
+        `SELECT r.id, r.order_id, r.kind, r.reason, r.details, r.items, r.status, r.store_note, r.handled_by, r.created_at, r.updated_at,
+                c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
+                o.payment_method, o.total
+         FROM return_requests r
+         JOIN orders o ON o.id = r.order_id
+         LEFT JOIN customers c ON c.id = r.customer_id
+         WHERE r.status = $1
+         ORDER BY ${status === 'requested' ? 'r.created_at ASC' : 'r.updated_at DESC'} LIMIT 200`,
+        [status],
+      );
+      const { rows: counts } = await pool.query(`SELECT COUNT(*)::int AS count FROM return_requests WHERE status = 'requested'`);
+      res.json({
+        pendingCount: counts[0].count,
+        returns: rows.map((row) => ({
+          ...publicReturn(row),
+          handledBy: row.handled_by,
+          customerName: row.customer_name,
+          customerEmail: row.customer_email,
+          customerPhone: row.customer_phone,
+          paymentMethod: row.payment_method,
+          orderTotal: Number(row.total),
+        })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch('/api/admin/returns/:id', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+    try {
+      if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Solicitação não encontrada.');
+      const status = req.body?.status;
+      if (!RETURN_STATUS[status]) return jsonError(res, 400, 'Situação inválida.');
+      const note = String(req.body?.note || '').trim().slice(0, 1500);
+      if (status === 'rejected' && note.length < 3) return jsonError(res, 400, 'Explique ao cliente o motivo da recusa.');
+      const { rows: before } = await pool.query('SELECT status FROM return_requests WHERE id = $1', [req.params.id]);
+      if (!before[0]) return jsonError(res, 404, 'Solicitação não encontrada.');
+      const { rows } = await pool.query(
+        `UPDATE return_requests
+         SET status = $1, store_note = COALESCE(NULLIF($2, ''), store_note), handled_by = $3, updated_at = NOW()
+         WHERE id = $4
+         RETURNING id, order_id, customer_id, kind, reason, details, items, status, store_note, created_at, updated_at`,
+        [status, note, req.admin.name, req.params.id],
+      );
+      const request = rows[0];
+      await pool.query(
+        `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, details)
+         VALUES ($1, $2, $3, 'return', $4, $5::jsonb)`,
+        [req.admin.id, req.admin.name, `return.${status}`, request.id, JSON.stringify({ status, orderId: request.order_id })],
+      );
+      // Mudou a situação: avisa o cliente por e-mail
+      if (before[0].status !== status && request.customer_id) {
+        const { rows: customers } = await pool.query('SELECT name, email FROM customers WHERE id = $1', [request.customer_id]);
+        const customer = customers[0];
+        if (customer?.email) {
+          const firstName = String(customer.name || '').split(' ')[0] || 'Olá';
+          const label = RETURN_KINDS[request.kind].toLowerCase();
+          const shortId = String(request.order_id).slice(0, 8).toUpperCase();
+          void sendEmail(
+            customer.email,
+            `Sua solicitação de ${label} da compra #${shortId}: ${RETURN_STATUS[status].toLowerCase()}`,
+            emailLayout({
+              title: `${escapeHtml(firstName)}, sua ${label} está ${RETURN_STATUS[status].toLowerCase()}`,
+              intro: `Atualizamos a solicitação de ${label} da compra #${shortId}.${request.store_note ? `<br><br><strong>Mensagem da loja:</strong> ${escapeHtml(request.store_note)}` : ''}`,
+              cta: { label: 'Ver minha compra', url: `${siteUrl}/minhas-compras?pedido=${request.order_id}` },
+              footnote: 'Você recebeu este e-mail porque pediu uma troca ou devolução na loja online da Óticas Brasil.',
+            }),
+          );
+        }
+      }
+      res.json({ return: publicReturn(request) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Limpeza: visualizações com mais de 180 dias
   setInterval(() => {
     void pool.query(`DELETE FROM product_views WHERE viewed_at < NOW() - INTERVAL '180 days'`).catch(() => {});

@@ -401,3 +401,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS price_alerts_pending_idx
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_service TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_days INTEGER;
+
+-- Pedidos de troca ou devolução abertos pelo cliente depois de receber a compra
+CREATE TABLE IF NOT EXISTS return_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('exchange', 'refund')),
+  reason TEXT NOT NULL,
+  details TEXT,
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'approved', 'rejected', 'completed')),
+  store_note TEXT,
+  handled_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS return_requests_order_idx ON return_requests (order_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS return_requests_status_idx ON return_requests (status, created_at DESC);

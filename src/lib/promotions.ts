@@ -76,6 +76,7 @@ export interface ProductFlashOffer {
   name: string;
   endsAt: string;
   remaining: number | null;
+  units?: number;
   basePrice: number;
 }
 
@@ -107,7 +108,7 @@ export const withFlashOffer = (product: EyewearProduct, offers: FlashOffer[], no
     ...product,
     price: match.price,
     originalPrice: Math.max(Number(product.originalPrice) || 0, match.basePrice),
-    flashOffer: { id: match.offer.id, name: match.offer.name, endsAt: match.offer.endsAt!, remaining: match.remaining, basePrice: match.basePrice },
+    flashOffer: { id: match.offer.id, name: match.offer.name, endsAt: match.offer.endsAt!, remaining: match.remaining, units: match.offer.unitsPerProduct > 0 ? match.offer.unitsPerProduct : undefined, basePrice: match.basePrice },
   };
 };
 

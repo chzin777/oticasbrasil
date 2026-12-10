@@ -15,6 +15,7 @@ const TagsTab = React.lazy(() => import('./admin/TagsTab'));
 const ShowcasesTab = React.lazy(() => import('./admin/ShowcasesTab').then((m) => ({ default: m.ShowcasesTab })));
 const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
 const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
+const ReturnsTab = React.lazy(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
 const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
 const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
 const FreeShippingTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
@@ -31,6 +32,7 @@ const TAB_PATHS: Record<string, string> = {
   dashboard: 'resumo',
   orders: 'pedidos',
   customers: 'clientes',
+  returns: 'trocas-e-devolucoes',
   products: 'produtos',
   showcases: 'vitrines',
   tags: 'tags',
@@ -66,6 +68,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', el: <DashboardTab /> },
   { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', el: <OrdersTab /> },
+  { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', el: <ReturnsTab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', el: <CustomersTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', el: <ProductsTab /> },
   { id: 'showcases', label: 'Vitrines', desc: 'Seções de produtos da home e da página Todos os produtos', icon: 'view_carousel', permission: 'catalog', el: <ShowcasesTab /> },
@@ -84,7 +87,7 @@ const TABS: TabDef[] = [
 ];
 
 const NAV_GROUPS = [
-  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'customers'] },
+  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'showcases', 'tags', 'reviews', 'questions'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'kits', 'banners', 'page-editor'] },
 ];

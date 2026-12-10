@@ -119,7 +119,7 @@ export interface EyewearProduct {
   /** Variação mostrada nas vitrines no lugar das outras do grupo */
   variantPrimary?: boolean;
   /** Oferta relâmpago valendo agora (preenchida só na loja; o preço já vem com o desconto) */
-  flashOffer?: { id: string; name: string; endsAt: string; remaining: number | null; basePrice: number };
+  flashOffer?: { id: string; name: string; endsAt: string; remaining: number | null; units?: number; basePrice: number };
   /** Só nas vitrines: quantas opções o grupo tem (calculado, não salvo) */
   variantCount?: number;
   /** Só nas vitrines: cores disponíveis (com estoque) do modelo, para os círculos do card (calculado, não salvo) */

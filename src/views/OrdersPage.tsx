@@ -14,6 +14,7 @@ import {
   REVIEWABLE,
   ReviewForm,
 } from '../components/ProfileOrders';
+import { CustomerReturn, ReturnRequestButton, ReturnStatus } from '../components/ReturnRequest';
 
 /* Minhas compras: lista por data com a situação em destaque e a página de detalhe de cada compra (como no ML) */
 
@@ -243,10 +244,12 @@ const Box: React.FC<{ title?: string; children: React.ReactNode; className?: str
 const OrderDetail: React.FC<{
   order: CustomerOrder;
   reviews: Record<string, MyReview>;
+  returnRequest?: CustomerReturn;
   onReviewed: (productId: string, rating: number) => void;
+  onReturnCreated: (request: CustomerReturn) => void;
   onBack: () => void;
   onChanged: () => void;
-}> = ({ order, reviews, onReviewed, onBack, onChanged }) => {
+}> = ({ order, reviews, returnRequest, onReviewed, onReturnCreated, onBack, onChanged }) => {
   const [reviewing, setReviewing] = useState<string | null>(null);
   const whatsapp = useStoreSettings().store.whatsapp.replace(/\D/g, '');
   const headline = headlineFor(order);
@@ -300,6 +303,11 @@ const OrderDetail: React.FC<{
               </div>
             )}
             {!pickup && order.tracking_code && <TrackingTimeline orderId={order.id} />}
+            {returnRequest && (
+              <div className="mt-5">
+                <ReturnStatus request={returnRequest} />
+              </div>
+            )}
           </Box>
 
           <Box title={order.items.length === 1 ? 'Produto' : `Produtos (${order.items.length})`}>
@@ -426,6 +434,7 @@ const OrderDetail: React.FC<{
                 <span className="material-symbols-outlined text-[16px]">receipt_long</span>
                 Comprovante
               </a>
+              <ReturnRequestButton order={order} current={returnRequest} onCreated={onReturnCreated} />
               <CancelOrder order={order} onCanceled={onChanged} />
             </div>
           </Box>
@@ -443,6 +452,7 @@ export const OrdersPage: React.FC = () => {
   const selectedId = params.get('pedido');
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [reviews, setReviews] = useState<Record<string, MyReview>>({});
+  const [returns, setReturns] = useState<Record<string, CustomerReturn>>({});
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('todas');
   const [search, setSearch] = useState('');
@@ -450,15 +460,18 @@ export const OrdersPage: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const [ordersResponse, reviewsResponse] = await Promise.all([
+      const [ordersResponse, reviewsResponse, returnsResponse] = await Promise.all([
         fetch('/api/orders', { credentials: 'same-origin' }),
         fetch('/api/reviews/mine', { credentials: 'same-origin' }),
+        fetch('/api/returns/mine', { credentials: 'same-origin' }),
       ]);
       if (!ordersResponse.ok) throw new Error('Não foi possível carregar suas compras.');
       const ordersResult = await ordersResponse.json() as { orders: CustomerOrder[] };
       const reviewsResult = reviewsResponse.ok ? await reviewsResponse.json() as { reviews: MyReview[] } : { reviews: [] };
       setOrders(ordersResult.orders);
       setReviews(Object.fromEntries(reviewsResult.reviews.map((review) => [review.productId, review])));
+      const returnsResult = returnsResponse.ok ? await returnsResponse.json() as { returns: CustomerReturn[] } : { returns: [] };
+      setReturns(Object.fromEntries(returnsResult.returns.map((request) => [request.orderId, request])));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Tente novamente.');
@@ -518,6 +531,8 @@ export const OrdersPage: React.FC = () => {
             <OrderDetail
               order={selected}
               reviews={reviews}
+              returnRequest={returns[selected.id]}
+              onReturnCreated={(request) => setReturns((current) => ({ ...current, [request.orderId]: request }))}
               onReviewed={(productId, rating) => setReviews((current) => ({ ...current, [productId]: { productId, rating, status: 'pending' } }))}
               onBack={() => navigate('/minhas-compras')}
               onChanged={() => void load()}

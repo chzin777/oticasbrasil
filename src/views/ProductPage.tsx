@@ -9,6 +9,7 @@ import { useCardInstallmentPlan, useStoreSettings } from '../lib/storeSettings';
 import { EyewearProduct, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
+import { ShareButton } from '../components/ShareButton';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
@@ -280,8 +281,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   {product.badge}
                 </span>
               )}
-              <div className="absolute top-3 right-3">
+              <div className="absolute top-3 right-3 flex flex-col gap-2">
                 <WishlistToggle productId={product.id} />
+                <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={`/produto/${encodeURIComponent(product.id)}`} /></span>
               </div>
               {images.length > 1 && (
                 <>
@@ -571,7 +573,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <span className="text-xs font-bold uppercase tracking-wider text-[#4156b8]">
                   {product.brand}
                 </span>
-                <span className="hidden sm:inline-flex"><WishlistToggle productId={product.id} /></span>
+                <span className="hidden sm:inline-flex gap-2">
+                  <ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={`/produto/${encodeURIComponent(product.id)}`} />
+                  <WishlistToggle productId={product.id} />
+                </span>
               </div>
               {product.sku && (
                 <span className="inline-flex w-fit items-center rounded-md border border-[#d9e0ed] bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-[#52617a]">
