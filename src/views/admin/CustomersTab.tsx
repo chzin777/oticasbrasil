@@ -4,7 +4,9 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
-import { Card, fmtBRL, ghostBtn, inputCls, Pagination } from './ui';
+import { Card, ghostBtn, inputCls, Pagination } from './ui';
+
+const fmtBRL = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 interface Customer {
   id: string;
@@ -55,15 +57,6 @@ interface CustomerDetails {
   cart: { items: CustomerCartItem[]; updated_at: string | null };
   orders: CustomerOrder[];
 }
-
-type Filter = 'all' | 'buyers' | 'noOrders' | 'blocked';
-
-const FILTERS = [
-  { value: 'all' as Filter, label: 'Todos os clientes' },
-  { value: 'buyers' as Filter, label: 'Com pedidos' },
-  { value: 'noOrders' as Filter, label: 'Sem pedidos' },
-  { value: 'blocked' as Filter, label: 'Bloqueados' },
-];
 
 const date = (value: string | null) => (value ? new Date(value).toLocaleDateString('pt-BR') : '—');
 const dateTime = (value: string | null) => (value ? new Date(value).toLocaleString('pt-BR') : '—');
@@ -495,11 +488,63 @@ const csvCell = (value: string | number) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
+type Segment = 'all' | 'buyers' | 'repeat' | 'noOrders' | 'new' | 'blocked';
+type SortKey = 'name' | 'orders' | 'spent' | 'last' | 'created';
+type Recency = 'all' | '30' | '90' | 'old' | 'never';
+
+const DAY = 86_400_000;
+const daysAgo = (value: string | null) => (value ? Math.floor((Date.now() - new Date(value).getTime()) / DAY) : null);
+const relative = (value: string | null) => {
+  const days = daysAgo(value);
+  if (days === null) return '—';
+  if (days <= 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 30) return `há ${days} dias`;
+  if (days < 365) return `há ${Math.floor(days / 30)} ${Math.floor(days / 30) === 1 ? 'mês' : 'meses'}`;
+  return `há ${Math.floor(days / 365)} ${Math.floor(days / 365) === 1 ? 'ano' : 'anos'}`;
+};
+const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || '?';
+
+const SEGMENTS: { key: Segment; label: string; match: (c: Customer) => boolean }[] = [
+  { key: 'all', label: 'Todos', match: () => true },
+  { key: 'buyers', label: 'Compradores', match: (c) => c.orders_count > 0 },
+  { key: 'repeat', label: 'Recorrentes', match: (c) => c.orders_count >= 2 },
+  { key: 'noOrders', label: 'Sem compras', match: (c) => c.orders_count === 0 },
+  { key: 'new', label: 'Novos (30 dias)', match: (c) => (daysAgo(c.created_at) ?? 999) <= 30 },
+  { key: 'blocked', label: 'Bloqueados', match: (c) => c.blocked },
+];
+
+const RECENCY_OPTIONS: { value: Recency; label: string }[] = [
+  { value: 'all', label: 'Qualquer data de compra' },
+  { value: '30', label: 'Comprou nos últimos 30 dias' },
+  { value: '90', label: 'Comprou nos últimos 90 dias' },
+  { value: 'old', label: 'Sem comprar há mais de 90 dias' },
+  { value: 'never', label: 'Nunca comprou' },
+];
+
+const KpiTile: React.FC<{ icon: string; label: string; value: string; hint: string }> = ({ icon, label, value, hint }) => (
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e9edf3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="flex items-center gap-2.5">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eef1fc] text-[#4156b8]">
+        <span className="material-symbols-outlined text-[18px]">{icon}</span>
+      </span>
+      <p className="truncate text-[13px] font-semibold text-[#4a5671]">{label}</p>
+    </div>
+    <div>
+      <p className="truncate text-[26px] font-extrabold leading-none tracking-tight text-[#0b1736] tabular-nums">{value}</p>
+      <p className="mt-2 truncate text-[11px] text-[#8a93a8]">{hint}</p>
+    </div>
+  </div>
+);
+
 export const CustomersTab: React.FC = () => {
   const toast = useToast();
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [segment, setSegment] = useState<Segment>('all');
+  const [uf, setUf] = useState('all');
+  const [recency, setRecency] = useState<Recency>('all');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'created', dir: 'desc' });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [target, setTarget] = useState<Customer | null>(null);
@@ -523,25 +568,76 @@ export const CustomersTab: React.FC = () => {
     void load();
   }, [load]);
 
+  const list = useMemo(() => customers ?? [], [customers]);
+  const counts = useMemo(() => Object.fromEntries(SEGMENTS.map((s) => [s.key, list.filter(s.match).length])), [list]);
+  const ufOptions = useMemo(
+    () => [...new Set(list.map((c) => (c.address?.state || '').toUpperCase()).filter(Boolean))].sort(),
+    [list],
+  );
+  const maxSpent = useMemo(() => Math.max(...list.map((c) => c.total_spent), 0), [list]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     const digits = term.replace(/\D/g, '');
-    return (customers ?? []).filter((customer) => {
-      if (filter === 'buyers' && customer.orders_count === 0) return false;
-      if (filter === 'noOrders' && customer.orders_count > 0) return false;
-      if (filter === 'blocked' && !customer.blocked) return false;
+    const active = SEGMENTS.find((s) => s.key === segment) || SEGMENTS[0];
+    const rows = list.filter((customer) => {
+      if (!active.match(customer)) return false;
+      if (uf !== 'all' && (customer.address?.state || '').toUpperCase() !== uf) return false;
+      const last = daysAgo(customer.last_order_at);
+      if (recency === '30' && (last === null || last > 30)) return false;
+      if (recency === '90' && (last === null || last > 90)) return false;
+      if (recency === 'old' && (last === null || last <= 90)) return false;
+      if (recency === 'never' && last !== null) return false;
       if (!term) return true;
       return (
         customer.name.toLowerCase().includes(term) ||
         customer.email.toLowerCase().includes(term) ||
+        (customer.address?.city || '').toLowerCase().includes(term) ||
         (digits.length > 2 && `${customer.cpf ?? ''}${customer.phone ?? ''}`.replace(/\D/g, '').includes(digits))
       );
     });
-  }, [customers, search, filter]);
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    const time = (value: string | null) => (value ? new Date(value).getTime() : 0);
+    return rows.sort((a, b) => {
+      switch (sort.key) {
+        case 'name': return dir * a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+        case 'orders': return dir * (a.orders_count - b.orders_count) || b.total_spent - a.total_spent;
+        case 'spent': return dir * (a.total_spent - b.total_spent);
+        case 'last': return dir * (time(a.last_order_at) - time(b.last_order_at));
+        default: return dir * (time(a.created_at) - time(b.created_at));
+      }
+    });
+  }, [list, search, segment, uf, recency, sort]);
+
+  useEffect(() => { setPage(1); }, [search, segment, uf, recency, sort]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const hasFilters = !!search || uf !== 'all' || recency !== 'all';
+
+  const toggleSort = (key: SortKey) => setSort((current) => (current.key === key
+    ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+    : { key, dir: key === 'name' ? 'asc' : 'desc' }));
+
+  const SortHeader: React.FC<{ k: SortKey; label: string; align?: 'left' | 'right'; className?: string }> = ({ k, label, align = 'left', className = '' }) => {
+    const active = sort.key === k;
+    return (
+      <th className={`px-3 py-2.5 font-semibold ${align === 'right' ? 'text-right' : ''} ${className}`} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button
+          type="button"
+          onClick={() => toggleSort(k)}
+          className={`inline-flex items-center gap-0.5 uppercase tracking-wider transition-colors cursor-pointer ${active ? 'text-[#4156b8]' : 'hover:text-[#4156b8]'}`}
+          title="Ordenar"
+        >
+          {label}
+          <span className={`material-symbols-outlined text-[15px] ${active ? '' : 'opacity-40'}`}>
+            {active ? (sort.dir === 'desc' ? 'arrow_downward' : 'arrow_upward') : 'swap_vert'}
+          </span>
+        </button>
+      </th>
+    );
+  };
 
   const openDetails = async (customer: Customer) => {
     setDetailsCustomer(customer);
@@ -561,14 +657,21 @@ export const CustomersTab: React.FC = () => {
   };
 
   const stats = useMemo(() => {
-    const list = customers ?? [];
+    const buyers = list.filter((customer) => customer.orders_count > 0);
+    const repeat = list.filter((customer) => customer.orders_count >= 2).length;
+    const revenue = list.reduce((sum, customer) => sum + customer.total_spent, 0);
+    const recent = list.filter((customer) => (daysAgo(customer.created_at) ?? 999) <= 30).length;
     return {
       total: list.length,
-      buyers: list.filter((customer) => customer.orders_count > 0).length,
-      blocked: list.filter((customer) => customer.blocked).length,
-      revenue: list.reduce((sum, customer) => sum + customer.total_spent, 0),
+      recent,
+      buyers: buyers.length,
+      buyerRate: list.length ? (buyers.length / list.length) * 100 : 0,
+      repeat,
+      repeatRate: buyers.length ? (repeat / buyers.length) * 100 : 0,
+      avgSpent: buyers.length ? revenue / buyers.length : 0,
+      revenue,
     };
-  }, [customers]);
+  }, [list]);
 
   const toggleBlock = async () => {
     if (!target) return;
@@ -591,7 +694,7 @@ export const CustomersTab: React.FC = () => {
   };
 
   const exportCsv = () => {
-    const header = ['Nome', 'E-mail', 'Telefone', 'CPF', 'Cidade', 'UF', 'Pedidos', 'Total gasto', 'Cliente desde', 'Situação'];
+    const header = ['Nome', 'E-mail', 'Telefone', 'CPF', 'Cidade', 'UF', 'Pedidos', 'Total gasto', 'Último pedido', 'Cliente desde', 'Situação'];
     const rows = filtered.map((customer) => [
       customer.name,
       customer.email,
@@ -601,10 +704,11 @@ export const CustomersTab: React.FC = () => {
       customer.address?.state ?? '',
       customer.orders_count,
       customer.total_spent.toFixed(2).replace('.', ','),
+      date(customer.last_order_at),
       date(customer.created_at),
       customer.blocked ? 'Bloqueado' : 'Ativo',
     ]);
-    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+    const csv = `﻿${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -632,113 +736,220 @@ export const CustomersTab: React.FC = () => {
     }
   };
 
+  const actionBtn = 'flex items-center gap-1.5 rounded-xl border border-[#dfe4ec] bg-white px-3.5 py-2 text-xs font-bold text-[#4a5671] transition hover:border-[#4156b8] hover:text-[#4156b8] disabled:opacity-50 cursor-pointer';
+
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: 'Clientes', value: String(stats.total), icon: 'group' },
-          { label: 'Com pedidos', value: String(stats.buyers), icon: 'shopping_bag' },
-          { label: 'Bloqueados', value: String(stats.blocked), icon: 'block' },
-          { label: 'Receita de clientes', value: fmtBRL(stats.revenue), icon: 'payments' },
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#e8ebf1] bg-white p-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eef1fb] text-[#4156b8]">
-              <span className="material-symbols-outlined text-[21px]">{item.icon}</span>
-            </span>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8992a4]">{item.label}</p>
-              <p className="text-lg font-bold text-[#142344]">{item.value}</p>
-            </div>
-          </div>
-        ))}
+    <section className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-[#142344]">Clientes</h1>
+          <p className="mt-1 text-sm text-[#7b8495]">Quem criou conta na loja. Clique em um cliente para ver a ficha, o carrinho e as compras.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={actionBtn} onClick={() => void syncHistory()} disabled={syncing}>
+            <span className={`material-symbols-outlined text-[17px] ${syncing ? 'animate-spin' : ''}`}>sync</span>
+            {syncing ? 'Enfileirando...' : 'Sincronizar CRM'}
+          </button>
+          <button type="button" className={actionBtn} onClick={exportCsv} disabled={!filtered.length}>
+            <span className="material-symbols-outlined text-[17px]">download</span>
+            Exportar {filtered.length !== list.length ? `${filtered.length} ` : ''}CSV
+          </button>
+        </div>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiTile icon="group" label="Clientes" value={stats.total.toLocaleString('pt-BR')} hint={`${stats.recent.toLocaleString('pt-BR')} novos nos últimos 30 dias`} />
+        <KpiTile icon="shopping_bag" label="Compradores" value={stats.buyers.toLocaleString('pt-BR')} hint={`${stats.buyerRate.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}% dos cadastros já compraram`} />
+        <KpiTile icon="repeat" label="Recorrentes" value={stats.repeat.toLocaleString('pt-BR')} hint={`${stats.repeatRate.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}% dos compradores voltaram`} />
+        <KpiTile icon="payments" label="Gasto médio por comprador" value={fmtBRL(stats.avgSpent)} hint={`${fmtBRL(stats.revenue)} no total`} />
       </div>
 
-      <Card
-        title="Clientes cadastrados"
-        subtitle="Quem criou conta na loja. Consulte carrinhos e compras, bloqueie contas ou sincronize o histórico com o CRM."
-        action={(
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={ghostBtn} onClick={() => void syncHistory()} disabled={syncing}>
-              <span className="material-symbols-outlined text-[18px]">{syncing ? 'sync' : 'sync_alt'}</span>
-              {syncing ? 'Enfileirando...' : 'Sincronizar CRM'}
+      <div className="overflow-hidden rounded-2xl border border-[#e7ebf1] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        {/* Segmentos */}
+        <div className="flex gap-1 overflow-x-auto border-b border-[#eef0f4] px-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+          {SEGMENTS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              role="tab"
+              aria-selected={segment === s.key}
+              onClick={() => setSegment(s.key)}
+              className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[13px] font-semibold transition-colors cursor-pointer ${
+                segment === s.key ? 'text-[#0b1736]' : 'text-[#7b8495] hover:text-[#0b1736]'
+              }`}
+            >
+              {s.label}
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${segment === s.key ? 'bg-[#0b1736] text-white' : 'bg-[#f1f3f8] text-[#7b8495]'}`}>
+                {counts[s.key] || 0}
+              </span>
+              {segment === s.key && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#4156b8]" />}
             </button>
-            <button type="button" className={ghostBtn} onClick={exportCsv} disabled={!filtered.length}>
-              <span className="material-symbols-outlined text-[18px]">download</span>Exportar CSV
-            </button>
-          </div>
-        )}
-      >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-[#8a8d96]">search</span>
+          ))}
+        </div>
+
+        {/* Busca e filtros */}
+        <div className="flex flex-col gap-2 border-b border-[#eef0f4] p-3 lg:flex-row lg:items-center">
+          <label className="relative flex-1">
+            <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-[#a3abbd]">search</span>
             <input
-              className={`${inputCls} pl-10`}
-              placeholder="Buscar por nome, e-mail, CPF ou telefone"
+              type="search"
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nome, e-mail, CPF, telefone ou cidade"
               aria-label="Buscar clientes"
+              className="w-full rounded-xl border border-[#e1e6f0] bg-[#fafbfd] py-2.5 pl-10 pr-3 text-sm text-[#0b1736] placeholder:text-[#a3abbd] focus:border-[#4156b8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4156b8]/15"
             />
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="sm:w-48">
+              <CustomSelect
+                value={uf}
+                onChange={setUf}
+                aria-label="Estado"
+                options={[{ value: 'all', label: 'Todos os estados' }, ...ufOptions.map((value) => ({ value, label: value }))]}
+              />
+            </div>
+            <div className="sm:w-64">
+              <CustomSelect value={recency} onChange={(value) => setRecency(value as Recency)} aria-label="Última compra" options={RECENCY_OPTIONS} />
+            </div>
           </div>
-          <CustomSelect className="sm:w-52 !h-[38px] !min-h-[38px] !rounded-lg !px-3 !py-2 !border-[#c6c5d0]" value={filter} options={FILTERS} onChange={(value) => { setFilter(value); setPage(1); }} aria-label="Filtrar clientes" />
         </div>
 
         {!customers ? (
-          <p className="py-8 text-center text-sm text-[#7b8497]">Carregando clientes...</p>
+          <div className="divide-y divide-[#f1f3f8]">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex animate-pulse items-center gap-4 px-5 py-4">
+                <div className="h-10 w-10 rounded-full bg-[#f1f3f8]" />
+                <div className="h-10 flex-1 rounded-lg bg-[#f1f3f8]" />
+                <div className="h-6 w-24 rounded-full bg-[#f1f3f8]" />
+              </div>
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
-          <div className="py-10 text-center">
-            <span className="material-symbols-outlined text-4xl text-[#a2acbd]">group_off</span>
-            <p className="mt-2 font-semibold text-[#142344]">Nenhum cliente encontrado</p>
-            <p className="mt-1 text-sm text-[#7b8497]">{customers.length ? 'Ajuste a busca ou o filtro.' : 'Os cadastros feitos na loja aparecerão aqui.'}</p>
+          <div className="flex flex-col items-center px-6 py-14 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f3f5f9]">
+              <span className="material-symbols-outlined text-[24px] text-[#a3abbd]">{list.length ? 'search_off' : 'group'}</span>
+            </span>
+            <p className="mt-3 font-bold text-[#142344]">{list.length ? 'Nenhum cliente encontrado' : 'Nenhum cliente ainda'}</p>
+            <p className="mt-1 text-sm text-[#7b8495]">{list.length ? 'Mude a aba, a busca ou os filtros.' : 'Os cadastros feitos na loja aparecem aqui.'}</p>
+            {hasFilters && (
+              <button type="button" onClick={() => { setSearch(''); setUf('all'); setRecency('all'); }} className="mt-4 text-sm font-bold text-[#4156b8] hover:underline cursor-pointer">
+                Limpar filtros
+              </button>
+            )}
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#edf0f5] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8992a4]">
-                    <th className="py-2 pr-3">Cliente</th>
-                    <th className="px-3 py-2">Contato</th>
-                    <th className="px-3 py-2 text-right">Pedidos</th>
-                    <th className="px-3 py-2 text-right">Total gasto</th>
-                    <th className="px-3 py-2">Cadastro</th>
-                    <th className="px-3 py-2">Situação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((customer) => (
-                    <tr
-                      key={customer.id}
-                      onClick={() => void openDetails(customer)}
-                      className="cursor-pointer border-b border-[#f1f3f7] last:border-0 transition hover:bg-[#f7f8fb]"
-                    >
-                      <td className="py-3 pr-3">
-                        <p className="font-semibold text-[#24324b]">{customer.name}</p>
-                        <p className="text-xs text-[#7b8497]">{customer.email}</p>
-                      </td>
-                      <td className="px-3 py-3 text-xs text-[#47536a]">
-                        <p>{customer.phone || '—'}</p>
-                        <p className="text-[#8992a4]">{[customer.address?.city, customer.address?.state].filter(Boolean).join(' - ') || 'Sem endereço'}</p>
-                      </td>
-                      <td className="px-3 py-3 text-right text-[#47536a]">
-                        {customer.orders_count}
-                        {customer.last_order_at && <p className="text-[11px] text-[#8992a4]">último: {date(customer.last_order_at)}</p>}
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold text-[#24324b]">{fmtBRL(customer.total_spent)}</td>
-                      <td className="px-3 py-3 text-xs text-[#7b8497]">{date(customer.created_at)}</td>
-                      <td className="px-3 py-3">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${customer.blocked ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                          {customer.blocked ? 'Inativo' : 'Ativo'}
+            <table className="hidden w-full text-[13px] lg:table">
+              <thead>
+                <tr className="border-b border-[#eef0f4] bg-[#fafbfd] text-left text-[11px] uppercase tracking-wider text-[#8a93a8]">
+                  <SortHeader k="name" label="Cliente" className="pl-5" />
+                  <th className="px-3 py-2.5 font-semibold">Contato</th>
+                  <SortHeader k="orders" label="Pedidos" align="right" />
+                  <SortHeader k="spent" label="Total gasto" align="right" />
+                  <SortHeader k="last" label="Última compra" />
+                  <SortHeader k="created" label="Cliente desde" />
+                  <th className="px-5 py-2.5 font-semibold">Situação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f3f8]">
+                {visible.map((customer) => (
+                  <tr
+                    key={customer.id}
+                    onClick={() => void openDetails(customer)}
+                    className={`group cursor-pointer transition-colors hover:bg-[#f8f9fd] ${customer.blocked ? 'opacity-60' : ''}`}
+                  >
+                    <td className="py-3 pl-5 pr-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef1fc] text-[13px] font-bold text-[#4156b8]">
+                          {initials(customer.name)}
                         </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 truncate font-semibold text-[#0b1736] group-hover:text-[#4156b8]">
+                            <span className="truncate">{customer.name}</span>
+                            {customer.orders_count >= 2 && (
+                              <span className="shrink-0 rounded-full bg-[#eef1fc] px-1.5 py-0.5 text-[10px] font-bold text-[#4156b8]">Recorrente</span>
+                            )}
+                          </p>
+                          <p className="truncate text-[11px] text-[#8a93a8]">{customer.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-[#4a5671]">{displayPhone(customer.phone)}</p>
+                      <p className="text-[11px] text-[#8a93a8]">{[customer.address?.city, customer.address?.state].filter(Boolean).join(' / ') || 'Sem endereço'}</p>
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold tabular-nums text-[#0b1736]">{customer.orders_count}</td>
+                    <td className="px-3 py-3 text-right">
+                      <p className="font-bold tabular-nums text-[#0b1736]">{fmtBRL(customer.total_spent)}</p>
+                      {maxSpent > 0 && customer.total_spent > 0 && (
+                        <span className="ml-auto mt-1 block h-1 w-20 overflow-hidden rounded-full bg-[#f1f3f8]">
+                          <span className="block h-full rounded-full bg-[#4156b8]" style={{ width: `${(customer.total_spent / maxSpent) * 100}%` }} />
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-[#4a5671]">{relative(customer.last_order_at)}</p>
+                      {customer.last_order_at && <p className="text-[11px] text-[#8a93a8]">{date(customer.last_order_at)}</p>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-[#4a5671]">{date(customer.created_at)}</p>
+                      <p className="text-[11px] text-[#8a93a8]">{relative(customer.created_at)}</p>
+                    </td>
+                    <td className="px-5 py-3">
+                      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${
+                        customer.blocked ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                      }`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${customer.blocked ? 'bg-red-500' : 'bg-emerald-500'}`} />
+                        {customer.blocked ? 'Bloqueado' : 'Ativo'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Celular: ordenação por seletor e cartões */}
+            <div className="border-b border-[#eef0f4] p-3 lg:hidden">
+              <CustomSelect
+                value={`${sort.key}:${sort.dir}`}
+                onChange={(value) => { const [key, dir] = value.split(':'); setSort({ key: key as SortKey, dir: dir as 'asc' | 'desc' }); }}
+                aria-label="Ordenar"
+                options={[
+                  { value: 'created:desc', label: 'Cadastro mais recente' },
+                  { value: 'spent:desc', label: 'Quem mais gastou' },
+                  { value: 'orders:desc', label: 'Mais pedidos' },
+                  { value: 'last:desc', label: 'Compra mais recente' },
+                  { value: 'name:asc', label: 'Nome (A-Z)' },
+                ]}
+              />
             </div>
-            <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+            <ul className="divide-y divide-[#f1f3f8] lg:hidden">
+              {visible.map((customer) => (
+                <li key={customer.id}>
+                  <button type="button" onClick={() => void openDetails(customer)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#f8f9fd] cursor-pointer">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef1fc] text-[13px] font-bold text-[#4156b8]">{initials(customer.name)}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-semibold text-[#0b1736]">{customer.name}</span>
+                        <span className="shrink-0 text-[13px] font-bold tabular-nums text-[#0b1736]">{fmtBRL(customer.total_spent)}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-[#8a93a8]">
+                        {customer.orders_count} {customer.orders_count === 1 ? 'pedido' : 'pedidos'} · última compra {relative(customer.last_order_at)}{customer.blocked ? ' · Bloqueado' : ''}
+                      </p>
+                    </div>
+                    <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">chevron_right</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="px-4 pb-3">
+              <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+            </div>
           </>
         )}
-      </Card>
+      </div>
 
       {detailsCustomer && (
         <CustomerDetailsModal
@@ -773,6 +984,6 @@ export const CustomersTab: React.FC = () => {
           onClose={() => setTarget(null)}
         />
       )}
-    </div>
+    </section>
   );
 };
