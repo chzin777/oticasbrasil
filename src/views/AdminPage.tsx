@@ -62,25 +62,27 @@ interface TabDef {
   icon: string;
   permission?: AdminPermission;
   el: React.ReactNode;
+  /** A própria tela já mostra título e descrição: o painel não repete o cabeçalho */
+  ownHeader?: boolean;
   /** Tela inativa: some do menu e o endereço dela não abre */
   disabled?: boolean;
 }
 
 const TABS: TabDef[] = [
-  { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', el: <DashboardTab /> },
-  { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', el: <OrdersTab /> },
-  { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', el: <ReturnsTab /> },
-  { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', el: <CustomersTab /> },
-  { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', el: <ProductsTab /> },
+  { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', ownHeader: true, el: <DashboardTab /> },
+  { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', ownHeader: true, el: <OrdersTab /> },
+  { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', ownHeader: true, el: <ReturnsTab /> },
+  { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', ownHeader: true, el: <CustomersTab /> },
+  { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', ownHeader: true, el: <ProductsTab /> },
   { id: 'showcases', label: 'Vitrines', desc: 'Seções de produtos da home e da página Todos os produtos', icon: 'view_carousel', permission: 'catalog', el: <ShowcasesTab /> },
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
-  { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', el: <ReviewsTab /> },
-  { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', el: <QuestionsTab /> },
+  { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', ownHeader: true, el: <ReviewsTab /> },
+  { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', ownHeader: true, el: <QuestionsTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
-  { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', el: <FreeShippingTab /> },
-  { id: 'flash-offers', label: 'Ofertas relâmpago', desc: 'Preço por tempo limitado com contador', icon: 'bolt', permission: 'catalog', el: <FlashOffersTab /> },
-  { id: 'kits', label: 'Kits', desc: 'Compre junto com desconto', icon: 'redeem', permission: 'catalog', el: <KitsTab /> },
+  { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', ownHeader: true, el: <FreeShippingTab /> },
+  { id: 'flash-offers', label: 'Ofertas relâmpago', desc: 'Preço por tempo limitado com contador', icon: 'bolt', permission: 'catalog', ownHeader: true, el: <FlashOffersTab /> },
+  { id: 'kits', label: 'Kits', desc: 'Compre junto com desconto', icon: 'redeem', permission: 'catalog', ownHeader: true, el: <KitsTab /> },
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
   { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
   { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
@@ -650,7 +652,7 @@ const AdminPage: React.FC = () => {
             const t = allowedTabs.find((x) => x.id === id)!;
             return (
               <div key={id} className={id === current?.id ? '' : 'hidden'}>
-                <div className="mb-6 flex items-center gap-3">
+                {!t.ownHeader && <div className="mb-6 flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e9edf9] text-[#4156b8]">
                     <span className="material-symbols-outlined text-[20px]">{t.icon}</span>
                   </div>
@@ -658,7 +660,7 @@ const AdminPage: React.FC = () => {
                     <h1 className="text-xl font-semibold leading-tight tracking-tight text-[#142344]">{t.label}</h1>
                     <p className="mt-0.5 text-[13px] text-[#7b8497]">{t.desc}</p>
                   </div>
-                </div>
+                </div>}
                 {renderTab(t)}
               </div>
             );
