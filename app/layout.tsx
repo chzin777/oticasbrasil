@@ -7,6 +7,8 @@ const description = 'Checkout de alta precisão óptica, personalização de len
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'https://loja.oticasbrasil.com.br'),
+  // Verificação do site no Google Merchant Center / Search Console (não remover)
+  verification: { google: 'OBHYyzs2CNuar6j9cje0wtR8n_qRTsoMTaKrJtiwSEg' },
   title: 'Óticas Brasil | Loja oficial',
   description,
   manifest: '/site.webmanifest',
