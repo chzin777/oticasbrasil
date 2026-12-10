@@ -1143,10 +1143,10 @@ export const registerAdminRoutes = (app, deps) => {
         pool.query(
           `SELECT
             COUNT(*)::int AS total_orders,
-            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled'), 0)::float AS total_revenue,
-            COALESCE(AVG(total) FILTER (WHERE status <> 'canceled'), 0)::float AS avg_ticket,
+            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS total_revenue,
+            COALESCE(AVG(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS avg_ticket,
             COUNT(*) FILTER (WHERE created_at >= NOW() - ($1 || ' days')::interval)::int AS period_orders,
-            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND created_at >= NOW() - ($1 || ' days')::interval), 0)::float AS period_revenue
+            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded' AND created_at >= NOW() - ($1 || ' days')::interval), 0)::float AS period_revenue
            FROM orders`,
           [period],
         ),
@@ -1159,12 +1159,12 @@ export const registerAdminRoutes = (app, deps) => {
              FROM (
                SELECT oi2.product_snapshot->>'category' AS cat, COUNT(*)::int AS cnt
                FROM order_items oi2
-               INNER JOIN orders o2 ON o2.id = oi2.order_id AND o2.status <> 'canceled'
+               INNER JOIN orders o2 ON o2.id = oi2.order_id AND o2.status <> 'canceled' AND o2.payment_status <> 'refunded'
                WHERE oi2.product_snapshot->>'category' IS NOT NULL
                GROUP BY oi2.product_snapshot->>'category'
              ) sub) AS category_mix
            FROM order_items oi
-           INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled'`,
+           INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled' AND o.payment_status <> 'refunded'`,
         ),
         pool.query(
           `SELECT COUNT(*)::int AS total_coupons,
@@ -1182,7 +1182,7 @@ export const registerAdminRoutes = (app, deps) => {
         `SELECT
           DATE(created_at) AS date,
           COUNT(*)::int AS orders,
-          COALESCE(SUM(total) FILTER (WHERE status <> 'canceled'), 0)::float AS revenue
+          COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS revenue
          FROM orders
          WHERE created_at >= NOW() - ($1 || ' days')::interval
          GROUP BY DATE(created_at)
@@ -1199,7 +1199,7 @@ export const registerAdminRoutes = (app, deps) => {
           SUM(oi.quantity * oi.unit_price)::float AS revenue,
           SUM(oi.quantity)::int AS units
          FROM order_items oi
-         INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled'
+         INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled' AND o.payment_status <> 'refunded'
          WHERE o.created_at >= NOW() - ($1 || ' days')::interval
          GROUP BY oi.product_snapshot->>'name', oi.product_snapshot->>'image', oi.product_snapshot->>'brand'
          ORDER BY revenue DESC

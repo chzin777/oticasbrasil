@@ -200,10 +200,10 @@ export const FreeShippingTab: React.FC = () => {
   if (!value) return <Loading />;
   const set = (patch: Partial<typeof value>) => update({ ...value, ...patch });
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <Card title="Frete grátis" subtitle="Mostra na sacola quanto falta para o frete grátis e marca os produtos e o pedido que se enquadram.">
         <Toggle checked={value.enabled} onChange={(enabled) => set({ enabled })} label="Frete grátis ativo" description="Desligado, nada aparece na loja e nenhum pedido ganha frete grátis." />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Field label="Valor mínimo da compra (R$)" hint="Soma dos produtos que participam. 0 = qualquer valor.">
             <input type="number" min={0} step="0.01" value={value.minSubtotal} onChange={(event) => set({ minSubtotal: Number(event.target.value) || 0 })} className={inputCls} />
           </Field>
@@ -212,12 +212,14 @@ export const FreeShippingTab: React.FC = () => {
           </Field>
         </div>
       </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card title="Onde vale" subtitle="Produtos, marcas e categorias que participam.">
         <ScopeEditor scope={value.include} onChange={(include) => set({ include })} products={products} emptyHint="Nada escolhido: todos os produtos participam." />
       </Card>
       <Card title="Onde não vale" subtitle="Exceções: estes produtos não contam para o frete grátis, mesmo que estejam em uma marca ou categoria que participa.">
         <ScopeEditor scope={value.exclude} onChange={(exclude) => set({ exclude })} products={products} emptyHint="Sem exceções." />
       </Card>
+      </div>
       <Card title="Estados atendidos" subtitle="Nenhum marcado: vale para todo o Brasil.">
         <div className="flex flex-wrap gap-1.5">
           {UFS.map((uf) => {
@@ -267,7 +269,7 @@ export const FlashOffersTab: React.FC = () => {
     }, ...value]);
   };
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <Card
         title="Ofertas relâmpago"
         subtitle="Preço especial por tempo limitado, com contador na loja. Se um produto estiver em mais de uma oferta, vale a primeira da lista."
@@ -296,7 +298,7 @@ export const FlashOffersTab: React.FC = () => {
                 <Toggle checked={offer.active} onChange={(active) => setOffer(offer.id, { active })} label="Ativa" />
                 <Toggle checked={offer.showOnHome} onChange={(showOnHome) => setOffer(offer.id, { showOnHome })} label="Mostrar na home" description="Faixa com contador no topo da home." />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Field label="Começa em">
                   <input type="datetime-local" value={toLocalInput(offer.startsAt)} onChange={(event) => setOffer(offer.id, { startsAt: fromLocalInput(event.target.value) })} className={inputCls} />
                 </Field>
@@ -343,7 +345,7 @@ export const KitsTab: React.FC = () => {
   const setKit = (id: string, patch: Partial<ProductKit>) => update(value.map((kit) => (kit.id === id ? { ...kit, ...patch } : kit)));
   const add = () => update([{ id: newId(), name: 'Compre junto', active: true, items: [], discountType: 'percentage', discountValue: 10 }, ...value]);
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <Card
         title="Kits (compre junto)"
         subtitle="Aparecem na página de cada produto do kit. O desconto vale quando todos os produtos estão na sacola."
