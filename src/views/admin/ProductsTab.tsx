@@ -943,6 +943,7 @@ export const ProductsTab: React.FC = () => {
       (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.includes(q)) &&
       (subcategory === 'all' || (p.subcategory?.trim() ?? '') === subcategory) &&
       (brand === 'all' || (p.brand?.trim() ?? '') === brand) &&
+      (storeFilter === 'all' || Boolean(p.stockByStore?.some((s) => s.store === storeFilter))) &&
       (stockFilter === 'all' || (stockFilter === 'in' ? stockOf(p) > 0 : stockOf(p) <= 0)) &&
       (statusFilter === 'all' || (statusFilter === 'active' ? p.active === true : p.active !== true)) &&
       (costMinN == null || (p.cost ?? 0) >= costMinN) &&
