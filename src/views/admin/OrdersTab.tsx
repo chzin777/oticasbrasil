@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
-import { inputCls, Pagination } from './ui';
+import { Pagination } from './ui';
 
 interface OrderRecord {
   id: string;
@@ -28,56 +29,193 @@ interface OrderRecord {
   phone: string | null;
   items: Array<{
     productId: string;
-    product: { name?: string; image?: string };
+    product: { name?: string; image?: string; selectedOptions?: { color?: string; size?: string } };
     quantity: number;
     unitPrice: string;
   }>;
 }
 
+/* ---------- Textos e estilos ---------- */
+
 const currency = (value: string | number) =>
   Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
-const statusLabel: Record<string, string> = {
-  awaiting_payment: 'Aguardando pagamento',
-  payment_confirmed: 'Pagamento confirmado',
-  processing: 'Em preparação',
-  shipped: 'Enviado',
-  completed: 'Concluído',
-  canceled: 'Cancelado',
+const STATUS: Record<string, { label: string; dot: string; pill: string; icon: string }> = {
+  awaiting_payment: { label: 'Aguardando pagamento', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'hourglass_top' },
+  payment_confirmed: { label: 'Pagamento confirmado', dot: 'bg-sky-500', pill: 'bg-sky-50 text-sky-800 ring-sky-200', icon: 'verified' },
+  processing: { label: 'Em preparação', dot: 'bg-indigo-500', pill: 'bg-indigo-50 text-indigo-800 ring-indigo-200', icon: 'inventory_2' },
+  shipped: { label: 'Enviado', dot: 'bg-violet-500', pill: 'bg-violet-50 text-violet-800 ring-violet-200', icon: 'local_shipping' },
+  completed: { label: 'Concluído', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-800 ring-emerald-200', icon: 'task_alt' },
+  canceled: { label: 'Cancelado', dot: 'bg-slate-400', pill: 'bg-slate-100 text-slate-600 ring-slate-200', icon: 'block' },
 };
 
-const paymentLabel: Record<string, string> = {
-  demo_unpaid: 'Demonstrativo (não cobrado)',
-  pending: 'Aguardando pagamento',
-  partially_paid: 'Pago parcialmente',
-  paid: 'Pago',
-  overdue: 'Vencido',
-  refunded: 'Reembolsado',
-  refund_pending: 'Devolver ao cliente (estorno não feito)',
-  canceled: 'Cobrança cancelada',
+const PAYMENT: Record<string, { label: string; tone: string }> = {
+  demo_unpaid: { label: 'Demonstrativo (não cobrado)', tone: 'text-slate-500' },
+  pending: { label: 'Aguardando pagamento', tone: 'text-amber-700' },
+  partially_paid: { label: 'Pago parcialmente', tone: 'text-amber-700' },
+  paid: { label: 'Pago', tone: 'text-emerald-700' },
+  overdue: { label: 'Vencido', tone: 'text-red-700' },
+  refunded: { label: 'Reembolsado', tone: 'text-slate-500' },
+  refund_pending: { label: 'Devolver ao cliente (estorno não feito)', tone: 'text-red-700' },
+  canceled: { label: 'Cobrança cancelada', tone: 'text-slate-500' },
 };
 
-const statusStyle: Record<string, string> = {
-  awaiting_payment: 'bg-amber-50 text-amber-800',
-  payment_confirmed: 'bg-sky-50 text-sky-800',
-  processing: 'bg-indigo-50 text-indigo-800',
-  shipped: 'bg-violet-50 text-violet-800',
-  completed: 'bg-emerald-50 text-emerald-800',
-  canceled: 'bg-red-50 text-red-700',
+const METHOD: Record<string, { label: string; icon: string }> = {
+  pix: { label: 'Pix', icon: 'qr_code_2' },
+  card: { label: 'Cartão', icon: 'credit_card' },
+  boleto: { label: 'Boleto', icon: 'barcode' },
 };
 
-/* Loja de retirada escolhida no checkout (gravada junto do endereço do pedido) */
-const pickupStoreOf = (order: { address: Record<string, string> }) =>
+const SHIPPING_NAMES: Record<string, string> = { pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' };
+
+const statusOptions = Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }));
+const paymentOptions = Object.entries(PAYMENT).map(([value, p]) => ({ value, label: p.label }));
+
+/* Etapas do pedido (para o andamento e o botão "próximo passo") */
+const FLOW = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed'];
+
+const TABS: { key: string; label: string; match: (o: OrderRecord) => boolean }[] = [
+  { key: 'all', label: 'Todos', match: () => true },
+  { key: 'pay', label: 'A pagar', match: (o) => o.status === 'awaiting_payment' },
+  { key: 'prepare', label: 'Para preparar', match: (o) => ['payment_confirmed', 'processing'].includes(o.status) },
+  { key: 'shipped', label: 'Enviados', match: (o) => o.status === 'shipped' },
+  { key: 'done', label: 'Concluídos', match: (o) => o.status === 'completed' },
+  { key: 'canceled', label: 'Cancelados', match: (o) => o.status === 'canceled' },
+];
+
+const pickupStoreOf = (order: OrderRecord) =>
   (order.address as unknown as { pickupStore?: { label?: string; address?: string } } | null)?.pickupStore;
+const isPickup = (order: OrderRecord) => order.delivery_method === 'boutique';
+const deliveryLabel = (order: OrderRecord) => {
+  if (isPickup(order)) return pickupStoreOf(order)?.label ? `Retirada · ${pickupStoreOf(order)?.label}` : 'Retirada na loja';
+  const service = order.shipping_service ? SHIPPING_NAMES[order.shipping_service] || order.shipping_service : '';
+  return service ? `Correios · ${service}` : 'Entrega';
+};
 
-const statusOptions = Object.entries(statusLabel).map(([value, label]) => ({ value, label }));
-const paymentOptions = Object.entries(paymentLabel).map(([value, label]) => ({ value, label }));
+/* Próximo passo sugerido para a equipe */
+const nextStep = (order: OrderRecord): { status: string; label: string; icon: string } | null => {
+  switch (order.status) {
+    case 'payment_confirmed': return { status: 'processing', label: 'Iniciar preparação', icon: 'inventory_2' };
+    case 'processing': return isPickup(order)
+      ? { status: 'shipped', label: 'Pronto para retirada', icon: 'storefront' }
+      : { status: 'shipped', label: 'Marcar como enviado', icon: 'local_shipping' };
+    case 'shipped': return { status: 'completed', label: isPickup(order) ? 'Cliente retirou' : 'Marcar como entregue', icon: 'task_alt' };
+    default: return null;
+  }
+};
 
-const OrderControls: React.FC<{ order: OrderRecord; onChanged: () => Promise<void> }> = ({ order, onChanged }) => {
+const StatusPill: React.FC<{ status: string }> = ({ status }) => {
+  const s = STATUS[status] || { label: status, pill: 'bg-slate-100 text-slate-600 ring-slate-200', dot: 'bg-slate-400' };
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${s.pill}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+      {s.label}
+    </span>
+  );
+};
+
+const Thumbs: React.FC<{ items: OrderRecord['items'] }> = ({ items }) => (
+  <div className="flex items-center">
+    {items.slice(0, 3).map((item, index) => (
+      <span
+        key={`${item.productId}-${index}`}
+        className="-ml-2 first:ml-0 flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-[#f4f6f9] shadow-sm"
+        style={{ zIndex: 3 - index }}
+      >
+        {item.product.image
+          ? <img src={item.product.image} alt="" className="max-h-full max-w-full object-contain p-0.5" />
+          : <span className="material-symbols-outlined text-[18px] text-[#b4bccb]">eyeglasses</span>}
+      </span>
+    ))}
+    {items.length > 3 && (
+      <span className="-ml-2 flex h-10 w-10 items-center justify-center rounded-xl border-2 border-white bg-[#eef1fc] text-[11px] font-bold text-[#4156b8]">
+        +{items.length - 3}
+      </span>
+    )}
+  </div>
+);
+
+/* ---------- Painel do pedido ---------- */
+
+const Section: React.FC<{ title: string; icon: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, icon, children, action }) => (
+  <section className="rounded-2xl border border-[#e9edf3] bg-white p-4">
+    <header className="mb-3 flex items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#0b1736]">
+        <span className="material-symbols-outlined text-[18px] text-[#4156b8]">{icon}</span>
+        {title}
+      </h3>
+      {action}
+    </header>
+    {children}
+  </section>
+);
+
+const Progress: React.FC<{ order: OrderRecord }> = ({ order }) => {
+  if (order.status === 'canceled') {
+    return (
+      <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <span className="material-symbols-outlined text-[20px]">block</span>
+        Pedido cancelado{order.payment_status === 'refunded' ? ' e valor reembolsado' : ''}.
+      </div>
+    );
+  }
+  const current = FLOW.indexOf(order.status);
+  const labels = ['Pedido', 'Pago', 'Preparação', isPickup(order) ? 'Pronto' : 'Enviado', isPickup(order) ? 'Retirado' : 'Entregue'];
+  return (
+    <ol className="flex items-start">
+      {FLOW.map((step, index) => {
+        const done = index <= current;
+        return (
+          <li key={step} className="relative flex flex-1 flex-col items-center gap-1.5">
+            {index > 0 && (
+              <span className={`absolute right-1/2 top-[13px] h-0.5 w-full ${index <= current ? 'bg-[#4156b8]' : 'bg-[#e5e8ef]'}`} />
+            )}
+            <span
+              className={`relative z-[1] flex h-7 w-7 items-center justify-center rounded-full border-2 ${
+                done ? 'border-[#4156b8] bg-[#4156b8] text-white' : 'border-[#dfe3ea] bg-white text-[#b4bccb]'
+              } ${index === current ? 'ring-4 ring-[#4156b8]/15' : ''}`}
+            >
+              <span className="material-symbols-outlined text-[15px]">{done ? 'check' : STATUS[step].icon}</span>
+            </span>
+            <span className={`text-center text-[11px] ${index === current ? 'font-bold text-[#0b1736]' : done ? 'text-[#4a5671]' : 'text-[#a3abbd]'}`}>
+              {labels[index]}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged: () => Promise<void> }> = ({ order, onClose, onChanged }) => {
   const toast = useToast();
-  const [tracking, setTracking] = useState(order.tracking_code ?? '');
-  const [pendingCancel, setPendingCancel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingCancel, setPendingCancel] = useState(false);
+  const [tracking, setTracking] = useState(order.tracking_code ?? '');
+  const [trackingState, setTrackingState] = useState<SaveState>('idle');
+  const [mounted, setMounted] = useState(false);
+  const savedTracking = useRef(order.tracking_code ?? '');
+
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setTracking(order.tracking_code ?? '');
+    savedTracking.current = order.tracking_code ?? '';
+    setTrackingState('idle');
+  }, [order.id, order.tracking_code]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !pendingCancel) onClose(); };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [onClose, pendingCancel]);
 
   const update = async (body: Record<string, string>, success: string) => {
     setBusy(true);
@@ -85,8 +223,10 @@ const OrderControls: React.FC<{ order: OrderRecord; onChanged: () => Promise<voi
       await adminRequest(`/api/admin/orders/${order.id}`, { method: 'PATCH', body });
       toast.success(success);
       await onChanged();
+      return true;
     } catch (error) {
       toast.error('Não foi possível atualizar o pedido', errorMessage(error));
+      return false;
     } finally {
       setBusy(false);
       setPendingCancel(false);
@@ -96,52 +236,269 @@ const OrderControls: React.FC<{ order: OrderRecord; onChanged: () => Promise<voi
   const changeStatus = (status: string) => {
     if (status === order.status) return;
     if (status === 'canceled') setPendingCancel(true);
-    else void update({ status }, 'Situação do pedido atualizada');
+    else void update({ status }, `Pedido: ${STATUS[status]?.label.toLowerCase() || status}`);
   };
 
-  return (
-    <div className="mt-4 grid gap-3 border-t border-[#eef0f4] pt-4 sm:grid-cols-3">
-      <div>
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Situação</p>
-        <CustomSelect value={order.status} options={statusOptions} onChange={changeStatus} aria-label="Situação do pedido" />
-      </div>
-      <div>
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Pagamento</p>
-        <CustomSelect
-          value={order.payment_status}
-          options={paymentOptions}
-          onChange={(value) => value !== order.payment_status && void update({ paymentStatus: value }, 'Pagamento atualizado')}
-          aria-label="Situação do pagamento"
-        />
-      </div>
-      <div>
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Código de rastreio</p>
-        <div className="flex gap-2">
-          <input
-            className={inputCls}
-            maxLength={60}
-            value={tracking}
-            onChange={(e) => setTracking(e.target.value)}
-            placeholder="Ex.: BR123456789"
-            aria-label="Código de rastreio"
-          />
-          <button
-            type="button"
-            disabled={busy || tracking.trim() === (order.tracking_code ?? '')}
-            onClick={() => void update({ trackingCode: tracking }, 'Rastreio salvo')}
-            className="shrink-0 rounded-xl border border-[#dfe4ec] px-3 text-sm font-bold text-[#4156b8] transition hover:cursor-pointer hover:bg-[#f5f6ff] disabled:cursor-not-allowed disabled:opacity-50"
+  /* Rastreio salva sozinho ao sair do campo ou apertar Enter */
+  const saveTracking = async () => {
+    const value = tracking.trim();
+    if (value === savedTracking.current) return;
+    setTrackingState('saving');
+    try {
+      await adminRequest(`/api/admin/orders/${order.id}`, { method: 'PATCH', body: { trackingCode: value } });
+      savedTracking.current = value;
+      setTrackingState('saved');
+      void onChanged();
+    } catch (error) {
+      setTrackingState('error');
+      toast.error('Não foi possível salvar o rastreio', errorMessage(error));
+    }
+  };
+
+  const step = nextStep(order);
+  const subtotal = Number(order.subtotal);
+  const discount = Number(order.discount || 0);
+  const shippingCost = Number(order.shipping_cost || 0);
+  const total = Number(order.total);
+  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost - total) * 100) / 100);
+  const phone = (order.phone || '').replace(/\D/g, '');
+  const method = METHOD[order.payment_method] || { label: order.payment_method, icon: 'payments' };
+  const payment = PAYMENT[order.payment_status] || { label: order.payment_status, tone: 'text-slate-600' };
+  const pickup = pickupStoreOf(order);
+  const address = order.address || {};
+  const needsTracking = step?.status === 'shipped' && !isPickup(order);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[55] flex justify-end">
+      <div className="absolute inset-0 bg-[#061748]/30 backdrop-blur-[2px] animate-[fadeIn_.15s_ease-out]" onClick={onClose} />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Pedido #${shortId(order.id)}`}
+        className="relative flex h-full w-full max-w-[560px] flex-col bg-[#f6f7fb] shadow-2xl animate-[slideIn_.2s_ease-out]"
+      >
+        <style>{'@keyframes slideIn{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}'}</style>
+
+        {/* Cabeçalho */}
+        <header className="border-b border-[#e9edf3] bg-white px-6 pb-5 pt-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-[#8a93a8]">
+                {new Date(order.created_at).toLocaleString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </p>
+              <h2 className="mt-0.5 flex flex-wrap items-center gap-2.5 text-xl font-black tracking-tight text-[#0b1736]">
+                Pedido #{shortId(order.id)}
+                <StatusPill status={order.status} />
+              </h2>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#6b7280] hover:bg-[#f2f4f6] cursor-pointer">
+              <span className="material-symbols-outlined text-[22px]">close</span>
+            </button>
+          </div>
+          <div className="mt-5">
+            <Progress order={order} />
+          </div>
+        </header>
+
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-5">
+          {order.payment_status === 'refund_pending' && (
+            <div className="flex gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <span className="material-symbols-outlined text-[20px]">currency_exchange</span>
+              <p><strong>Devolver o valor ao cliente.</strong> O estorno automático não foi feito; depois de devolver, mude o pagamento para "Reembolsado".</p>
+            </div>
+          )}
+
+          {/* Ações */}
+          {order.status !== 'canceled' && order.status !== 'completed' && (
+            <Section title="Próximo passo" icon="bolt">
+              {needsTracking && (
+                <TrackingField
+                  value={tracking}
+                  state={trackingState}
+                  onChange={(value) => { setTracking(value); setTrackingState('idle'); }}
+                  onSave={() => void saveTracking()}
+                  className="mb-3"
+                />
+              )}
+              {step ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void update({ status: step.status }, `Pedido: ${STATUS[step.status].label.toLowerCase()}`)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4156b8] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#3344a0] disabled:opacity-60 cursor-pointer"
+                >
+                  {busy
+                    ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    : <span className="material-symbols-outlined text-[18px]">{step.icon}</span>}
+                  {step.label}
+                </button>
+              ) : (
+                <p className="flex items-center gap-2 text-sm text-[#4a5671]">
+                  <span className="material-symbols-outlined text-[18px] text-amber-600">hourglass_top</span>
+                  Esperando o cliente pagar. O pedido avança sozinho quando o pagamento é confirmado.
+                </p>
+              )}
+            </Section>
+          )}
+
+          {/* Cliente */}
+          <Section title="Cliente" icon="person">
+            <p className="font-semibold text-[#0b1736] break-words">{order.name}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <a href={`mailto:${order.email}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e1e6f0] px-3 py-1.5 text-xs text-[#4a5671] hover:border-[#4156b8] hover:text-[#4156b8]">
+                <span className="material-symbols-outlined text-[15px]">mail</span>
+                <span className="truncate">{order.email}</span>
+              </a>
+              {phone && (
+                <a
+                  href={`https://wa.me/${phone.length <= 11 ? `55${phone}` : phone}?text=${encodeURIComponent(`Olá, ${order.name.split(' ')[0]}! Aqui é da Óticas Brasil, sobre o seu pedido #${shortId(order.id)}.`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#e1e6f0] px-3 py-1.5 text-xs text-[#4a5671] hover:border-emerald-500 hover:text-emerald-700"
+                >
+                  <span className="material-symbols-outlined text-[15px]">chat</span>
+                  {order.phone}
+                </a>
+              )}
+            </div>
+          </Section>
+
+          {/* Itens e valores */}
+          <Section title={`Itens (${order.items.reduce((sum, item) => sum + item.quantity, 0)})`} icon="shopping_bag">
+            <ul className="divide-y divide-[#f1f3f8]">
+              {order.items.map((item, index) => {
+                const options = item.product.selectedOptions || {};
+                const variant = [options.color, options.size && options.size !== 'N/A' ? `Calibre ${options.size}` : ''].filter(Boolean).join(' · ');
+                return (
+                  <li key={`${item.productId}-${index}`} className="flex items-center gap-3 py-3 first:pt-0">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#eef1f6] bg-[#f8f9fc]">
+                      {item.product.image
+                        ? <img src={item.product.image} alt="" className="max-h-full max-w-full object-contain p-1" />
+                        : <span className="material-symbols-outlined text-[22px] text-[#c3c9d6]">eyeglasses</span>}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <a href={`/produto/${encodeURIComponent(item.productId)}`} target="_blank" rel="noreferrer" className="block text-[13px] font-semibold text-[#0b1736] hover:underline break-words">
+                        {item.product.name || item.productId}
+                      </a>
+                      <p className="text-[11px] text-[#8a93a8]">{[variant, `${item.quantity} × ${currency(item.unitPrice)}`].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-[#0b1736]">{currency(Number(item.unitPrice) * item.quantity)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <dl className="mt-3 space-y-1.5 border-t border-[#f1f3f8] pt-3 text-[13px]">
+              <div className="flex justify-between"><dt className="text-[#4a5671]">Produtos</dt><dd className="tabular-nums text-[#0b1736]">{currency(subtotal)}</dd></div>
+              {discount > 0 && (
+                <div className="flex justify-between"><dt className="text-[#4a5671]">Desconto{order.coupon_code ? ` (${order.coupon_code})` : ''}</dt><dd className="tabular-nums text-emerald-700">− {currency(discount)}</dd></div>
+              )}
+              {pixDiscount > 0 && (
+                <div className="flex justify-between"><dt className="text-[#4a5671]">Desconto no Pix</dt><dd className="tabular-nums text-emerald-700">− {currency(pixDiscount)}</dd></div>
+              )}
+              {!isPickup(order) && (
+                <div className="flex justify-between">
+                  <dt className="text-[#4a5671]">Frete{order.shipping_service ? ` ${SHIPPING_NAMES[order.shipping_service] || order.shipping_service}` : ''}</dt>
+                  <dd className={`tabular-nums ${shippingCost > 0 ? 'text-[#0b1736]' : 'text-emerald-700'}`}>{shippingCost > 0 ? currency(shippingCost) : 'Grátis'}</dd>
+                </div>
+              )}
+              <div className="flex justify-between pt-1.5 text-base font-black"><dt className="text-[#0b1736]">Total</dt><dd className="tabular-nums text-[#0b1736]">{currency(total)}</dd></div>
+            </dl>
+          </Section>
+
+          {/* Pagamento */}
+          <Section
+            title="Pagamento"
+            icon={method.icon}
+            action={order.payment_url ? (
+              <a href={order.payment_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-[#4156b8] hover:underline">
+                Ver no Asaas
+                <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+              </a>
+            ) : undefined}
           >
-            Salvar
-          </button>
+            <p className="text-[13px] text-[#4a5671]">
+              {method.label}{(order.installments || 1) > 1 ? ` em ${order.installments}x` : order.payment_method === 'card' ? ' à vista' : ''}
+              {' · '}<span className={`font-semibold ${payment.tone}`}>{payment.label}</span>
+            </p>
+          </Section>
+
+          {/* Entrega */}
+          <Section title={isPickup(order) ? 'Retirada na loja' : 'Entrega'} icon={isPickup(order) ? 'storefront' : 'local_shipping'}>
+            {isPickup(order) ? (
+              <div className="text-[13px]">
+                <p className="font-semibold text-[#0b1736]">{pickup?.label || 'Loja escolhida'}</p>
+                {pickup?.address && <p className="mt-0.5 text-[#4a5671] break-words">{pickup.address}</p>}
+              </div>
+            ) : (
+              <>
+                <div className="text-[13px] text-[#4a5671] break-words">
+                  <p className="text-[#0b1736]">{[address.street, address.number].filter(Boolean).join(', ')}{address.complement ? ` - ${address.complement}` : ''}</p>
+                  <p>{[address.neighborhood, [address.city, address.state].filter(Boolean).join('/')].filter(Boolean).join(' · ')}</p>
+                  {address.cep && <p>CEP {address.cep}</p>}
+                </div>
+                {!needsTracking && (
+                  <TrackingField
+                    value={tracking}
+                    state={trackingState}
+                    onChange={(value) => { setTracking(value); setTrackingState('idle'); }}
+                    onSave={() => void saveTracking()}
+                    className="mt-4"
+                  />
+                )}
+              </>
+            )}
+          </Section>
+
+          {/* Ajustes manuais */}
+          <Section title="Ajustes manuais" icon="tune">
+            <p className="mb-3 text-xs text-[#8a93a8]">As mudanças valem na hora. Use quando precisar corrigir algo fora do fluxo normal.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#8a93a8]">Situação do pedido</span>
+                <CustomSelect value={order.status} options={statusOptions} onChange={changeStatus} aria-label="Situação do pedido" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#8a93a8]">Situação do pagamento</span>
+                <CustomSelect
+                  value={order.payment_status}
+                  options={paymentOptions}
+                  onChange={(value) => value !== order.payment_status && void update({ paymentStatus: value }, 'Pagamento atualizado')}
+                  aria-label="Situação do pagamento"
+                />
+              </label>
+            </div>
+          </Section>
         </div>
-      </div>
+
+        {/* Rodapé */}
+        {order.status !== 'canceled' && (
+          <footer className="flex items-center justify-between gap-3 border-t border-[#e9edf3] bg-white px-6 py-3.5">
+            <a href={`/comprovante/${order.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#4a5671] hover:text-[#4156b8]">
+              <span className="material-symbols-outlined text-[17px]">receipt_long</span>
+              Comprovante
+            </a>
+            <button
+              type="button"
+              onClick={() => setPendingCancel(true)}
+              disabled={busy}
+              className="flex items-center gap-1.5 rounded-full border border-red-200 px-4 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white disabled:opacity-60 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[16px]">cancel</span>
+              Cancelar pedido
+            </button>
+          </footer>
+        )}
+      </aside>
+
       {pendingCancel && (
         <ConfirmDialog
           title="Cancelar pedido?"
           heading="O pedido será marcado como cancelado"
-          message="Use esta opção quando a compra não for mais seguir. O cliente verá o pedido como cancelado."
+          message="A cobrança em aberto é cancelada e, se já foi pago no cartão ou Pix, o valor é estornado. O cliente verá o pedido como cancelado."
           subjectLabel="Pedido selecionado"
-          subject={`#${order.id.slice(0, 8).toUpperCase()} · ${order.name}`}
+          subject={`#${shortId(order.id)} · ${order.name}`}
           confirmLabel="Cancelar pedido"
           cancelLabel="Voltar"
           icon="cancel"
@@ -151,32 +508,65 @@ const OrderControls: React.FC<{ order: OrderRecord; onChanged: () => Promise<voi
           onClose={() => setPendingCancel(false)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   );
 };
 
-export const OrdersTab: React.FC = () => {
+const TrackingField: React.FC<{ value: string; state: SaveState; onChange: (value: string) => void; onSave: () => void; className?: string }> = ({ value, state, onChange, onSave, className = '' }) => (
+  <label className={`block ${className}`}>
+    <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#8a93a8]">
+      Código de rastreio
+      <span className="flex items-center gap-1 normal-case tracking-normal font-semibold">
+        {state === 'saving' && <><span className="h-3 w-3 animate-spin rounded-full border-2 border-[#4156b8] border-t-transparent" /><span className="text-[#8a93a8]">Salvando...</span></>}
+        {state === 'saved' && <><span className="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span><span className="text-emerald-700">Salvo</span></>}
+        {state === 'error' && <span className="text-red-600">Não salvou</span>}
+      </span>
+    </span>
+    <div className="relative">
+      <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#a3abbd]">qr_code_scanner</span>
+      <input
+        value={value}
+        maxLength={60}
+        onChange={(event) => onChange(event.target.value.toUpperCase())}
+        onBlur={onSave}
+        onKeyDown={(event) => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
+        placeholder="Ex.: AB123456789BR"
+        aria-label="Código de rastreio"
+        className="w-full rounded-xl border border-[#dfe4ec] bg-white py-2.5 pl-10 pr-3 font-mono text-sm tracking-wide text-[#0b1736] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#a3abbd] focus:border-[#4156b8] focus:outline-none focus:ring-2 focus:ring-[#4156b8]/20"
+      />
+    </div>
+    <span className="mt-1 block text-[11px] text-[#a3abbd]">Salva sozinho ao sair do campo ou apertar Enter.</span>
+  </label>
+);
 
+/* ---------- Tela ---------- */
+
+export const OrdersTab: React.FC = () => {
   const toast = useToast();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [tab, setTab] = useState('all');
+  const [query, setQuery] = useState('');
+  const [method, setMethod] = useState('all');
+  const [delivery, setDelivery] = useState('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/admin/orders', { credentials: 'same-origin' });
+      const response = await fetch('/api/admin/orders', { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json() as { orders?: OrderRecord[]; error?: string };
       if (!response.ok || !Array.isArray(result.orders)) {
         throw new Error(result.error || 'Não foi possível carregar os pedidos.');
       }
       setOrders(result.orders);
+      setLoadedAt(new Date());
     } catch (error) {
-      toast.error(
-        'Falha ao carregar pedidos',
-        error instanceof Error ? error.message : 'Tente novamente.',
-      );
+      toast.error('Falha ao carregar pedidos', error instanceof Error ? error.message : 'Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -186,126 +576,242 @@ export const OrdersTab: React.FC = () => {
     void loadOrders();
   }, [loadOrders]);
 
-  const pageCount = Math.max(1, Math.ceil(orders.length / pageSize));
+  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.key, orders.filter(t.match).length])), [orders]);
+  const refundPending = orders.filter((o) => o.payment_status === 'refund_pending').length;
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase().replace(/^#/, '');
+    const digits = term.replace(/\D/g, '');
+    const active = TABS.find((t) => t.key === tab) || TABS[0];
+    return orders.filter((o) => active.match(o)
+      && (method === 'all' || o.payment_method === method)
+      && (delivery === 'all' || (delivery === 'pickup' ? isPickup(o) : !isPickup(o)))
+      && (!term
+        || o.id.toLowerCase().startsWith(term)
+        || o.name.toLowerCase().includes(term)
+        || o.email.toLowerCase().includes(term)
+        || (digits.length >= 4 && (o.phone || '').replace(/\D/g, '').includes(digits))
+        || (o.tracking_code || '').toLowerCase().includes(term)
+        || o.items.some((item) => (item.product.name || '').toLowerCase().includes(term))));
+  }, [orders, tab, query, method, delivery]);
+
+  useEffect(() => { setPage(1); }, [tab, query, method, delivery]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
-  const visibleOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const openOrder = openId ? orders.find((o) => o.id === openId) || null : null;
+  const hasFilters = !!query || method !== 'all' || delivery !== 'all';
 
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-[#142344]">Pedidos</h1>
-          <p className="mt-1 text-sm text-[#7b8495]">Acompanhe pedidos registrados na loja.</p>
+          <p className="mt-1 text-sm text-[#7b8495]">Clique em um pedido para ver os detalhes, avançar a etapa ou informar o rastreio.</p>
         </div>
         <button
           type="button"
           onClick={() => void loadOrders()}
           disabled={loading}
-          className="rounded-xl border border-[#dfe4ec] bg-white px-4 py-2.5 text-sm font-bold text-[#4156b8] transition hover:bg-[#f5f6ff] disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-xl border border-[#dfe4ec] bg-white px-3.5 py-2 text-xs font-bold text-[#4a5671] transition hover:border-[#4156b8] hover:text-[#4156b8] disabled:opacity-60 cursor-pointer"
         >
-          {loading ? 'Atualizando...' : 'Atualizar'}
+          <span className={`material-symbols-outlined text-[17px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
+          {loadedAt ? `Atualizado às ${loadedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Atualizar'}
         </button>
       </header>
 
-      {loading && orders.length === 0 ? (
-        <div className="rounded-2xl border border-[#e7ebf1] bg-white p-8 text-center text-sm text-[#7b8495]">
-          Carregando pedidos...
-        </div>
-      ) : orders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#cfd6e2] bg-white p-10 text-center">
-          <span className="material-symbols-outlined text-4xl text-[#a2acbd]">receipt_long</span>
-          <p className="mt-2 font-bold text-[#142344]">Nenhum pedido registrado</p>
-          <p className="mt-1 text-sm text-[#7b8495]">Os pedidos feitos pela loja aparecerão aqui.</p>
-        </div>
-      ) : (
-        <>
-          <div className="space-y-3">
-            {visibleOrders.map((order) => (
-              <article key={order.id} className="rounded-2xl border border-[#e7ebf1] bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#eef0f4] pb-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7b8495]">
-                      Pedido #{order.id.slice(0, 8).toUpperCase()}
-                    </p>
-                    <h2 className="mt-1 font-bold text-[#142344]">{order.name}</h2>
-                    <p className="text-sm text-[#7b8495]">{order.email}{order.phone ? ` · ${order.phone}` : ''}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${statusStyle[order.status] || 'bg-slate-100 text-slate-700'}`}>
-                      {statusLabel[order.status] || order.status}
-                    </span>
-                    {order.payment_status === 'refund_pending' && (
-                      <span className="ml-1.5 inline-flex rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">
-                        Devolver valor
-                      </span>
-                    )}
-                    <p className="mt-2 text-lg font-black text-[#142344]">{currency(order.total)}</p>
-                    <p className="text-xs text-[#7b8495]">
-                      {new Date(order.created_at).toLocaleString('pt-BR')}
-                    </p>
-                  </div>
-                </div>
+      {refundPending > 0 && (
+        <button
+          type="button"
+          onClick={() => { setTab('all'); setQuery(''); setOpenId(orders.find((o) => o.payment_status === 'refund_pending')?.id || null); }}
+          className="flex w-full items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-800 hover:bg-red-100 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[20px]">currency_exchange</span>
+          <span className="flex-1"><strong>{refundPending} {refundPending === 1 ? 'pedido precisa' : 'pedidos precisam'} de devolução do valor.</strong> O estorno automático não foi feito.</span>
+          <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+        </button>
+      )}
 
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Itens</p>
-                    <ul className="space-y-2">
-                      {order.items.map((item, index) => (
-                        <li key={`${order.id}-${item.productId}-${index}`} className="flex items-center gap-2 text-sm text-[#47536a]">
-                          {item.product.image && (
-                            <img src={item.product.image} alt="" className="h-9 w-9 rounded-lg bg-[#f4f6f9] object-contain" />
-                          )}
-                          <span className="min-w-0 flex-1 truncate">{item.product.name || item.productId} × {item.quantity}</span>
-                          <span className="shrink-0 font-semibold">{currency(Number(item.unitPrice) * item.quantity)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#7b8495]">Entrega e pagamento</p>
-                    <p className="text-sm text-[#47536a]">
-                      {order.delivery_method === 'boutique'
-                        ? `Retirada na loja${pickupStoreOf(order)?.label ? ` · ${pickupStoreOf(order)?.label}` : ''}`
-                        : 'Entrega simulada'}
-                      {' · '}{order.payment_method.toUpperCase()}
-                      {(order.installments || 1) > 1 ? ` em ${order.installments}x` : ''}
-                    </p>
-                    <p className="mt-1 text-xs text-amber-700">
-                      Pagamento: {paymentLabel[order.payment_status] || order.payment_status}
-                      {order.coupon_code ? ` · cupom ${order.coupon_code}` : ''}
-                      {order.shipping_service ? ` · ${({ pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' } as Record<string, string>)[order.shipping_service] || order.shipping_service} ${Number(order.shipping_cost || 0) > 0 ? currency(Number(order.shipping_cost)) : 'grátis'}` : ''}
-                      {order.free_shipping && !order.shipping_service ? ' · frete grátis' : ''}
-                    </p>
-                    {order.payment_url && (
-                      <a href={order.payment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-[#4156b8] hover:underline">
-                        Ver cobrança no Asaas
-                      </a>
-                    )}
-                    {order.delivery_method === 'boutique' && pickupStoreOf(order)?.address && (
-                      <p className="mt-2 text-xs leading-5 text-[#7b8495]">{pickupStoreOf(order)?.address}</p>
-                    )}
-                    {order.address && order.delivery_method !== 'boutique' && (
-                      <p className="mt-2 text-xs leading-5 text-[#7b8495]">
-                        {[order.address.street, order.address.number, order.address.neighborhood, order.address.city, order.address.state]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <OrderControls order={order} onChanged={loadOrders} />
-              </article>
+      <div className="overflow-hidden rounded-2xl border border-[#e7ebf1] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        {/* Abas por situação */}
+        <div className="flex gap-1 overflow-x-auto border-b border-[#eef0f4] px-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setTab(t.key)}
+              className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[13px] font-semibold transition-colors cursor-pointer ${
+                tab === t.key ? 'text-[#0b1736]' : 'text-[#7b8495] hover:text-[#0b1736]'
+              }`}
+            >
+              {t.label}
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${tab === t.key ? 'bg-[#0b1736] text-white' : 'bg-[#f1f3f8] text-[#7b8495]'}`}>
+                {counts[t.key] || 0}
+              </span>
+              {tab === t.key && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#4156b8]" />}
+            </button>
+          ))}
+        </div>
+
+        {/* Busca e filtros */}
+        <div className="flex flex-col gap-2 border-b border-[#eef0f4] p-3 sm:flex-row sm:items-center">
+          <label className="relative flex-1">
+            <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-[#a3abbd]">search</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar por nº do pedido, cliente, e-mail, telefone, produto ou rastreio"
+              className="w-full rounded-xl border border-[#e1e6f0] bg-[#fafbfd] py-2.5 pl-10 pr-3 text-sm text-[#0b1736] placeholder:text-[#a3abbd] focus:border-[#4156b8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4156b8]/15"
+            />
+          </label>
+          <div className="flex gap-2">
+            <div className="w-48">
+              <CustomSelect
+                value={method}
+                onChange={setMethod}
+                aria-label="Forma de pagamento"
+                options={[{ value: 'all', label: 'Todos os pagamentos' }, { value: 'pix', label: 'Pix' }, { value: 'card', label: 'Cartão' }, { value: 'boleto', label: 'Boleto' }]}
+              />
+            </div>
+            <div className="w-48">
+              <CustomSelect
+                value={delivery}
+                onChange={setDelivery}
+                aria-label="Entrega"
+                options={[{ value: 'all', label: 'Todas as entregas' }, { value: 'ship', label: 'Correios' }, { value: 'pickup', label: 'Retirada na loja' }]}
+              />
+            </div>
+          </div>
+        </div>
+
+        {loading && orders.length === 0 ? (
+          <div className="divide-y divide-[#f1f3f8]">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex animate-pulse items-center gap-4 px-5 py-4">
+                <div className="h-10 w-24 rounded-lg bg-[#f1f3f8]" />
+                <div className="h-10 flex-1 rounded-lg bg-[#f1f3f8]" />
+                <div className="h-6 w-28 rounded-full bg-[#f1f3f8]" />
+              </div>
             ))}
           </div>
-          <Pagination
-            page={currentPage}
-            pageSize={pageSize}
-            total={orders.length}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-          />
-        </>
-      )}
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center px-6 py-14 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f3f5f9]">
+              <span className="material-symbols-outlined text-[24px] text-[#a3abbd]">{orders.length ? 'search_off' : 'receipt_long'}</span>
+            </span>
+            <p className="mt-3 font-bold text-[#142344]">{orders.length ? 'Nenhum pedido encontrado' : 'Nenhum pedido ainda'}</p>
+            <p className="mt-1 text-sm text-[#7b8495]">{orders.length ? 'Mude a aba ou os filtros.' : 'Os pedidos feitos na loja aparecem aqui.'}</p>
+            {hasFilters && (
+              <button type="button" onClick={() => { setQuery(''); setMethod('all'); setDelivery('all'); }} className="mt-4 text-sm font-bold text-[#4156b8] hover:underline cursor-pointer">
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Tabela (computador) */}
+            <table className="hidden w-full text-[13px] lg:table">
+              <thead>
+                <tr className="border-b border-[#eef0f4] bg-[#fafbfd] text-left text-[11px] font-semibold uppercase tracking-wider text-[#8a93a8]">
+                  <th className="px-5 py-2.5 font-semibold">Pedido</th>
+                  <th className="px-3 py-2.5 font-semibold">Cliente</th>
+                  <th className="px-3 py-2.5 font-semibold">Itens</th>
+                  <th className="px-3 py-2.5 font-semibold">Pagamento</th>
+                  <th className="px-3 py-2.5 font-semibold">Entrega</th>
+                  <th className="px-3 py-2.5 font-semibold">Situação</th>
+                  <th className="px-5 py-2.5 text-right font-semibold">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f3f8]">
+                {visible.map((order) => {
+                  const m = METHOD[order.payment_method] || { label: order.payment_method, icon: 'payments' };
+                  const p = PAYMENT[order.payment_status] || { label: order.payment_status, tone: 'text-slate-500' };
+                  return (
+                    <tr
+                      key={order.id}
+                      onClick={() => setOpenId(order.id)}
+                      className={`group cursor-pointer transition-colors hover:bg-[#f8f9fd] ${openId === order.id ? 'bg-[#f3f5fd]' : ''}`}
+                    >
+                      <td className="px-5 py-3.5">
+                        <span className="block font-mono text-xs font-bold text-[#0b1736] group-hover:text-[#4156b8]">#{shortId(order.id)}</span>
+                        <span className="block text-[11px] text-[#8a93a8]">
+                          {new Date(order.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </td>
+                      <td className="max-w-[220px] px-3 py-3.5">
+                        <span className="block truncate font-semibold text-[#0b1736]">{order.name}</span>
+                        <span className="block truncate text-[11px] text-[#8a93a8]">{order.email}</span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <Thumbs items={order.items} />
+                          <span className="text-[11px] text-[#8a93a8]">{order.items.reduce((s, i) => s + i.quantity, 0)} {order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? 'item' : 'itens'}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span className="flex items-center gap-1.5 text-[#0b1736]">
+                          <span className="material-symbols-outlined text-[16px] text-[#8a93a8]">{m.icon}</span>
+                          {m.label}{(order.installments || 1) > 1 ? ` ${order.installments}x` : ''}
+                        </span>
+                        <span className={`block text-[11px] font-semibold ${p.tone}`}>{p.label}</span>
+                      </td>
+                      <td className="max-w-[180px] px-3 py-3.5">
+                        <span className="block truncate text-[#4a5671]">{deliveryLabel(order)}</span>
+                        {order.tracking_code && <span className="block font-mono text-[11px] text-[#8a93a8]">{order.tracking_code}</span>}
+                      </td>
+                      <td className="px-3 py-3.5"><StatusPill status={order.status} /></td>
+                      <td className="px-5 py-3.5 text-right">
+                        <span className="font-bold tabular-nums text-[#0b1736]">{currency(order.total)}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {/* Cartões (celular e telas menores) */}
+            <ul className="divide-y divide-[#f1f3f8] lg:hidden">
+              {visible.map((order) => {
+                const p = PAYMENT[order.payment_status] || { label: order.payment_status, tone: 'text-slate-500' };
+                return (
+                  <li key={order.id}>
+                    <button type="button" onClick={() => setOpenId(order.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#f8f9fd] cursor-pointer">
+                      <Thumbs items={order.items.slice(0, 1)} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[13px] font-semibold text-[#0b1736]">{order.name}</span>
+                          <span className="shrink-0 text-[13px] font-bold tabular-nums text-[#0b1736]">{currency(order.total)}</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-[#8a93a8]">
+                          #{shortId(order.id)} · {new Date(order.created_at).toLocaleDateString('pt-BR')} · <span className={p.tone}>{p.label}</span>
+                        </p>
+                        <div className="mt-1.5"><StatusPill status={order.status} /></div>
+                      </div>
+                      <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">chevron_right</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="px-4 pb-3">
+              <Pagination
+                page={currentPage}
+                pageSize={pageSize}
+                total={filtered.length}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {openOrder && <OrderDrawer order={openOrder} onClose={() => setOpenId(null)} onChanged={loadOrders} />}
     </section>
   );
 };
