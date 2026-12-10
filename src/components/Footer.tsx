@@ -182,6 +182,11 @@ export const Footer: React.FC<FooterProps> = ({
                   </Link>
                 </li>
                 <li>
+                  <Link href="/descubra-seu-oculos" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
+                    Descubra seu óculos
+                  </Link>
+                </li>
+                <li>
                   <Link href="/politica-de-privacidade" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Política de Privacidade
                   </Link>

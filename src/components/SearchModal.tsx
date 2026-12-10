@@ -2,6 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 
+// Busca sem acento/maiúscula, também por marca e código; a lista é limitada na tela para não travar com o catálogo inteiro
+const normalize = (value?: string) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const searchCatalog = (query: string) => {
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  return CATALOG_PRODUCTS.filter((p) => {
+    if (p.active !== true) return false;
+    const haystack = normalize([p.name, p.brand, p.id, p.material, p.shape, p.colorName].join(' '));
+    return terms.every((term) => haystack.includes(term));
+  });
+};
+
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -19,16 +30,25 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  // Registra a busca (termo e quantos resultados) depois que a pessoa para de digitar: alimenta o relatório do painel
+  useEffect(() => {
+    const term = query.trim();
+    if (!isOpen || term.length < 2) return;
+    const timer = window.setTimeout(() => {
+      const results = searchCatalog(term).length;
+      void fetch('/api/store/searches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: term, results }),
+        keepalive: true,
+      }).catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, query]);
+
   if (!isOpen) return null;
 
-  // Busca sem acento/maiúscula, também por marca e código; limita a lista para não travar com o catálogo inteiro
-  const normalize = (value?: string) => (value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
-  const filtered = CATALOG_PRODUCTS.filter((p) => {
-    if (p.active !== true) return false;
-    const haystack = normalize([p.name, p.brand, p.id, p.material, p.shape, p.colorName].join(' '));
-    return terms.every((term) => haystack.includes(term));
-  }).slice(0, 50);
+  const filtered = searchCatalog(query).slice(0, 50);
   const describe = (p: EyewearProduct) => [p.brand, p.material, p.shape]
     .filter((v) => v && v.toUpperCase() !== 'N/A').join(' • ');
 

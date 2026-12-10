@@ -20,6 +20,7 @@ export type SiteRouteName =
   | 'login'
   | 'checkout'
   | 'compare'
+  | 'quiz'
   | 'notFound';
 
 // O estado da loja (carrinho, conta, modais) vive no layout; cada rota do Next só escolhe o que exibir.

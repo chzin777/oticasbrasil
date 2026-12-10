@@ -11,6 +11,7 @@ import { useCartPromotions } from './components/CartPromotions';
 import { EMPTY_SHIPPING, type ShippingState } from './components/ShippingOptions';
 import { useParams, usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
+import { QuizPage } from './views/QuizPage';
 import { SiteRoutesContext } from './siteRoutes';
 import { Header } from './components/Header';
 import { HomePage } from './views/HomePage';
@@ -85,6 +86,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   // Sem estas, a página caía como 'home' e a navbar ficava escondida (ela só some na home)
   if (pathname === '/comparar') return 'compare';
   if (pathname === '/rayban-meta') return 'raybanMeta';
+  if (pathname === '/descubra-seu-oculos') return 'quiz';
   return 'home';
 };
 
@@ -489,6 +491,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       case 'lenses': path = '/lentes-de-grau'; break;
       case 'allProducts': path = '/todos-os-produtos'; break;
       case 'about': path = '/quem-somos'; break;
+      case 'quiz': path = '/descubra-seu-oculos'; break;
       case 'checkout': path = '/checkout'; break;
       case 'taxas': path = '/taxas'; break;
       case 'privacy': path = '/politica-de-privacidade'; break;
@@ -1028,6 +1031,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             )
           ),
 
+          quiz: <QuizPage onSelectProductForCheckout={handleGoToCheckoutWithProduct} />,
           compare: (
             <ComparePage
               onBuy={(product) => handleGoToCheckoutWithProduct(product)}

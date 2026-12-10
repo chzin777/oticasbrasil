@@ -334,7 +334,7 @@ export const registerPromotions = (app, deps) => {
         [alert.id, Number(product.price)],
       );
       if (!rowCount) continue;
-      const brl = (value) => `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+      const brl = (value) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       const ending = product.flashOffer
         ? ` A oferta vale até ${new Date(product.flashOffer.endsAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`
         : '';
@@ -342,7 +342,9 @@ export const registerPromotions = (app, deps) => {
         alert.email,
         `Baixou o preço: ${product.name}`,
         emailLayout({
-          title: 'O preço baixou',
+          badge: 'Baixou o preço',
+          preheader: `${product.name} agora por ${brl(product.price)}.`,
+          title: 'O preço que você esperava chegou',
           intro: `<strong>${escapeHtml(product.name)}</strong> saiu de <span style="text-decoration:line-through;">${brl(before)}</span> para <strong>${brl(product.price)}</strong>.${ending}`,
           body: '',
           cta: { label: 'Ver produto', url: `${siteUrl}/produto/${encodeURIComponent(product.id)}` },

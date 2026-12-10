@@ -1,3 +1,5 @@
+import { loadFlashSold, loadPromotions, withFlashOffer } from './promotions.js';
+
 /* Engajamento da loja: avaliações, "avise-me quando chegar", carrinho abandonado e avisos de pedido por e-mail */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,24 +32,100 @@ const publicName = (fullName) => {
 
 const isWebImage = (url) => typeof url === 'string' && /^https?:\/\//i.test(url);
 
-const emailLayout = ({ title, intro, body = '', cta, footnote = '' }) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f7f9fb;font-family:Arial,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f9fb;padding:32px 16px;"><tr><td align="center">
-<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;">
-<tr><td style="background:#061748;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:bold;">Óticas Brasil</td></tr>
-<tr><td style="padding:28px;">
-<h1 style="margin:0 0 10px;font-size:21px;color:#061748;">${escapeHtml(title)}</h1>
-<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#45464f;">${intro}</p>
-${body}
-${cta ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#061748;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:13px 26px;border-radius:10px;">${escapeHtml(cta.label)}</a></p>` : ''}
+const SITE_URL = (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, '');
+const BRAND = { navy: '#061748', blue: '#4156b8', lime: '#C4D600', ink: '#0b1736', text: '#4a5671', muted: '#8a93a8', line: '#e9ecf2', soft: '#f5f7fb' };
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+
+/* Imagem com endereço completo (fotos hospedadas na loja vêm como /media/...) */
+const emailImage = (url) => (isWebImage(url) ? url : typeof url === 'string' && url.startsWith('/') ? `${SITE_URL}${url}` : null);
+
+/* Linha do tempo do pedido: steps = rótulos, current = etapa atual (as anteriores aparecem concluídas) */
+const progressBar = (steps, current) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 26px;"><tr>
+${steps.map((label, index) => {
+    const done = index < current;
+    const now = index === current;
+    const dot = done ? BRAND.navy : now ? BRAND.lime : '#ffffff';
+    const border = done || now ? (now ? BRAND.lime : BRAND.navy) : '#d5dae4';
+    const mark = done ? '&#10003;' : String(index + 1);
+    const color = done ? '#ffffff' : now ? BRAND.navy : '#a3abbd';
+    return `<td align="center" valign="top" width="${Math.floor(100 / steps.length)}%" style="padding:0 2px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td width="28" height="28" align="center" valign="middle" style="width:28px;height:28px;border-radius:14px;background:${dot};border:2px solid ${border};font:700 12px/28px ${FONT};color:${color};">${mark}</td></tr></table>
+  <div style="margin-top:7px;font:${now ? 700 : 500} 11px/1.3 ${FONT};color:${now ? BRAND.ink : done ? BRAND.text : '#a3abbd'};">${escapeHtml(label)}</div>
+</td>`;
+  }).join('')}
+</tr></table>`;
+
+/* Bloco de informação com rótulo (endereço, retirada, pagamento) */
+const infoBlock = (label, html) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:${BRAND.soft};border-radius:14px;"><tr><td style="padding:16px 18px;">
+  <div style="font:700 10px/1 ${FONT};letter-spacing:1.2px;text-transform:uppercase;color:${BRAND.muted};">${escapeHtml(label)}</div>
+  <div style="margin-top:8px;font:400 14px/1.55 ${FONT};color:${BRAND.ink};">${html}</div>
+</td></tr></table>`;
+
+/* Resumo de valores: [{ label, value, strong?, accent? }] */
+const totalsTable = (rows) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;">
+${rows.map((row) => `<tr>
+  <td style="padding:${row.strong ? '12px 0 0' : '4px 0'};${row.strong ? `border-top:1px solid ${BRAND.line};` : ''}font:${row.strong ? 700 : 400} ${row.strong ? 15 : 13}px/1.4 ${FONT};color:${row.strong ? BRAND.ink : BRAND.text};">${escapeHtml(row.label)}</td>
+  <td align="right" style="padding:${row.strong ? '12px 0 0' : '4px 0'};${row.strong ? `border-top:1px solid ${BRAND.line};` : ''}font:${row.strong ? 800 : 600} ${row.strong ? 18 : 13}px/1.4 ${FONT};color:${row.accent ? '#0f8a5f' : BRAND.ink};white-space:nowrap;">${row.value}</td>
+</tr>`).join('')}
+</table>`;
+
+const emailLayout = ({ title, intro, body = '', cta, footnote = '', badge = '', preheader = '', progress = null, secondary = null }) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="color-scheme" content="light only"><title>${escapeHtml(String(title).replace(/<[^>]+>/g, ''))}</title>
+<style>@media (max-width:620px){.ob-pad{padding-left:22px!important;padding-right:22px!important}.ob-title{font-size:22px!important}.ob-btn a{display:block!important;text-align:center!important}}</style></head>
+<body style="margin:0;padding:0;background:#eef1f6;-webkit-font-smoothing:antialiased;">
+${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>` : ''}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f6;"><tr><td align="center" style="padding:28px 12px 36px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+<tr><td style="background:${BRAND.navy};border-radius:20px 20px 0 0;padding:26px 32px;" class="ob-pad">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td><a href="${SITE_URL}" style="text-decoration:none;"><img src="${SITE_URL}/logos/logo-white.png" width="148" height="38" alt="Óticas Brasil" style="display:block;width:148px;height:auto;border:0;color:#ffffff;font:700 18px ${FONT};"></a></td>
+    <td align="right" style="font:600 12px ${FONT};color:#aab5d6;"><a href="${SITE_URL}/minhas-compras" style="color:#aab5d6;text-decoration:none;">Minhas compras</a></td>
+  </tr></table>
 </td></tr>
-<tr><td style="padding:16px 28px;background:#f9fafb;font-size:11px;line-height:1.5;color:#8b92a8;">${footnote || 'Você recebeu este e-mail por ter uma conta ou um pedido na loja online da Óticas Brasil.'}</td></tr>
+<tr><td style="height:4px;background:${BRAND.lime};line-height:4px;font-size:0;">&nbsp;</td></tr>
+<tr><td style="background:#ffffff;padding:36px 40px 12px;" class="ob-pad">
+  ${badge ? `<div style="margin:0 0 14px;"><span style="display:inline-block;background:#eef1fc;color:${BRAND.blue};font:800 10px/1 ${FONT};letter-spacing:1.4px;text-transform:uppercase;padding:7px 11px;border-radius:999px;">${escapeHtml(badge)}</span></div>` : ''}
+  <h1 class="ob-title" style="margin:0 0 12px;font:800 26px/1.25 ${FONT};letter-spacing:-0.4px;color:${BRAND.ink};">${title}</h1>
+  <p style="margin:0 0 26px;font:400 15px/1.65 ${FONT};color:${BRAND.text};">${intro}</p>
+  ${progress ? progressBar(progress.steps, progress.current) : ''}
+  ${body}
+  ${cta ? `<table role="presentation" cellpadding="0" cellspacing="0" class="ob-btn" style="margin:8px 0 6px;"><tr><td style="border-radius:12px;background:${BRAND.navy};"><a href="${escapeHtml(cta.url)}" style="display:inline-block;padding:15px 30px;font:700 15px/1 ${FONT};color:#ffffff;text-decoration:none;border-radius:12px;">${escapeHtml(cta.label)} &rarr;</a></td></tr></table>` : ''}
+  ${secondary ? `<p style="margin:14px 0 0;font:400 13px/1.5 ${FONT};color:${BRAND.muted};">${secondary}</p>` : ''}
+</td></tr>
+<tr><td style="background:#ffffff;padding:20px 40px 34px;" class="ob-pad">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${BRAND.line};"><tr>
+    <td style="padding-top:20px;font:400 13px/1.55 ${FONT};color:${BRAND.text};"><strong style="color:${BRAND.ink};">Precisa de ajuda?</strong> É só responder este e-mail ou falar com a gente pelo <a href="${SITE_URL}" style="color:${BRAND.blue};font-weight:600;text-decoration:none;">site</a>.</td>
+  </tr></table>
+</td></tr>
+<tr><td style="background:${BRAND.soft};border-radius:0 0 20px 20px;padding:22px 40px;" class="ob-pad">
+  <p style="margin:0 0 6px;font:700 12px ${FONT};color:${BRAND.ink};">Óticas Brasil</p>
+  <p style="margin:0;font:400 11px/1.6 ${FONT};color:${BRAND.muted};">${footnote || 'Você recebeu este e-mail por ter uma conta ou um pedido na loja online da Óticas Brasil.'}</p>
+</td></tr>
 </table></td></tr></table></body></html>`;
 
-const itemsTable = (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eceef0;">${items.map((item) => `
-<tr><td style="padding:10px 0;border-bottom:1px solid #eceef0;width:64px;">${isWebImage(item.image) ? `<img src="${escapeHtml(item.image)}" alt="" width="56" height="56" style="display:block;border-radius:8px;object-fit:cover;">` : ''}</td>
-<td style="padding:10px 0 10px 12px;border-bottom:1px solid #eceef0;font-size:13px;color:#061748;"><strong>${escapeHtml(item.name)}</strong>${item.quantity > 1 ? ` × ${item.quantity}` : ''}</td>
-<td style="padding:10px 0;border-bottom:1px solid #eceef0;font-size:13px;color:#061748;text-align:right;white-space:nowrap;">${item.price !== undefined ? money(item.price) : ''}</td></tr>`).join('')}</table>`;
+const itemsTable = (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">${items.map((item, index) => {
+  const image = emailImage(item.image);
+  return `
+<tr>
+  <td width="76" valign="middle" style="padding:12px 0;${index ? `border-top:1px solid ${BRAND.line};` : ''}">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="64" height="64" align="center" valign="middle" style="width:64px;height:64px;border:1px solid ${BRAND.line};border-radius:12px;background:#ffffff;">${image ? `<img src="${escapeHtml(image)}" alt="" width="58" style="display:block;width:58px;height:auto;max-height:58px;border:0;border-radius:10px;">` : ''}</td></tr></table>
+  </td>
+  <td valign="middle" style="padding:12px 12px 12px 4px;${index ? `border-top:1px solid ${BRAND.line};` : ''}font:600 14px/1.4 ${FONT};color:${BRAND.ink};">${escapeHtml(item.name)}${item.quantity > 1 ? `<div style="margin-top:3px;font:400 12px ${FONT};color:${BRAND.muted};">Quantidade: ${item.quantity}</div>` : ''}</td>
+  <td valign="middle" align="right" style="padding:12px 0;${index ? `border-top:1px solid ${BRAND.line};` : ''}font:700 14px ${FONT};color:${BRAND.ink};white-space:nowrap;">${item.price !== undefined ? money(item.price) : ''}</td>
+</tr>`;
+}).join('')}</table>`;
+
+/* Código de verificação em destaque (cadastro e login) */
+export const otpEmail = (code) => emailLayout({
+  badge: 'Verificação',
+  preheader: `Seu código é ${code}. Ele vale por 10 minutos.`,
+  title: 'Seu código de verificação',
+  intro: 'Use o código abaixo para confirmar seu e-mail na Óticas Brasil. Ele vale por <strong>10 minutos</strong>.',
+  body: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td align="center" style="background:${BRAND.soft};border:1px dashed #c9d1e3;border-radius:16px;padding:22px 12px;font:800 34px/1 ${FONT};letter-spacing:10px;color:${BRAND.navy};">${escapeHtml(code)}</td></tr></table>`,
+  footnote: 'Se você não pediu este código, pode ignorar este e-mail com segurança: ninguém acessa sua conta sem ele.',
+});
 
 export const registerEngagement = (app, deps) => {
   const {
@@ -134,6 +212,72 @@ export const registerEngagement = (app, deps) => {
       if (!product) return jsonError(res, 404, 'Produto não encontrado.');
       const [summaries, stock] = await Promise.all([reviewSummaries(), getCatalogStock()]);
       res.json({ product: seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ---------- Feed do Google Shopping (Merchant Center) ---------- */
+
+  const GOOGLE_CATEGORY = {
+    'oculos-de-sol': 'Apparel & Accessories > Clothing Accessories > Sunglasses',
+    armacoes: 'Health & Beauty > Personal Care > Vision Care > Eyeglasses',
+    'rayban-meta': 'Electronics > Electronics Accessories > Wearable Technology',
+  };
+  const xml = (value) => escapeHtml(String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''));
+  const absoluteUrl = (url) => (isWebImage(url) ? url : typeof url === 'string' && url.startsWith('/') ? `${siteUrl}${url}` : null);
+  const priceText = (value) => `${Number(value).toFixed(2)} BRL`;
+  const titleCase = (text) => String(text || '').toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_m, sep, ch) => sep + ch.toUpperCase());
+
+  app.get('/google-shopping.xml', async (_req, res, next) => {
+    try {
+      const [products, stock, promotions, sold] = await Promise.all([activeProducts(), getCatalogStock(), loadPromotions(pool), loadFlashSold(pool)]);
+      const now = Date.now();
+      const items = products.map((raw) => {
+        // Mesmo preço da página do produto (com oferta relâmpago, se houver): o Google reprova preço diferente
+        const product = withFlashOffer(raw, promotions.flashOffers, sold, now);
+        const image = absoluteUrl(product.image);
+        if (!image || !(Number(product.price) > 0)) return '';
+        const available = stock ? (stock.get(product.id)?.total || 0) > 0 : (Number(product.stock) || 0) > 0;
+        const regular = Number(product.originalPrice) > Number(product.price) ? Number(product.originalPrice) : Number(product.price);
+        const onSale = regular > Number(product.price);
+        const gallery = (Array.isArray(product.gallery) ? product.gallery : []).map(absoluteUrl).filter((url) => url && url !== image).slice(0, 10);
+        const description = String(product.seoDescription || product.description || product.name).replace(/\s+/g, ' ').trim().slice(0, 5000);
+        const saleEnd = product.flashOffer?.endsAt ? new Date(product.flashOffer.endsAt) : null;
+        const saleStart = product.flashOffer?.startsAt ? new Date(product.flashOffer.startsAt) : new Date(now);
+        return `
+    <item>
+      <g:id>${xml(product.id)}</g:id>
+      <g:title>${xml(titleCase(product.seoTitle?.trim() || product.name).slice(0, 150))}</g:title>
+      <g:description>${xml(description)}</g:description>
+      <g:link>${xml(`${siteUrl}/produto/${encodeURIComponent(product.id)}`)}</g:link>
+      <g:image_link>${xml(image)}</g:image_link>${gallery.map((url) => `
+      <g:additional_image_link>${xml(url)}</g:additional_image_link>`).join('')}
+      <g:availability>${available ? 'in_stock' : 'out_of_stock'}</g:availability>
+      <g:price>${priceText(regular)}</g:price>${onSale ? `
+      <g:sale_price>${priceText(product.price)}</g:sale_price>${saleEnd ? `
+      <g:sale_price_effective_date>${saleStart.toISOString()}/${saleEnd.toISOString()}</g:sale_price_effective_date>` : ''}` : ''}
+      <g:condition>new</g:condition>
+      <g:brand>${xml(titleCase(product.brand))}</g:brand>
+      <g:mpn>${xml(product.sku || product.id)}</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>${GOOGLE_CATEGORY[product.category] ? `
+      <g:google_product_category>${xml(GOOGLE_CATEGORY[product.category])}</g:google_product_category>` : ''}
+      <g:product_type>${xml([product.category === 'oculos-de-sol' ? 'Óculos de sol' : product.category === 'armacoes' ? 'Armações' : product.category, product.subcategory].filter(Boolean).join(' > '))}</g:product_type>${product.colorName && !/^\d+$/.test(product.colorName) && product.colorName !== 'Padrão' ? `
+      <g:color>${xml(product.colorName)}</g:color>` : ''}
+    </item>`;
+      }).join('');
+      res
+        .type('application/xml; charset=utf-8')
+        .set('Cache-Control', 'public, max-age=900')
+        .send(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>Óticas Brasil</title>
+    <link>${xml(siteUrl)}</link>
+    <description>Óculos de sol e armações da Óticas Brasil</description>${items}
+  </channel>
+</rss>
+`);
     } catch (error) {
       next(error);
     }
@@ -347,13 +491,22 @@ export const registerEngagement = (app, deps) => {
       );
       if (!rowCount || !items.length) continue;
       const firstName = String(cart.name || '').split(' ')[0] || 'Olá';
+      const total = items.reduce((sum, item) => sum + item.price, 0);
+      const perks = [
+        ['local_shipping', 'Frete calculado na hora', 'ou retire grátis em uma das nossas lojas'],
+        ['lock', 'Pagamento seguro', 'Pix, boleto ou cartão de crédito'],
+        ['autorenew', 'Troca fácil', 'em até 30 dias pelo próprio site'],
+      ];
       await sendEmail(
         cart.email,
-        'Seus óculos ainda estão esperando por você',
+        `${firstName}, seus óculos ainda estão na sacola`,
         emailLayout({
+          badge: 'Sua sacola',
+          preheader: 'Guardamos os itens que você escolheu. Finalize em poucos cliques.',
           title: `${escapeHtml(firstName)}, você esqueceu algo na sacola`,
-          intro: 'Guardamos os itens que você escolheu. Finalize quando quiser — o estoque é limitado.',
-          body: itemsTable(items),
+          intro: 'Guardamos tudo do jeitinho que você deixou. Finalize quando quiser, mas fique de olho: o estoque é limitado.',
+          body: `${itemsTable(items)}${totalsTable([{ label: 'Total dos produtos', value: money(total), strong: true }])}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#f5f7fb;border-radius:14px;"><tr>${perks.map(([, title, text]) => `<td valign="top" width="33%" style="padding:16px 14px;font:400 12px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#4a5671;"><strong style="display:block;margin-bottom:3px;color:#0b1736;font-size:13px;">${title}</strong>${text}</td>`).join('')}</tr></table>`,
           cta: { label: 'Finalizar minha compra', url: `${siteUrl}/checkout` },
           footnote: 'Você recebeu este lembrete porque deixou itens na sacola da loja online da Óticas Brasil. Enviamos no máximo um lembrete por semana.',
         }),
@@ -383,8 +536,10 @@ export const registerEngagement = (app, deps) => {
         alert.email,
         `Chegou: ${product.name}`,
         emailLayout({
-          title: 'O produto que você queria chegou',
-          intro: `Boa notícia: <strong>${escapeHtml(product.name)}</strong> está disponível de novo na Óticas Brasil.`,
+          badge: 'Chegou',
+          preheader: `${product.name} está disponível de novo.`,
+          title: 'O produto que você queria chegou!',
+          intro: `Boa notícia: <strong>${escapeHtml(product.name)}</strong> está disponível de novo. Corre, porque as unidades costumam acabar rápido.`,
           body: itemsTable([{ name: product.name, image: product.image, price: Number(product.price), quantity: 1 }]),
           cta: { label: 'Ver produto', url: `${siteUrl}/produto/${encodeURIComponent(product.id)}` },
           footnote: 'Você recebeu este e-mail porque pediu para ser avisado quando este produto chegasse. Este é um aviso único.',
@@ -397,6 +552,8 @@ export const registerEngagement = (app, deps) => {
   const notifyOrderStatus = async () => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
+              o.subtotal::float AS subtotal, o.discount::float AS discount, o.total::float AS total,
+              o.shipping_cost::float AS shipping_cost, o.free_shipping, o.installments, o.shipping_days,
               COALESCE(json_agg(json_build_object(
                 'name', i.product_snapshot->>'name',
                 'image', i.product_snapshot->>'image',
@@ -420,68 +577,109 @@ export const registerEngagement = (app, deps) => {
       );
       if (!rowCount) continue;
       const shortId = order.id.slice(0, 8).toUpperCase();
-      const firstName = String(order.name || '').split(' ')[0] || 'Olá';
+      const firstName = escapeHtml(String(order.name || '').split(' ')[0] || 'Olá');
       const pickup = order.delivery_method === 'boutique';
       const store = order.address?.pickupStore;
+      const orderUrl = `${siteUrl}/minhas-compras?pedido=${order.id}`;
+      const steps = ['Pedido', 'Pagamento', 'Preparação', pickup ? 'Pronto' : 'Enviado', pickup ? 'Retirado' : 'Entregue'];
+      const stepOf = { awaiting_payment: 0, payment_confirmed: 1, processing: 2, shipped: 3, completed: 4 };
+      const paymentLabel = order.payment_method === 'pix' ? 'Pix' : order.payment_method === 'boleto' ? 'Boleto' : order.payment_method === 'card'
+        ? `Cartão de crédito${Number(order.installments) > 1 ? ` em ${order.installments}x` : ''}` : escapeHtml(order.payment_method || '');
+      const address = order.address || {};
+      const deliveryHtml = pickup
+        ? `<strong>Retirada na loja</strong><br>${escapeHtml(store?.label || 'Loja escolhida na compra')}${store?.address ? `<br><span style="color:#8a93a8;">${escapeHtml(store.address)}</span>` : ''}`
+        : `<strong>${escapeHtml([address.street, address.number].filter(Boolean).join(', '))}</strong>${address.complement ? ` · ${escapeHtml(address.complement)}` : ''}<br>${escapeHtml([address.neighborhood, address.city && `${address.city}${address.state ? ` - ${address.state}` : ''}`].filter(Boolean).join(', '))}${address.cep ? `<br><span style="color:#8a93a8;">CEP ${escapeHtml(address.cep)}</span>` : ''}`;
+      const shippingValue = pickup ? 'Retirada grátis' : order.free_shipping || !(order.shipping_cost > 0) ? 'Grátis' : money(order.shipping_cost);
+      const totals = totalsTable([
+        { label: 'Produtos', value: money(order.subtotal) },
+        ...(order.discount > 0 ? [{ label: 'Descontos', value: `- ${money(order.discount)}`, accent: true }] : []),
+        { label: pickup ? 'Retirada' : 'Frete', value: shippingValue, accent: shippingValue.includes('rátis') },
+        { label: 'Total', value: money(order.total), strong: true },
+      ]);
+      const details = `${itemsTable(order.items || [])}${totals}${infoBlock(pickup ? 'Retirada' : 'Entrega', deliveryHtml)}${infoBlock('Pagamento', paymentLabel)}`;
       let message;
       if (order.status === 'awaiting_payment') {
         message = {
           subject: `Recebemos seu pedido #${shortId}`,
-          title: `${firstName}, recebemos seu pedido`,
-          intro: `Seu pedido <strong>#${shortId}</strong> está reservado e aguardando o pagamento${order.payment_method === 'pix' ? ' via Pix' : order.payment_method === 'boleto' ? ' do boleto' : ''}. O QR Code ou o boleto ficam disponíveis em Minha conta.`,
-          cta: { label: 'Ver pagamento', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          badge: `Pedido #${shortId}`,
+          preheader: 'Seu pedido está reservado. Falta só o pagamento.',
+          title: `${firstName}, recebemos seu pedido!`,
+          intro: `Seus produtos estão reservados e aguardando o pagamento${order.payment_method === 'pix' ? ' via <strong>Pix</strong>' : order.payment_method === 'boleto' ? ' do <strong>boleto</strong>' : ''}. O QR Code ou o boleto ficam disponíveis em Minhas compras.`,
+          cta: { label: 'Ver pagamento', url: orderUrl },
+          progress: { steps, current: 0 },
+          body: details,
         };
       } else if (order.status === 'payment_confirmed') {
         message = {
           subject: `Pagamento aprovado - pedido #${shortId}`,
-          title: `${firstName}, pagamento aprovado!`,
-          intro: `O pagamento do pedido <strong>#${shortId}</strong> foi confirmado. Agora é com a gente: já estamos preparando tudo.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          badge: 'Pagamento aprovado',
+          preheader: 'Tudo certo com o pagamento. Já estamos preparando seu pedido.',
+          title: `Oba, ${firstName}! Pagamento aprovado`,
+          intro: `O pagamento do pedido <strong>#${shortId}</strong> foi confirmado. Agora é com a gente: já começamos a preparar tudo.`,
+          cta: { label: 'Acompanhar pedido', url: orderUrl },
+          progress: { steps, current: 1 },
+          body: details,
         };
       } else if (order.status === 'processing') {
         message = {
           subject: `Pedido #${shortId} em preparação`,
+          badge: `Pedido #${shortId}`,
+          preheader: pickup ? 'Estamos separando seu pedido para a retirada.' : 'Estamos separando e embalando seu pedido.',
           title: `${firstName}, seu pedido está em preparação`,
-          intro: `Nossa equipe já está separando e conferindo o pedido <strong>#${shortId}</strong>. Avisamos assim que ele ${pickup ? 'estiver pronto para retirada' : 'for enviado'}.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          intro: `Nossa equipe está separando e conferindo cada item. Avisamos assim que ele ${pickup ? 'estiver pronto para retirada' : 'for enviado'}.`,
+          cta: { label: 'Acompanhar pedido', url: orderUrl },
+          progress: { steps, current: 2 },
+          body: details,
         };
       } else if (order.status === 'canceled') {
         message = {
           subject: `Pedido #${shortId} cancelado`,
+          badge: 'Pedido cancelado',
+          preheader: `O pedido #${shortId} foi cancelado.`,
           title: `${firstName}, seu pedido foi cancelado`,
-          intro: `O pedido <strong>#${shortId}</strong> foi cancelado. Se o pagamento já tinha sido feito, o estorno é feito pela mesma forma de pagamento. Qualquer dúvida, fale com a gente.`,
-          cta: { label: 'Ver meus pedidos', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          intro: `O pedido <strong>#${shortId}</strong> foi cancelado. Se o pagamento já tinha sido feito, o estorno sai pela mesma forma de pagamento. Qualquer dúvida, é só falar com a gente.`,
+          cta: { label: 'Ver meus pedidos', url: orderUrl },
+          body: `${itemsTable(order.items || [])}${totals}`,
         };
       } else if (order.status === 'shipped' && pickup) {
         message = {
           subject: `Pedido #${shortId} pronto para retirada`,
-          title: `${firstName}, seu pedido está pronto`,
-          intro: `Seu pedido <strong>#${shortId}</strong> já pode ser retirado${store?.label ? ` na <strong>${escapeHtml(store.label)}</strong>` : ' na loja escolhida'}. Leve um documento com foto.`,
-          cta: { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          badge: 'Pronto para retirar',
+          preheader: `Seu pedido já está esperando por você${store?.label ? ` na ${store.label}` : ''}.`,
+          title: `${firstName}, seu pedido está pronto!`,
+          intro: `Já pode passar para buscar${store?.label ? ` na <strong>${escapeHtml(store.label)}</strong>` : ' na loja escolhida'}. Leve um documento com foto e o número do pedido <strong>#${shortId}</strong>.`,
+          cta: { label: 'Ver detalhes da retirada', url: orderUrl },
+          progress: { steps, current: 3 },
+          body: details,
         };
       } else if (order.status === 'shipped') {
         message = {
           subject: `Pedido #${shortId} enviado`,
-          title: `${firstName}, seu pedido saiu para entrega`,
-          intro: order.tracking_code
-            ? `Seu pedido <strong>#${shortId}</strong> foi enviado. Código de rastreio: <strong>${escapeHtml(order.tracking_code)}</strong>.`
-            : `Seu pedido <strong>#${shortId}</strong> foi enviado e logo chega até você.`,
-          cta: order.tracking_code
-            ? { label: 'Rastrear nos Correios', url: 'https://rastreamento.correios.com.br/app/index.php' }
-            : { label: 'Acompanhar pedido', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          badge: 'A caminho',
+          preheader: order.tracking_code ? `Código de rastreio: ${order.tracking_code}` : 'Seu pedido saiu para entrega.',
+          title: `${firstName}, seu pedido está a caminho!`,
+          intro: `O pedido <strong>#${shortId}</strong> saiu para entrega${order.shipping_days ? ` e deve chegar em até <strong>${order.shipping_days} ${order.shipping_days === 1 ? 'dia útil' : 'dias úteis'}</strong>` : ''}.`,
+          cta: { label: 'Rastrear entrega', url: orderUrl },
+          progress: { steps, current: 3 },
+          body: `${order.tracking_code ? infoBlock('Código de rastreio', `<span style="font-size:18px;font-weight:800;letter-spacing:1.5px;">${escapeHtml(order.tracking_code)}</span>`) : ''}${details}`,
         };
       } else {
         message = {
           subject: `Como ficaram seus óculos? Pedido #${shortId}`,
+          badge: 'Pedido concluído',
+          preheader: 'Conta pra gente o que achou. Leva menos de um minuto.',
           title: `${firstName}, conta pra gente o que achou`,
-          intro: `Seu pedido <strong>#${shortId}</strong> foi concluído. Sua avaliação (com foto, se quiser) ajuda outros clientes a escolher.`,
-          cta: { label: 'Avaliar meus produtos', url: `${siteUrl}/minhas-compras?pedido=${order.id}` },
+          intro: `Seu pedido <strong>#${shortId}</strong> foi concluído. Sua avaliação, com foto se quiser, ajuda outros clientes a escolher o óculos certo.`,
+          cta: { label: 'Avaliar meus produtos', url: orderUrl },
+          progress: { steps, current: 4 },
+          body: itemsTable(order.items || []),
+          secondary: 'Precisa trocar ou devolver? Você pode pedir em Minhas compras em até 30 dias.',
         };
       }
       await sendEmail(
         order.email,
         message.subject,
-        emailLayout({ title: message.title, intro: message.intro, body: itemsTable(order.items || []), cta: message.cta }),
+        emailLayout(message),
       ).catch((error) => console.error('[pedido] Falha ao enviar aviso:', error.message));
     }
   };
@@ -512,6 +710,9 @@ export const registerEngagement = (app, deps) => {
   return {
     sendEmail,
     emailLayout,
+    infoBlock,
+    totalsTable,
+    itemsTable,
     escapeHtml,
     limitByIp,
     publicName,

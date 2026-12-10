@@ -325,6 +325,22 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
+  /* ---------- Buscas da loja (relatório do painel) ---------- */
+
+  app.post('/api/store/searches', async (req, res, next) => {
+    try {
+      const query = String(req.body?.query || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 80);
+      const results = Math.max(0, Math.min(10000, Math.round(Number(req.body?.results) || 0)));
+      // Só termos com cara de busca (sem e-mail, CPF ou telefone digitados por engano)
+      if (query.length < 2 || query.includes('@') || /\d{9,}/.test(query.replace(/[\s.()-]/g, ''))) return res.status(204).end();
+      if (!(await limitByIp(req, res, 'store-search', 120, 3600))) return;
+      await pool.query('INSERT INTO search_queries (query, results) VALUES ($1, $2)', [query, results]);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   /* ---------- Visualizações: "quem viu este também viu" ---------- */
 
   app.post('/api/store/views', async (req, res, next) => {

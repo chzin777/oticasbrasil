@@ -419,3 +419,12 @@ CREATE TABLE IF NOT EXISTS return_requests (
 );
 CREATE INDEX IF NOT EXISTS return_requests_order_idx ON return_requests (order_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS return_requests_status_idx ON return_requests (status, created_at DESC);
+
+-- Buscas feitas na loja (relatório "buscaram e não encontraram"), sem dado pessoal
+CREATE TABLE IF NOT EXISTS search_queries (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  query TEXT NOT NULL,
+  results INTEGER NOT NULL DEFAULT 0,
+  searched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS search_queries_searched_idx ON search_queries (searched_at DESC);

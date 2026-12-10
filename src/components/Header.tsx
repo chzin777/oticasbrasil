@@ -534,6 +534,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
     { label: 'Todos os produtos', icon: 'grid_view', action: () => onNavigate('allProducts'), active: currentPage === 'allProducts' },
     ...(showFrames ? [{ label: 'Armações', icon: 'eyeglasses', action: () => onOpenCatalog?.('armacoes'), active: activeCategory === 'armacoes' }] : []),
     { label: 'Óculos de Sol', icon: 'sunny', action: () => onOpenCatalog?.('oculos-de-sol'), active: activeCategory === 'oculos-de-sol' },
+    { label: 'Descubra seu óculos', icon: 'auto_awesome', action: () => onNavigate('quiz'), active: currentPage === 'quiz' },
     { label: 'Nossas lojas', icon: 'location_on', action: () => onOpenStores?.(), active: isStoresActive },
     { label: 'Quem somos', icon: 'groups', action: () => onNavigate('about'), active: currentPage === 'about' },
   ];

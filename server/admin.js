@@ -1137,6 +1137,79 @@ export const registerAdminRoutes = (app, deps) => {
   /* ---------- Dashboard Stats (Dados Reais) ---------- */
 
   /* Resumo: vendas aprovadas (pagas e não reembolsadas) no período e no período anterior de mesmo tamanho */
+  /* Relatórios: produtos muito vistos e pouco vendidos, e o que buscaram na loja */
+  app.get('/api/admin/reports/insights', requireAdmin('catalog'), async (req, res, next) => {
+    const days = req.query.period === '7d' ? 7 : req.query.period === '90d' ? 90 : 30;
+    try {
+      const [views, sales, searches, misses, totals] = await Promise.all([
+        pool.query(
+          `SELECT product_id, COUNT(*)::int AS visitors
+             FROM product_views WHERE viewed_at >= NOW() - make_interval(days => $1::int)
+            GROUP BY product_id`,
+          [days],
+        ),
+        pool.query(
+          `SELECT oi.product_id, SUM(oi.quantity)::int AS units, COUNT(DISTINCT o.id)::int AS orders
+             FROM order_items oi JOIN orders o ON o.id = oi.order_id
+            WHERE o.status IN ('payment_confirmed', 'processing', 'shipped', 'completed')
+              AND COALESCE(o.payment_status, '') <> 'refunded'
+              AND o.created_at >= NOW() - make_interval(days => $1::int)
+            GROUP BY oi.product_id`,
+          [days],
+        ),
+        pool.query(
+          `SELECT query, COUNT(*)::int AS total, ROUND(AVG(results))::int AS results, MAX(searched_at) AS last_at
+             FROM search_queries WHERE searched_at >= NOW() - make_interval(days => $1::int)
+            GROUP BY query ORDER BY total DESC, last_at DESC LIMIT 20`,
+          [days],
+        ),
+        pool.query(
+          `SELECT query, COUNT(*)::int AS total, MAX(searched_at) AS last_at
+             FROM search_queries WHERE results = 0 AND searched_at >= NOW() - make_interval(days => $1::int)
+            GROUP BY query ORDER BY total DESC, last_at DESC LIMIT 30`,
+          [days],
+        ),
+        pool.query(
+          `SELECT COUNT(*)::int AS searches, COUNT(*) FILTER (WHERE results = 0)::int AS empty
+             FROM search_queries WHERE searched_at >= NOW() - make_interval(days => $1::int)`,
+          [days],
+        ),
+      ]);
+      const byId = new Map(currentProducts(await loadStoreState()).map((product) => [product.id, product]));
+      const sold = new Map(sales.rows.map((row) => [row.product_id, row]));
+      const funnel = views.rows
+        .map((row) => {
+          const product = byId.get(row.product_id);
+          const sale = sold.get(row.product_id);
+          const orders = sale?.orders || 0;
+          return {
+            id: row.product_id,
+            name: product?.name || row.product_id,
+            image: product?.image || null,
+            price: Number(product?.price) || 0,
+            active: product?.active === true,
+            visitors: row.visitors,
+            orders,
+            units: sale?.units || 0,
+            conversion: row.visitors ? (orders / row.visitors) * 100 : 0,
+          };
+        })
+        .filter((row) => row.visitors >= 3)
+        .sort((a, b) => a.conversion - b.conversion || b.visitors - a.visitors)
+        .slice(0, 30);
+      res.json({
+        period: days,
+        funnel,
+        searches: searches.rows,
+        misses: misses.rows,
+        totals: totals.rows[0] || { searches: 0, empty: 0 },
+        feedPath: '/google-shopping.xml',
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get('/api/admin/dashboard/stats', requireAdmin('catalog'), async (req, res, next) => {
     const days = req.query.period === '7d' ? 7 : req.query.period === '90d' ? 90 : 30;
     const PAID = `o.status IN ('payment_confirmed', 'processing', 'shipped', 'completed') AND COALESCE(o.payment_status, '') <> 'refunded'`;
