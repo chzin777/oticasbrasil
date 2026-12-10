@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { EyewearProduct } from '../../types';
@@ -77,7 +78,13 @@ const blankProduct = (): EyewearProduct => ({
   specs: { lensWidth: '', bridgeWidth: '', templeLength: '', weight: '', hingeType: '', origin: '', warranty: '' },
 });
 
-type SortKey = 'sku' | 'cost' | 'stock' | 'status' | 'price';
+type SortKey = 'sku' | 'cost' | 'stock' | 'status' | 'price' | 'margin';
+
+/* Margem bruta sobre o preço de venda (null sem custo) */
+const marginOf = (p: EyewearProduct) => (p.cost != null && p.cost > 0 && p.price > 0 ? ((p.price - p.cost) / p.price) * 100 : null);
+const LOW_MARGIN = 35;
+
+type HealthKey = 'all' | 'activeNoStock' | 'inactiveStock' | 'noPhoto' | 'noDescription' | 'lowMargin';
 
 /* Nome da loja no padrão do CRM ("Loja 18 · Setor Bueno"), a partir do código da unidade no ERP */
 const useStoreLabel = () => {
@@ -832,6 +839,7 @@ export const ProductsTab: React.FC = () => {
   const [priceMax, setPriceMax] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [storeFilter, setStoreFilter] = useState('all');
+  const [health, setHealth] = useState<HealthKey>('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const storeLabel = useStoreLabel();
@@ -908,6 +916,7 @@ export const ProductsTab: React.FC = () => {
   ];
   const advancedFilterCount = activeFilterChips.length;
   const clearAdvancedFilters = () => {
+    setHealth('all');
     setCategory('all');
     setSubcategory('all');
     setBrand('all');
@@ -933,8 +942,18 @@ export const ProductsTab: React.FC = () => {
       color: 'blue',
     })),
   ];
+  const healthChecks: { key: HealthKey; label: string; icon: string; hint: string; match: (p: EyewearProduct) => boolean }[] = [
+    { key: 'activeNoStock', label: 'Ativos sem estoque', icon: 'remove_shopping_cart', hint: 'Aparecem na loja mas não dá para vender', match: (p) => p.active === true && stockOf(p) <= 0 },
+    { key: 'inactiveStock', label: 'Inativos com estoque', icon: 'visibility_off', hint: 'Têm estoque e poderiam estar à venda', match: (p) => p.active !== true && stockOf(p) > 0 },
+    { key: 'noPhoto', label: 'Sem foto', icon: 'hide_image', hint: 'Sem imagem cadastrada', match: (p) => !p.image?.trim() },
+    { key: 'noDescription', label: 'Sem descrição', icon: 'notes', hint: 'Descrição vazia (pior no Google e na conversão)', match: (p) => !(p.description || '').trim() },
+    { key: 'lowMargin', label: `Margem abaixo de ${LOW_MARGIN}%`, icon: 'trending_down', hint: 'Preço perto do custo', match: (p) => { const m = marginOf(p); return m !== null && m < LOW_MARGIN; } },
+  ];
+  const healthCounts = Object.fromEntries(healthChecks.map((check) => [check.key, catalogProducts.filter(check.match).length]));
+  const activeHealth = healthChecks.find((check) => check.key === health);
   const products = catalogProducts.filter(
     (p) =>
+      (!activeHealth || activeHealth.match(p)) &&
       (category === 'all' || p.category === category) &&
       (quickFilter === 'all' ||
         (quickFilter === 'discounted'
@@ -957,7 +976,7 @@ export const ProductsTab: React.FC = () => {
     products.sort((a, b) => {
       if (sort.key === 'sku') return dir * skuOf(a).localeCompare(skuOf(b), 'pt-BR', { numeric: true, sensitivity: 'base' });
       // Status: crescente = ativos primeiro
-      const value = (p: EyewearProduct) => (sort.key === 'cost' ? p.cost ?? 0 : sort.key === 'stock' ? stockOf(p) : sort.key === 'status' ? (p.active === true ? 0 : 1) : p.price);
+      const value = (p: EyewearProduct) => (sort.key === 'cost' ? p.cost ?? 0 : sort.key === 'stock' ? stockOf(p) : sort.key === 'status' ? (p.active === true ? 0 : 1) : sort.key === 'margin' ? marginOf(p) ?? -999 : p.price);
       return dir * (value(a) - value(b));
     });
   }
@@ -1000,6 +1019,29 @@ export const ProductsTab: React.FC = () => {
       group ? `${selectedFilteredIds.length} produtos viraram opções de um mesmo produto na loja.` : `${selectedFilteredIds.length} produtos passam a aparecer sozinhos na loja.`,
     );
     setSelectedIds(new Set());
+  };
+  /* CSV do que está filtrado (abre no Excel com acentos e ; como separador) */
+  const exportCsv = () => {
+    const cell = (value: string | number | null | undefined) => {
+      const text = String(value ?? '');
+      const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const money = (value: number | null | undefined) => (value == null ? '' : value.toFixed(2).replace('.', ','));
+    const header = ['SKU', 'Nome', 'Marca', 'Categoria', 'Subcategoria', 'Custo', 'Preço', 'Preço cheio', 'Margem %', storeFilter === 'all' ? 'Estoque' : `Estoque loja ${storeFilter}`, 'Status', 'Foto', 'Descrição'];
+    const rows = products.map((p) => {
+      const m = marginOf(p);
+      return [p.sku || p.id, p.name, p.brand, categoryLabel(p.category), p.subcategory || '', money(p.cost), money(p.price), money(p.originalPrice ?? null),
+        m === null ? '' : m.toFixed(1).replace('.', ','), stockOf(p), p.active === true ? 'Ativo' : 'Inativo', p.image ? 'Sim' : 'Não', (p.description || '').trim() ? 'Sim' : 'Não'];
+    });
+    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(cell).join(';')).join('\r\n')}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `produtos-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Lista exportada', `${products.length} ${products.length === 1 ? 'produto' : 'produtos'} no arquivo CSV.`);
   };
   const bulkSetActive = (active: boolean) => {
     if (!selectedFilteredIds.length) return;
@@ -1103,7 +1145,7 @@ export const ProductsTab: React.FC = () => {
   ) : null;
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${selectedFilteredIds.length > 0 ? 'pb-28' : ''}`}>
       {editorModals}
       {bulkEditOpen && (
         <BulkEditModal
@@ -1117,6 +1159,22 @@ export const ProductsTab: React.FC = () => {
         />
       )}
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-[#142344]">Produtos</h1>
+          <p className="mt-1 text-sm text-[#7b8495]">Catálogo do ERP com fotos, preços e status na loja. Clique em um produto para editar.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={exportCsv} disabled={!products.length} className={ghostBtn}>
+            <span className="material-symbols-outlined text-[18px]">download</span>
+            Exportar {products.length !== catalogProducts.length ? `${products.length} ` : ''}CSV
+          </button>
+          <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Novo produto
+          </button>
+        </div>
+      </header>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((kpi) => {
           const active = quickFilter === kpi.id;
@@ -1151,28 +1209,8 @@ export const ProductsTab: React.FC = () => {
         })}
       </div>
       <Card
-        title="Produtos"
-        subtitle={`${products.length} ${products.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
-        action={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                // Abre a página Vitrines do painel (o AdminPage troca de tela pelo endereço)
-                window.history.pushState(null, '', '/admin/vitrines');
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              }}
-              className={ghostBtn}
-            >
-              <span className="material-symbols-outlined text-[18px]">view_carousel</span>
-              Vitrines
-            </button>
-            <button onClick={() => setEditing({ product: blankProduct(), isNew: true })} className={primaryBtn}>
-              <span className="material-symbols-outlined text-[18px]">add</span>
-              Novo produto
-            </button>
-          </div>
-        }
+        title="Lista de produtos"
+        subtitle={`${products.length.toLocaleString('pt-BR')} ${products.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
       >
         <div className="mb-5 overflow-hidden rounded-xl border border-[#e8ebf1] bg-white">
           {/* Busca + controle do painel de filtros */}
@@ -1208,6 +1246,38 @@ export const ProductsTab: React.FC = () => {
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Saúde do catálogo: atalhos para o que precisa de atenção */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#edf0f5] px-3 py-2.5">
+            <span className="flex items-center gap-1 pr-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#8992a4]">
+              <span className="material-symbols-outlined text-[16px]">health_and_safety</span>
+              Revisar
+            </span>
+            {healthChecks.map((check) => {
+              const on = health === check.key;
+              const count = healthCounts[check.key] || 0;
+              return (
+                <button
+                  key={check.key}
+                  type="button"
+                  title={check.hint}
+                  aria-pressed={on}
+                  onClick={() => { setHealth(on ? 'all' : check.key); setPage(1); }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-2 pr-2.5 text-xs font-semibold transition cursor-pointer ${
+                    on
+                      ? 'border-[#4156b8] bg-[#4156b8] text-white'
+                      : count > 0
+                        ? 'border-[#e1e6f0] bg-white text-[#24324b] hover:border-[#4156b8]'
+                        : 'border-[#eef0f4] bg-[#fafbfc] text-[#a3abbd]'
+                  }`}
+                >
+                  <span className={`material-symbols-outlined text-[15px] ${on ? '' : count > 0 ? 'text-[#b45309]' : ''}`}>{count > 0 || on ? check.icon : 'check_circle'}</span>
+                  {check.label}
+                  <span className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${on ? 'bg-white/20' : 'bg-[#f1f3f8]'}`}>{count.toLocaleString('pt-BR')}</span>
+                </button>
+              );
+            })}
           </div>
 
           {filtersOpen && (
@@ -1335,8 +1405,8 @@ export const ProductsTab: React.FC = () => {
           )}
         </div>
 
-        {selectedFilteredIds.length > 0 && (
-          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd3e5] bg-[#f4f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        {selectedFilteredIds.length > 0 && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-5xl flex-col gap-3 rounded-2xl border border-[#cbd3e5] bg-white/95 px-4 py-3 shadow-[0_18px_48px_-12px_rgba(6,23,72,0.35)] backdrop-blur sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-[#24324b]">
               <span className="font-bold">{selectedFilteredIds.length}</span> {selectedFilteredIds.length === 1 ? 'produto selecionado' : 'produtos selecionados'}
               {selectedFilteredIds.length < products.length && (
@@ -1371,6 +1441,8 @@ export const ProductsTab: React.FC = () => {
               </button>
             </div>
           </div>
+          ,
+          document.body,
         )}
 
         {catalogLoading ? (
@@ -1397,11 +1469,12 @@ export const ProductsTab: React.FC = () => {
                 {sortHeader('sku', 'SKU')}
                 <th className="px-2 py-2 font-bold">Categoria</th>
                 <th className="px-2 py-2 font-bold">Subcategoria</th>
-                <th className="px-2 py-2 font-bold">Marca</th>
                 {sortHeader('cost', 'Custo')}
+                {sortHeader('margin', 'Margem')}
                 {sortHeader('stock', storeFilter === 'all' ? 'Estoque' : `Estoque Loja ${storeFilter.replace(/^0+(?=\d)/, '')}`)}
                 {sortHeader('status', 'Status')}
                 {sortHeader('price', 'Preço')}
+                <th className="w-10 px-2 py-2"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
@@ -1424,7 +1497,9 @@ export const ProductsTab: React.FC = () => {
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex items-center gap-3">
-                        <img src={p.image} alt="" className="w-20 h-14 rounded-xl object-cover bg-[#eceef0] border border-[#eceef0]" />
+                        {p.image
+                          ? <img src={p.image} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-xl border border-[#eceef0] bg-white object-contain p-0.5" />
+                          : <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#d5d9e2] bg-[#fafbfc] text-[#b4bccb]" title="Sem foto"><span className="material-symbols-outlined text-[22px]">hide_image</span></span>}
                         <div className="min-w-0">
                           <p className="font-bold text-[#061748] truncate max-w-[180px] lg:max-w-[260px]">{p.name}</p>
                           <p className="text-[11px] text-[#767680]">
@@ -1448,10 +1523,21 @@ export const ProductsTab: React.FC = () => {
                       <span className="text-[11px] text-[#475569] truncate max-w-[120px] block">{p.subcategory || '—'}</span>
                     </td>
                     <td className="px-2 py-3">
-                      <span className="text-[11px] text-[#475569] truncate max-w-[100px] block">{p.brand}</span>
+                      <span className="text-[11px] text-[#767680] tabular-nums">{p.cost != null ? fmtBRL(p.cost) : '—'}</span>
                     </td>
                     <td className="px-2 py-3">
-                      <span className="text-[11px] text-[#767680]">{p.cost != null ? fmtBRL(p.cost) : '—'}</span>
+                      {(() => {
+                        const m = marginOf(p);
+                        if (m === null) return <span className="text-[11px] text-[#a3abbd]">—</span>;
+                        return (
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${m < LOW_MARGIN ? 'bg-amber-50 text-amber-800' : 'bg-[#f1f3f8] text-[#24324b]'}`}
+                            title={`Lucro bruto de ${fmtBRL(p.price - (p.cost ?? 0))} por unidade`}
+                          >
+                            {m.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
                       <button
@@ -1470,11 +1556,15 @@ export const ProductsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => saveProduct({ ...p, active: p.active !== true }, [])}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${p.active === true ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                        role="switch"
+                        aria-checked={p.active === true}
+                        className="group/sw inline-flex items-center gap-2 cursor-pointer"
                         title={p.active === true ? 'Clique para inativar' : 'Clique para ativar'}
                       >
-                        <span className="material-symbols-outlined text-[14px]">{p.active === true ? 'check_circle' : 'cancel'}</span>
-                        {p.active === true ? 'Ativo' : 'Inativo'}
+                        <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${p.active === true ? 'bg-emerald-500' : 'bg-[#d5d9e2] group-hover/sw:bg-[#c3c9d6]'}`}>
+                          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${p.active === true ? 'left-[18px]' : 'left-0.5'}`} />
+                        </span>
+                        <span className={`text-[11px] font-bold ${p.active === true ? 'text-emerald-700' : 'text-[#8992a4]'}`}>{p.active === true ? 'Ativo' : 'Inativo'}</span>
                       </button>
                     </td>
                     <td className="px-2 py-3">
@@ -1492,6 +1582,17 @@ export const ProductsTab: React.FC = () => {
                           Oferta VM7: {fmtBRL(p.erpOfferPrice)}
                         </span>
                       )}
+                    </td>
+                    <td className="px-2 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <a
+                        href={`/produto/${encodeURIComponent(p.id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={p.active === true ? 'Ver na loja' : 'Produto inativo: a página não abre na loja'}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${p.active === true ? 'text-[#8992a4] hover:bg-[#eef1fb] hover:text-[#4156b8]' : 'pointer-events-none text-[#d5d9e2]'}`}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                      </a>
                     </td>
                   </tr>
                 );

@@ -123,7 +123,7 @@ export const Notice: React.FC<{ kind: 'ok' | 'error'; children: React.ReactNode 
   </div>
 );
 
-export const fmtBRL = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+export const fmtBRL = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export const Pagination: React.FC<{
   page: number;
