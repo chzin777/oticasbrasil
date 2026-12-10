@@ -934,11 +934,11 @@ export const ProductsTab: React.FC = () => {
   const kpis = [
     { id: 'all', label: 'Todos os produtos', value: catalogProducts.length, icon: 'inventory_2', color: 'blue' },
     { id: 'discounted', label: 'Em promoção', value: catalogProducts.filter((p) => p.originalPrice && p.originalPrice > p.price).length, icon: 'sell', color: 'lime' },
-    ...CATEGORIES.map((c) => ({
+    ...CATEGORIES.filter((c) => c.value !== 'rayban-meta').map((c) => ({
       id: c.value,
       label: c.label,
       value: catalogProducts.filter((p) => p.category === c.value).length,
-      icon: c.value === 'armacoes' ? 'eyeglasses' : c.value === 'oculos-de-sol' ? 'light_mode' : c.value === 'lentes-de-grau' ? 'visibility' : 'smart_toy',
+      icon: c.value === 'armacoes' ? 'eyeglasses' : c.value === 'oculos-de-sol' ? 'light_mode' : 'visibility',
       color: 'blue',
     })),
   ];
@@ -1175,7 +1175,7 @@ export const ProductsTab: React.FC = () => {
           </button>
         </div>
       </header>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((kpi) => {
           const active = quickFilter === kpi.id;
           return (
