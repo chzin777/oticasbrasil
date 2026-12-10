@@ -37,6 +37,7 @@ const TAB_PATHS: Record<string, string> = {
   showcases: 'vitrines',
   tags: 'tags',
   reviews: 'avaliacoes',
+  questions: 'perguntas',
   discounts: 'descontos',
   coupons: 'cupons',
   'free-shipping': 'frete-gratis',

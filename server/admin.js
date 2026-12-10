@@ -1136,105 +1136,133 @@ export const registerAdminRoutes = (app, deps) => {
 
   /* ---------- Dashboard Stats (Dados Reais) ---------- */
 
+  /* Resumo: vendas aprovadas (pagas e não reembolsadas) no período e no período anterior de mesmo tamanho */
   app.get('/api/admin/dashboard/stats', requireAdmin('catalog'), async (req, res, next) => {
-    const period = req.query.period === '7d' ? 7 : req.query.period === '90d' ? 90 : 30;
+    const days = req.query.period === '7d' ? 7 : req.query.period === '90d' ? 90 : 30;
+    const PAID = `o.status IN ('payment_confirmed', 'processing', 'shipped', 'completed') AND COALESCE(o.payment_status, '') <> 'refunded'`;
+    const CUR = `o.created_at >= NOW() - make_interval(days => $1::int)`;
+    const PREV = `o.created_at >= NOW() - make_interval(days => $1::int * 2) AND o.created_at < NOW() - make_interval(days => $1::int)`;
+    const safeCount = (sql, params = []) => pool.query(sql, params).then((r) => r.rows[0]?.count ?? 0).catch(() => 0);
     try {
-      const [ordersResult, catalogResult, couponsResult] = await Promise.all([
+      const [summary, customers, visitors, daily, statuses, payments, categories, weekdays, topProducts, recent] = await Promise.all([
         pool.query(
           `SELECT
-            COUNT(*)::int AS total_orders,
-            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS total_revenue,
-            COALESCE(AVG(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS avg_ticket,
-            COUNT(*) FILTER (WHERE created_at >= NOW() - ($1 || ' days')::interval)::int AS period_orders,
-            COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded' AND created_at >= NOW() - ($1 || ' days')::interval), 0)::float AS period_revenue
-           FROM orders`,
-          [period],
+             COALESCE(SUM(o.total) FILTER (WHERE ${PAID} AND ${CUR}), 0)::float AS revenue,
+             COALESCE(SUM(o.total) FILTER (WHERE ${PAID} AND ${PREV}), 0)::float AS prev_revenue,
+             COUNT(*) FILTER (WHERE ${PAID} AND ${CUR})::int AS orders,
+             COUNT(*) FILTER (WHERE ${PAID} AND ${PREV})::int AS prev_orders,
+             COUNT(*) FILTER (WHERE ${CUR})::int AS all_orders,
+             COUNT(*) FILTER (WHERE ${PREV})::int AS prev_all_orders,
+             COUNT(*) FILTER (WHERE ${CUR} AND (o.status = 'canceled' OR o.payment_status = 'refunded'))::int AS canceled,
+             COUNT(*) FILTER (WHERE ${PREV} AND (o.status = 'canceled' OR o.payment_status = 'refunded'))::int AS prev_canceled,
+             COALESCE(SUM(o.total) FILTER (WHERE ${PAID}), 0)::float AS total_revenue,
+             COUNT(*) FILTER (WHERE ${PAID})::int AS total_orders
+           FROM orders o`,
+          [days],
         ),
         pool.query(
-          `SELECT
-            COUNT(DISTINCT oi.product_id)::int AS active_products,
-            COUNT(DISTINCT oi.product_snapshot->>'brand')::int AS brands_count,
-            COALESCE(AVG((oi.product_snapshot->>'price')::numeric), 0)::float AS avg_price,
-            (SELECT json_agg(json_build_object('category', cat, 'count', cnt))
-             FROM (
-               SELECT oi2.product_snapshot->>'category' AS cat, COUNT(*)::int AS cnt
-               FROM order_items oi2
-               INNER JOIN orders o2 ON o2.id = oi2.order_id AND o2.status <> 'canceled' AND o2.payment_status <> 'refunded'
-               WHERE oi2.product_snapshot->>'category' IS NOT NULL
-               GROUP BY oi2.product_snapshot->>'category'
-             ) sub) AS category_mix
-           FROM order_items oi
-           INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled' AND o.payment_status <> 'refunded'`,
+          `SELECT COUNT(*) FILTER (WHERE created_at >= NOW() - make_interval(days => $1::int))::int AS cur,
+                  COUNT(*) FILTER (WHERE created_at >= NOW() - make_interval(days => $1::int * 2) AND created_at < NOW() - make_interval(days => $1::int))::int AS prev
+           FROM customers`,
+          [days],
         ),
         pool.query(
-          `SELECT COUNT(*)::int AS total_coupons,
-                  COUNT(*) FILTER (WHERE active = TRUE)::int AS active_coupons
-           FROM discount_policies`,
+          `SELECT COUNT(DISTINCT visitor_id) FILTER (WHERE viewed_at >= NOW() - make_interval(days => $1::int))::int AS cur,
+                  COUNT(DISTINCT visitor_id) FILTER (WHERE viewed_at >= NOW() - make_interval(days => $1::int * 2) AND viewed_at < NOW() - make_interval(days => $1::int))::int AS prev
+           FROM product_views`,
+          [days],
+        ).catch(() => ({ rows: [{ cur: 0, prev: 0 }] })),
+        pool.query(
+          `WITH days AS (
+             SELECT generate_series(
+               (NOW() AT TIME ZONE 'America/Sao_Paulo')::date - ($1::int * 2 - 1),
+               (NOW() AT TIME ZONE 'America/Sao_Paulo')::date,
+               INTERVAL '1 day'
+             )::date AS day
+           )
+           SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
+                  COALESCE(SUM(o.total) FILTER (WHERE ${PAID}), 0)::float AS revenue,
+                  COUNT(o.id) FILTER (WHERE ${PAID})::int AS orders
+           FROM days d
+           LEFT JOIN orders o ON (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d.day
+           GROUP BY d.day ORDER BY d.day`,
+          [days],
+        ),
+        pool.query(
+          `SELECT CASE WHEN o.payment_status = 'refunded' THEN 'canceled' ELSE o.status END AS status, COUNT(*)::int AS count
+           FROM orders o WHERE ${CUR} GROUP BY 1`,
+          [days],
+        ),
+        pool.query(
+          `SELECT o.payment_method AS method, COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0)::float AS revenue
+           FROM orders o WHERE ${PAID} AND ${CUR} GROUP BY 1 ORDER BY revenue DESC`,
+          [days],
+        ),
+        pool.query(
+          `SELECT COALESCE(i.product_snapshot->>'category', 'outros') AS category,
+                  SUM(i.quantity)::int AS units, SUM(i.quantity * i.unit_price)::float AS revenue
+           FROM order_items i JOIN orders o ON o.id = i.order_id
+           WHERE ${PAID} AND ${CUR} GROUP BY 1 ORDER BY revenue DESC`,
+          [days],
+        ),
+        pool.query(
+          `SELECT EXTRACT(DOW FROM o.created_at AT TIME ZONE 'America/Sao_Paulo')::int AS dow,
+                  COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0)::float AS revenue
+           FROM orders o WHERE ${PAID} AND ${CUR} GROUP BY 1`,
+          [days],
+        ),
+        pool.query(
+          `SELECT i.product_id AS "productId",
+                  MAX(i.product_snapshot->>'name') AS name, MAX(i.product_snapshot->>'image') AS image, MAX(i.product_snapshot->>'brand') AS brand,
+                  SUM(i.quantity)::int AS units, SUM(i.quantity * i.unit_price)::float AS revenue
+           FROM order_items i JOIN orders o ON o.id = i.order_id
+           WHERE ${PAID} AND ${CUR}
+           GROUP BY i.product_id ORDER BY revenue DESC LIMIT 5`,
+          [days],
+        ),
+        pool.query(
+          `SELECT o.id, o.status, o.payment_status AS "paymentStatus", o.payment_method AS "paymentMethod", o.total::float AS total, o.created_at AS "createdAt",
+                  c.name AS customer, (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) AS items
+           FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
+           ORDER BY o.created_at DESC LIMIT 6`,
         ),
       ]);
 
-      const orders = ordersResult.rows[0];
-      const catalog = catalogResult.rows[0];
-      const coupons = couponsResult.rows[0];
+      const [toShip, awaitingPayment, questions, reviews, returns] = await Promise.all([
+        safeCount(`SELECT COUNT(*)::int AS count FROM orders WHERE status IN ('payment_confirmed', 'processing') AND COALESCE(payment_status, '') <> 'refunded'`),
+        safeCount(`SELECT COUNT(*)::int AS count FROM orders WHERE status = 'awaiting_payment' AND payment_status IN ('pending', 'overdue')`),
+        safeCount(`SELECT COUNT(*)::int AS count FROM product_questions WHERE status = 'pending'`),
+        safeCount(`SELECT COUNT(*)::int AS count FROM product_reviews WHERE status = 'pending'`),
+        safeCount(`SELECT COUNT(*)::int AS count FROM return_requests WHERE status = 'requested'`),
+      ]);
 
-      // Time series: revenue/orders per day for the selected period
-      const { rows: timeSeries } = await pool.query(
-        `SELECT
-          DATE(created_at) AS date,
-          COUNT(*)::int AS orders,
-          COALESCE(SUM(total) FILTER (WHERE status <> 'canceled' AND payment_status <> 'refunded'), 0)::float AS revenue
-         FROM orders
-         WHERE created_at >= NOW() - ($1 || ' days')::interval
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC`,
-        [period],
-      );
-
-      // Top products by revenue
-      const { rows: topProducts } = await pool.query(
-        `SELECT
-          oi.product_snapshot->>'name' AS name,
-          oi.product_snapshot->>'image' AS image,
-          oi.product_snapshot->>'brand' AS brand,
-          SUM(oi.quantity * oi.unit_price)::float AS revenue,
-          SUM(oi.quantity)::int AS units
-         FROM order_items oi
-         INNER JOIN orders o ON o.id = oi.order_id AND o.status <> 'canceled' AND o.payment_status <> 'refunded'
-         WHERE o.created_at >= NOW() - ($1 || ' days')::interval
-         GROUP BY oi.product_snapshot->>'name', oi.product_snapshot->>'image', oi.product_snapshot->>'brand'
-         ORDER BY revenue DESC
-         LIMIT 5`,
-        [period],
-      );
-
-      // Category distribution from real orders
-      const categoryMix = {};
-      if (catalog.category_mix) {
-        for (const item of catalog.category_mix) {
-          if (item?.category) categoryMix[item.category] = (categoryMix[item.category] || 0) + 1;
-        }
-      }
-
+      const s = summary.rows[0];
       res.json({
+        period: days,
         kpis: {
-          totalRevenue: orders.total_revenue,
-          periodRevenue: orders.period_revenue,
-          totalOrders: orders.total_orders,
-          periodOrders: orders.period_orders,
-          avgTicket: orders.avg_ticket,
-          activeProducts: catalog.active_products,
-          brandsCount: catalog.brands_count,
-          avgPrice: catalog.avg_price,
-          activeCoupons: coupons.active_coupons,
-          totalCoupons: coupons.total_coupons,
+          revenue: s.revenue,
+          prevRevenue: s.prev_revenue,
+          orders: s.orders,
+          prevOrders: s.prev_orders,
+          allOrders: s.all_orders,
+          prevAllOrders: s.prev_all_orders,
+          canceled: s.canceled,
+          prevCanceled: s.prev_canceled,
+          newCustomers: customers.rows[0].cur,
+          prevNewCustomers: customers.rows[0].prev,
+          visitors: visitors.rows[0].cur,
+          prevVisitors: visitors.rows[0].prev,
+          totalRevenue: s.total_revenue,
+          totalOrders: s.total_orders,
         },
-        timeSeries: timeSeries.map((r) => ({
-          date: r.date,
-          orders: r.orders,
-          revenue: r.revenue,
-        })),
-        categoryMix,
-        topProducts,
+        daily: daily.rows,
+        statuses: Object.fromEntries(statuses.rows.map((row) => [row.status, row.count])),
+        payments: payments.rows,
+        categories: categories.rows,
+        weekdays: weekdays.rows,
+        topProducts: topProducts.rows,
+        recentOrders: recent.rows,
+        pending: { toShip, awaitingPayment, questions, reviews, returns },
       });
     } catch (error) {
       next(error);
