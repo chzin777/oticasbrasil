@@ -137,8 +137,25 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="w-full flex flex-col bg-white">
+      {/* 1. HERO SECTION — HeroCapa (estilo DAPS com parallax multicamada) */}
+      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
+        {activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? (
+          <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} />
+        ) : (
+          <HeroCapa
+            onSelectProduct={onSelectProduct}
+            onOpenCatalog={onOpenCatalog}
+            theme={heroTheme}
+            christmasEnabled={storeSettings.seasonal.christmasEnabled}
+          />
+        )}
+
+        {/* Botão de alternância de tema do Hero */}
+              </div>
+
+      {/* Maiores descontos — logo abaixo do hero (mesmo order, vem depois no DOM) */}
       {topDiscountProducts.length > 0 && (
-        <section className="relative order-[-1] overflow-hidden border-b border-[#e9edc7] bg-[#f7f9e8] py-10 sm:py-14">
+        <section style={{ order: sectionOrder('hero') }} className="relative overflow-hidden border-b border-[#e9edc7] bg-[#f7f9e8] py-10 sm:py-14">
           <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-[#C4D600]/20 blur-3xl" />
           <HomeShelf
             list={{
@@ -169,22 +186,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </section>
       )}
-
-      {/* 1. HERO SECTION — HeroCapa (estilo DAPS com parallax multicamada) */}
-      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
-        {activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? (
-          <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} />
-        ) : (
-          <HeroCapa
-            onSelectProduct={onSelectProduct}
-            onOpenCatalog={onOpenCatalog}
-            theme={heroTheme}
-            christmasEnabled={storeSettings.seasonal.christmasEnabled}
-          />
-        )}
-
-        {/* Botão de alternância de tema do Hero */}
-              </div>
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
       <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-white py-16 sm:py-20 relative z-0">
