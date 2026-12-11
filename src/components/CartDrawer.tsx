@@ -223,6 +223,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <span>Finalizar Compra</span>
               <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
             </button>
+            {/* Fecha a sacola e deixa o cliente na página em que estava, para adicionar mais produtos */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full border border-[#061748] text-[#061748] text-sm font-bold py-3 rounded-full hover:bg-[#061748] hover:text-white transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
+              <span>Continuar comprando</span>
+            </button>
             <p className="text-[10px] text-center text-[#6b6e76] leading-relaxed">
               Pagamento seguro · Entrega garantida
             </p>
