@@ -5,7 +5,6 @@ import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
 import { Pagination } from './ui';
-import { PackingStation } from './PackingStation';
 
 interface OrderRecord {
   id: string;
@@ -656,7 +655,6 @@ export const OrdersTab: React.FC = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [packing, setPacking] = useState(false);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -716,7 +714,10 @@ export const OrdersTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => setPacking(true)}
+          onClick={() => {
+            // Conferência tem página própria no painel (Vendas › Conferência)
+            window.dispatchEvent(new CustomEvent('admin:open-tab', { detail: 'packing' }));
+          }}
           className="flex items-center gap-1.5 rounded-xl bg-[#4156b8] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#3344a0] cursor-pointer"
         >
           <span className="material-symbols-outlined text-[17px]">barcode_scanner</span>
@@ -925,7 +926,6 @@ export const OrdersTab: React.FC = () => {
       </div>
 
       {openOrder && <OrderDrawer order={openOrder} onClose={() => setOpenId(null)} onChanged={loadOrders} />}
-      {packing && <PackingStation onClose={() => setPacking(false)} onChanged={() => void loadOrders()} />}
     </section>
   );
 };

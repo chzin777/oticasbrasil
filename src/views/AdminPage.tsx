@@ -17,6 +17,7 @@ const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ 
 const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
 const InsightsTab = React.lazy(() => import('./admin/InsightsTab').then((m) => ({ default: m.InsightsTab })));
 const ReturnsTab = React.lazy(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
+const PackingPage = React.lazy(() => import('./admin/PackingPage').then((m) => ({ default: m.PackingPage })));
 const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
 const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
 const FreeShippingTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
@@ -32,6 +33,7 @@ const PageEditorTab = React.lazy(() =>
 const TAB_PATHS: Record<string, string> = {
   dashboard: 'resumo',
   orders: 'pedidos',
+  packing: 'conferencia',
   customers: 'clientes',
   returns: 'trocas-e-devolucoes',
   products: 'produtos',
@@ -73,6 +75,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', ownHeader: true, el: <DashboardTab /> },
   { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', ownHeader: true, el: <OrdersTab /> },
+  { id: 'packing', label: 'Conferência', desc: 'Confira os produtos, imprima a etiqueta e marque o envio', icon: 'barcode_scanner', permission: 'orders', ownHeader: true, el: <PackingPage /> },
   { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', ownHeader: true, el: <ReturnsTab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', ownHeader: true, el: <CustomersTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', ownHeader: true, el: <ProductsTab /> },
@@ -93,7 +96,7 @@ const TABS: TabDef[] = [
 ];
 
 const NAV_GROUPS = [
-  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers'] },
+  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'packing', 'returns', 'customers'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'showcases', 'tags', 'reviews', 'questions', 'insights'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'kits', 'banners', 'page-editor'] },
 ];
@@ -184,8 +187,19 @@ const AdminPage: React.FC = () => {
       setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
       setTab(id);
     };
+    // Telas internas abrem outra tela pelo id (ex.: Pedidos › "Conferir pedidos" abre a Conferência)
+    const onOpenTab = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (!TAB_PATHS[id]) return;
+      setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setTab(id);
+    };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('admin:open-tab', onOpenTab);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('admin:open-tab', onOpenTab);
+    };
   }, []);
 
   useEffect(() => {

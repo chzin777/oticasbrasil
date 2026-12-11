@@ -886,6 +886,50 @@ export const registerAdminRoutes = (app, deps) => {
     }
   });
 
+  /* Fila da página de Conferência: pedidos pagos ainda não conferidos e os já conferidos que esperam a etiqueta/envio */
+  app.get('/api/admin/packing/queue', requireAdmin('orders'), async (_req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT o.id, o.status, o.delivery_method, o.address, o.tracking_code, o.label_id, o.label_error,
+                o.shipping_service, o.checked_at, o.checked_by, o.created_at, c.name,
+                COALESCE(json_agg(json_build_object(
+                  'name', i.product_snapshot->>'name',
+                  'image', CASE WHEN i.product_snapshot->>'image' LIKE 'data:%' THEN NULL ELSE i.product_snapshot->>'image' END,
+                  'quantity', i.quantity
+                ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+           FROM orders o
+           JOIN customers c ON c.id = o.customer_id
+           LEFT JOIN order_items i ON i.order_id = o.id
+          WHERE o.status = ANY($1::text[]) AND COALESCE(o.payment_status, '') NOT IN ('refunded', 'refund_pending')
+          GROUP BY o.id, c.name
+          ORDER BY o.created_at ASC
+          LIMIT 300`,
+        [PACKABLE_STATUSES],
+      );
+      const card = (order) => ({
+        id: order.id,
+        name: order.name,
+        createdAt: order.created_at,
+        pickup: order.delivery_method === 'boutique',
+        pickupStore: order.address?.pickupStore?.label || null,
+        city: order.address?.city ? `${order.address.city}${order.address.state ? `/${order.address.state}` : ''}` : null,
+        shippingService: order.shipping_service,
+        trackingCode: order.tracking_code,
+        hasLabel: Boolean(order.label_id && order.tracking_code),
+        labelError: order.label_error,
+        checkedAt: order.checked_at,
+        checkedBy: order.checked_by,
+        items: order.items,
+      });
+      res.json({
+        toCheck: rows.filter((order) => !order.checked_at).map(card),
+        ready: rows.filter((order) => order.checked_at).map(card),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Vincula um código de barras desconhecido (ex.: EAN da caixa) ao produto, para ser reconhecido nas próximas conferências
   app.post('/api/admin/packing/barcodes', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
     try {
