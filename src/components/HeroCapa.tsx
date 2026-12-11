@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -73,9 +73,24 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
   const prevTheme = useRef(visualTheme);
   const [discountUnlocked, setDiscountUnlocked] = useState(false);
   const isBlackFriday = !christmasEnabled && theme === 'blackfriday';
-  const backgroundImage = christmasEnabled ? '/christmas-hero-bg.png' : SITE_CONFIG.images[theme].background;
+  const backgroundImage = christmasEnabled ? '/christmas-hero-bg.jpg' : SITE_CONFIG.images[theme].background;
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
   useSiteData();
+
+  /* Foto do fundo só aparece inteira e decodificada, com entrada suave (antes ela surgia em faixas, de cima para baixo) */
+  const [bgReady, setBgReady] = useState(false);
+  useEffect(() => {
+    setBgReady(false);
+    let active = true;
+    const done = () => { if (active) setBgReady(true); };
+    const image = new Image();
+    image.onload = () => { image.decode().then(done, done); };
+    image.onerror = done;
+    image.src = backgroundImage;
+    const fallback = window.setTimeout(done, 6000);
+    return () => { active = false; window.clearTimeout(fallback); };
+  }, [backgroundImage]);
+  const bgClass = bgReady ? 'hc-bg-ready' : 'hc-bg-pending';
 
   useGSAP(
     () => {
@@ -174,7 +189,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
           ============================================================ */}
       {christmasEnabled ? (
         <>
-          <div className="hc-parallax-container hc-christmas-background" data-parallax-layers aria-hidden="true">
+          <div className={`hc-parallax-container hc-christmas-background ${bgClass}`} data-parallax-layers aria-hidden="true">
             <div className="hc-parallax-layer" data-parallax-layer="1" style={{ backgroundImage: `url("${backgroundImage}")` }} />
           </div>
           <div className="hc-texto hc-texto-christmas">
@@ -320,7 +335,7 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
           </div>
 
           {/* Camadas parallax do background — controladas pelo GSAP ScrollTrigger */}
-          <div className="hc-parallax-container" data-parallax-layers aria-hidden="true">
+          <div className={`hc-parallax-container ${bgClass}`} data-parallax-layers aria-hidden="true">
             <div className="hc-parallax-layer" data-parallax-layer="1" style={{ backgroundImage: `url("${backgroundImage}")` }} />
             <div className="hc-parallax-layer" data-parallax-layer="2" style={{ backgroundImage: `url("${SITE_CONFIG.images[theme].background}")` }} />
             <div className="hc-parallax-layer" data-parallax-layer="3" style={{ backgroundImage: `url("${SITE_CONFIG.images[theme].background}")` }} />

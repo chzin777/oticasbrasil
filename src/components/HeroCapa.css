@@ -25,6 +25,21 @@
   pointer-events: none;
 }
 
+/* Entrada da foto do fundo: fica escondida até carregar inteira e entra com fade, zoom e desfoque suaves */
+.hc-parallax-container.hc-bg-pending {
+  opacity: 0;
+}
+.hc-parallax-container.hc-bg-ready {
+  animation: hc-bg-in 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes hc-bg-in {
+  from { opacity: 0; transform: scale(1.08); filter: blur(16px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-parallax-container.hc-bg-ready { animation: none; opacity: 1; }
+}
+
 /* Tema Black Friday: mantém overflow padrão para evitar sobreposição ao rolar */
 .hc-theme-blackfriday {
   overflow: hidden;
