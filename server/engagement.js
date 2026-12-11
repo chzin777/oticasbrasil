@@ -160,7 +160,7 @@ export const registerEngagement = (app, deps) => {
   };
 
   const limitByIp = async (req, res, scope, max, seconds) => {
-    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const address = String(req.headers['cf-connecting-ip'] || req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
     const key = `${scope}:${address}`;
     const attempts = await redis.incr(key);
     if (attempts === 1) await redis.expire(key, seconds);

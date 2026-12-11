@@ -82,6 +82,17 @@ const handleNext = nextApp.getRequestHandler();
 
 const app = express();
 app.disable('x-powered-by');
+/* Cabeçalhos de segurança em todas as respostas: sem embutir o site em outro (clickjacking), sem adivinhar tipo de arquivo,
+   HTTPS obrigatório no navegador e sem acesso a câmera/microfone/localização por padrão */
+app.use((req, res, next) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=(self)');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (viaHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 
 const jsonError = (res, status, message) => res.status(status).json({ error: message });
@@ -115,12 +126,18 @@ const verifyPassword = async (password, storedHash) => {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 
-const cookieOptions = (maxAge) => [
+// Acesso pelo site público chega via Cloudflare em HTTPS (o túnel até o servidor é HTTP interno)
+const viaHttps = (req) => Boolean(req && (
+  /"scheme":"https"/.test(String(req.headers['cf-visitor'] || ''))
+  || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
+));
+
+const cookieOptions = (maxAge, req) => [
   `${sessionCookieName}=`,
   'Path=/',
   'HttpOnly',
   'SameSite=Lax',
-  ...(isCookieSecure ? ['Secure'] : []),
+  ...(isCookieSecure || viaHttps(req) ? ['Secure'] : []),
   ...(maxAge === undefined ? [] : [`Max-Age=${maxAge}`]),
 ].join('; ');
 
@@ -142,13 +159,13 @@ const createSession = async (res, user) => {
   const token = randomBytes(32).toString('hex');
   const lifetime = sessionLifetimeFor(user);
   await redis.set(`session:${token}`, JSON.stringify(user), { EX: lifetime });
-  res.setHeader('Set-Cookie', cookieOptions(lifetime).replace(`${sessionCookieName}=`, `${sessionCookieName}=${token}`));
+  res.setHeader('Set-Cookie', cookieOptions(lifetime, res.req).replace(`${sessionCookieName}=`, `${sessionCookieName}=${token}`));
 };
 
 const destroySession = async (req, res) => {
   const token = readSessionToken(req);
   if (token) await redis.del(`session:${token}`);
-  res.setHeader('Set-Cookie', cookieOptions(0));
+  res.setHeader('Set-Cookie', cookieOptions(0, req));
 };
 
 const requireCustomer = async (req, res, next) => {
@@ -189,7 +206,7 @@ const requireSameOrigin = (req, res, next) => {
 const limitAttempts = async (req, res, next) => {
   try {
     const identity = String(req.body?.email || '').trim().toLowerCase().slice(0, 254);
-    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const address = (clientIp(req) || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
     const key = `login-attempts:${address}:${identity}`;
     const attempts = await redis.incr(key);
     if (attempts === 1) await redis.expire(key, 600);
@@ -377,7 +394,7 @@ app.get('/api/store/christmas-coupon', async (_req, res, next) => {
 
 app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next) => {
   try {
-    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const address = (clientIp(req) || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
     const key = `coupon-attempts:${address}`;
     const attempts = await redis.incr(key);
     if (attempts === 1) await redis.expire(key, 900);
@@ -2076,7 +2093,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
 /* Frete dos Correios para um CEP: produto (página do produto) ou itens da sacola (checkout) */
 app.post('/api/store/shipping/quote', requireSameOrigin, async (req, res, next) => {
   try {
-    const address = String(req.ip || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
+    const address = (clientIp(req) || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
     const key = `shipping-quote:${address}`;
     const attempts = await redis.incr(key);
     if (attempts === 1) await redis.expire(key, 600);

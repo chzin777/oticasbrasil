@@ -87,6 +87,14 @@ services:
       pull_policy: never
       restart: unless-stopped
       stop_grace_period: 30s
+      # Contenção: mesmo se alguém explorar uma falha, o processo não ganha privilégios nem consome a máquina inteira (ex.: mineração)
+      security_opt:
+        - no-new-privileges:true
+      cap_drop:
+        - ALL
+      mem_limit: 1536m
+      cpus: 2
+      pids_limit: 512
       environment:
         PORT: 3000
         DATABASE_URL: postgres://oticas_site:${POSTGRES_PASSWORD}@pgbouncer:6432/oticas_site
