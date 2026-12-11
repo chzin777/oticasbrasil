@@ -433,3 +433,5 @@ CREATE INDEX IF NOT EXISTS search_queries_searched_idx ON search_queries (search
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_error TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_attempts INTEGER NOT NULL DEFAULT 0;
+-- Etiqueta cancelada nos Correios quando o pedido é cancelado
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_canceled_at TIMESTAMPTZ;

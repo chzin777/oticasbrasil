@@ -266,3 +266,8 @@ export const shippingLabelPdf = async (trackingCode) => {
     ? 'Os Correios ainda estão liberando esta etiqueta. Tente de novo em alguns segundos.'
     : message || 'Os Correios ainda estão gerando o rótulo. Tente de novo em alguns segundos.');
 };
+
+/* Cancela a pré-postagem (só dá enquanto o objeto não foi postado) */
+export const cancelShippingLabel = async (labelId) => {
+  await send('DELETE', `/prepostagem/v1/prepostagens/${encodeURIComponent(labelId)}`);
+};

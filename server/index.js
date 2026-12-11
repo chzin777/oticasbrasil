@@ -15,7 +15,7 @@ import { loadSettings, maxInstallmentsFor } from './settings.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
-import { applyFreeShipping, correiosConfigured, CorreiosError, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
+import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -2239,6 +2239,31 @@ const createPendingLabels = async () => {
     [LABEL_MAX_ATTEMPTS],
   );
   for (const order of rows) await createLabelFor(order.id).catch(() => {});
+  await cancelLabelsOfCanceledOrders();
+};
+
+/* Pedido cancelado (pelo cliente, pelo admin ou pelo Asaas) cancela a etiqueta ainda não postada nos Correios */
+const cancelLabelsOfCanceledOrders = async () => {
+  const { rows } = await pool.query(
+    `SELECT id, label_id FROM orders
+      WHERE status = 'canceled' AND label_id IS NOT NULL AND label_canceled_at IS NULL
+        AND label_attempts < $1
+      ORDER BY updated_at
+      LIMIT 20`,
+    [LABEL_MAX_ATTEMPTS],
+  );
+  for (const order of rows) {
+    try {
+      await cancelShippingLabel(order.label_id);
+      await pool.query('UPDATE orders SET label_canceled_at = NOW(), label_error = NULL WHERE id = $1', [order.id]);
+    } catch (error) {
+      console.error(`[correios] Falha ao cancelar a etiqueta do pedido ${order.id}:`, error.message);
+      await pool.query(
+        'UPDATE orders SET label_error = $1, label_attempts = label_attempts + 1 WHERE id = $2',
+        [`Cancelamento da etiqueta: ${String(error.message || 'erro desconhecido')}`.slice(0, 500), order.id],
+      ).catch(() => {});
+    }
+  }
 };
 
 /* Etiqueta postada (primeiro movimento real no rastreio) vira "Enviado" sozinho */

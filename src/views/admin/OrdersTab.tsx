@@ -23,6 +23,7 @@ interface OrderRecord {
   tracking_code: string | null;
   label_id?: string | null;
   label_error?: string | null;
+  label_canceled_at?: string | null;
   created_at: string;
   installments?: number;
   payment_url?: string | null;
@@ -477,7 +478,17 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                   <p>{[address.neighborhood, [address.city, address.state].filter(Boolean).join('/')].filter(Boolean).join(' · ')}</p>
                   {address.cep && <p>CEP {address.cep}</p>}
                 </div>
-                {order.label_id && (
+                {order.label_id && order.status === 'canceled' && (
+                  <p className={`mt-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-[13px] ${order.label_canceled_at ? 'border-[#e1e6f0] bg-white text-[#4a5671]' : order.label_error ? 'border-red-200 bg-red-50 text-red-800' : 'border-[#e1e6f0] bg-white text-[#4a5671]'}`}>
+                    <span className="material-symbols-outlined text-[18px]">{order.label_canceled_at ? 'block' : order.label_error ? 'error' : 'hourglass_top'}</span>
+                    <span className="min-w-0 break-words">
+                      {order.label_canceled_at
+                        ? 'Etiqueta cancelada nos Correios junto com o pedido.'
+                        : order.label_error || 'Cancelando a etiqueta nos Correios (até 2 minutos).'}
+                    </span>
+                  </p>
+                )}
+                {order.label_id && order.status !== 'canceled' && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6f0] bg-white px-4 py-3">
                     <p className="min-w-0 text-[13px] text-[#4a5671]">
                       Etiqueta dos Correios gerada

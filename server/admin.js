@@ -716,7 +716,7 @@ export const registerAdminRoutes = (app, deps) => {
     try {
       const { rows } = await pool.query(
         `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
-                o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.free_shipping, o.shipping_service, o.shipping_cost, o.tracking_code, o.label_id, o.label_error, o.created_at,
+                o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.free_shipping, o.shipping_service, o.shipping_cost, o.tracking_code, o.label_id, o.label_error, o.label_canceled_at, o.created_at,
                 o.installments, o.payment_url,
                 c.email, c.name, c.phone,
                 COALESCE(json_agg(json_build_object(
