@@ -213,15 +213,16 @@ export const Footer: React.FC<FooterProps> = ({
 
           <div className="flex items-center gap-6">
             <span className="font-mono text-[10px] opacity-60">CNPJ 01.536.747/0001-21</span>
-            <div className="flex flex-col items-end gap-1 text-[10px] font-bold uppercase tracking-wider opacity-40">
-              <span>Feito com precisão no Brasil</span>
+            <div className="flex flex-col items-center md:items-end gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-40">Feito com precisão no Brasil</span>
               <a
                 href="https://www.linkedin.com/in/christofer-henrique-43366725b/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:opacity-100 hover:text-[#C4D600] transition-colors normal-case font-normal"
+                className="group text-[12px] text-white/70 transition-colors hover:text-white"
               >
-                Desenvolvido por Christofer Henrique
+                Desenvolvido por{' '}
+                <span className="font-semibold text-[#C4D600] underline-offset-4 group-hover:underline">Christofer Henrique</span>
               </a>
             </div>
           </div>
