@@ -178,4 +178,4 @@ export const Pagination: React.FC<{
   );
 };
 
-export const STORAGE_FULL_MSG = 'Não foi possível salvar: o armazenamento do navegador está cheio. Use fotos menores ou links de imagem.';
+export const STORAGE_FULL_MSG = 'Não foi possível salvar. Verifique a conexão e tente novamente.';

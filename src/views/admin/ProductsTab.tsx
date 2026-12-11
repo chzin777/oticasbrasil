@@ -7,6 +7,7 @@ import {
   createProduct,
   deleteProduct,
   fileToDataUrl,
+  uploadProductImage,
   getProductTags,
   getRemovedProducts,
   isCustomProduct,
@@ -165,7 +166,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
     if (!files?.length) return;
     setUploading(true);
     try {
-      const urls = await Promise.all(Array.from(files).map((f) => fileToDataUrl(f)));
+      const urls = await Promise.all(Array.from(files).map((file) => fileToDataUrl(file)));
       setGallery([...gallery, ...urls]);
       clearInvalidField('photos');
     } catch (e) {
@@ -194,8 +195,9 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     if (isNew && step !== PRODUCT_STEPS.length - 1) {
       if (step === 0) {
         const missingName = !p.name.trim();
@@ -251,6 +253,19 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
       let id = slugify(next.name) || `produto-${Date.now()}`;
       if (catalogProducts.some((x) => x.id === id)) id = `${id}-${Date.now().toString(36)}`;
       next.id = id;
+    }
+
+    if (gallery.some((src) => src.startsWith('data:image/'))) {
+      setUploading(true);
+      try {
+        next.gallery = await Promise.all(gallery.map((src) => src.startsWith('data:image/') ? uploadProductImage(src) : src));
+        next.image = next.gallery[0] ?? '';
+      } catch (error) {
+        toast.error('Não foi possível enviar as imagens', error instanceof Error ? error.message : 'Falha ao enviar a imagem ao servidor.');
+        return;
+      } finally {
+        setUploading(false);
+      }
     }
 
     const ok = isNew ? createProduct(next, selectedTagIds) : saveProduct(next, selectedTagIds);
@@ -804,11 +819,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 Voltar
               </button>
             )}
-            <button type="submit" className={primaryBtn}>
+            <button type="submit" className={primaryBtn} disabled={uploading}>
               {isNew && step < PRODUCT_STEPS.length - 1 ? (
-                <>Continuar <span className="material-symbols-outlined text-[17px]">arrow_forward</span></>
+                <>{uploading ? 'Enviando fotos...' : 'Continuar'} <span className="material-symbols-outlined text-[17px]">{uploading ? 'hourglass_top' : 'arrow_forward'}</span></>
               ) : (
-                <><span className="material-symbols-outlined text-[17px]">check</span>{isNew ? 'Criar produto' : 'Salvar alterações'}</>
+                <><span className="material-symbols-outlined text-[17px]">{uploading ? 'hourglass_top' : 'check'}</span>{uploading ? 'Enviando fotos...' : isNew ? 'Criar produto' : 'Salvar alterações'}</>
               )}
             </button>
           </div>

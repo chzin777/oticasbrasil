@@ -300,6 +300,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS installments INTEGER NOT NULL DEFAUL
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_payment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS asaas_installment_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pix_expires_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pix_reminder_before_sent_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pix_reminder_after_sent_at TIMESTAMPTZ;
 -- Chave da tentativa de compra: impede pedido/cobrança em dobro quando a resposta se perde
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency_idx ON orders (customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL;

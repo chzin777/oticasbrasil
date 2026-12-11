@@ -1,6 +1,6 @@
 import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
 import { ProductCard } from '../components/ProductCard';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
@@ -57,6 +57,11 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const navigate = useNavigate();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showingTopDiscounts, setShowingTopDiscounts] = useState(false);
+
+  useEffect(() => {
+    if (!showAll) setShowingTopDiscounts(false);
+  }, [showAll]);
 
   const framesProducts = useMemo(
     () => (showAll ? catalogProducts : catalogProducts.filter((p) => p.category === 'armacoes')),
@@ -77,6 +82,15 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   );
   const initialFilters = useMemo<Filters>(() => ({ ...INITIAL_FILTERS, priceRange: [0, priceCap] }), [priceCap]);
   const [filters, setFilters] = useState<Filters>(initialFilters);
+  const previousPriceCap = useRef(priceCap);
+
+  useEffect(() => {
+    const previousCap = previousPriceCap.current;
+    previousPriceCap.current = priceCap;
+    setFilters((current) => current.priceRange[1] === previousCap
+      ? { ...current, priceRange: [current.priceRange[0], priceCap] }
+      : current);
+  }, [priceCap]);
 
   // Extract unique filter options from products
   const filterOptions = useMemo(() => {
@@ -137,9 +151,19 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     return count;
   }, [filters, priceCap]);
 
-  const clearFilters = () => setFilters(initialFilters);
+  const clearFilters = () => {
+    setShowingTopDiscounts(false);
+    setFilters(initialFilters);
+  };
   const showTopDiscounts = () => {
+    setShowingTopDiscounts(true);
     setFilters({ ...initialFilters, discountRange: [discountPromoThreshold, 100] });
+    setSearchQuery('');
+    setMobileFiltersOpen(false);
+    document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const showAllProducts = () => {
+    clearFilters();
     setSearchQuery('');
     setMobileFiltersOpen(false);
     document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -358,7 +382,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             </button>
           </div>
         </div>
-        {showAll && discountPromoThreshold > 0 && (
+        {showAll && discountPromoThreshold > 0 && !showingTopDiscounts && (
           <div className="mx-auto mt-3 max-w-[1600px]">
             <button
               type="button"
@@ -366,12 +390,30 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#061748] px-4 py-3 text-left text-white transition-colors hover:bg-[#10265f] sm:px-5 cursor-pointer"
             >
               <span className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#8b9cf2]">Ofertas em destaque</span>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white">Ofertas em destaque</span>
                 <span className="mt-0.5 block text-sm font-bold sm:text-base">Confira produtos com {discountPromoThreshold}% OFF ou mais</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C4D600] px-3 py-2 text-xs font-black text-[#061748] sm:px-4 sm:text-sm">
                 Ver ofertas
                 <span className="material-symbols-outlined text-base">arrow_forward</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {showAll && showingTopDiscounts && (
+          <div className="mx-auto mt-3 max-w-[1600px]">
+            <button
+              type="button"
+              onClick={showAllProducts}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#061748] px-4 py-3 text-left text-white transition-colors hover:bg-[#10265f] sm:px-5 cursor-pointer"
+            >
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white">Ofertas em destaque</span>
+                <span className="mt-0.5 block text-sm font-bold sm:text-base">Produtos com {discountPromoThreshold}% OFF ou mais</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C4D600] px-3 py-2 text-xs font-black text-[#061748] sm:px-4 sm:text-sm">
+                Ver todos os produtos
+                <span className="material-symbols-outlined text-base">arrow_back</span>
               </span>
             </button>
           </div>

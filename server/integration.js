@@ -29,6 +29,73 @@ export const enqueueIntegrationEvent = async (queryable, eventType, data) => {
   );
 };
 
+const enqueuePixReminders = async (pool) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT o.id, o.status, o.payment_status, o.payment_method, o.total, o.created_at,
+              COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') AS pix_expires_at,
+              o.pix_reminder_before_sent_at, o.pix_reminder_after_sent_at,
+              c.id AS customer_id, c.name AS customer_name, c.email AS customer_email,
+              c.phone AS customer_phone, c.updated_at AS customer_updated_at
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       WHERE o.payment_method = 'pix'
+         AND o.status = 'awaiting_payment'
+         AND o.payment_status IN ('pending', 'overdue')
+         AND (
+           (o.pix_reminder_before_sent_at IS NULL
+             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') > NOW()
+             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') <= NOW() + INTERVAL '2 hours')
+           OR
+           (o.pix_reminder_after_sent_at IS NULL
+             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') <= NOW())
+         )
+       ORDER BY COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours')
+       FOR UPDATE OF o SKIP LOCKED
+       LIMIT 50`,
+    );
+
+    for (const order of rows) {
+      const reminder = new Date(order.pix_expires_at) <= new Date() ? 'after' : 'before';
+      const timestampColumn = reminder === 'before' ? 'pix_reminder_before_sent_at' : 'pix_reminder_after_sent_at';
+      const { rowCount } = await client.query(
+        `UPDATE orders SET ${timestampColumn} = NOW()
+         WHERE id = $1 AND ${timestampColumn} IS NULL`,
+        [order.id],
+      );
+      if (!rowCount) continue;
+      await enqueueIntegrationEvent(client, 'order.pix_reminder', {
+        reminder,
+        order: {
+          id: order.id,
+          status: order.status,
+          paymentStatus: order.payment_status,
+          paymentMethod: order.payment_method,
+          total: Number(order.total),
+          createdAt: order.created_at,
+          pixExpiresAt: order.pix_expires_at,
+        },
+        customer: {
+          customerId: order.customer_id,
+          sourceUpdatedAt: order.customer_updated_at,
+          name: order.customer_name,
+          email: order.customer_email,
+          phone: order.customer_phone,
+        },
+      });
+    }
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const enqueueHistoricalSync = async (pool, promotions, products) => {
   if (!integrationConfigured) throw new Error('A integração com o CRM não está configurada.');
   const client = await pool.connect();
@@ -145,6 +212,33 @@ const deliverNextEvent = async (pool) => {
   if (!event) return false;
 
   try {
+    if (event.event_type === 'order.pix_reminder') {
+      const orderId = event.payload?.order?.id;
+      const reminder = event.payload?.reminder;
+      const { rows: currentRows } = await pool.query(
+        `SELECT status, payment_status, payment_method,
+                COALESCE(pix_expires_at, created_at + INTERVAL '24 hours') AS pix_expires_at
+         FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      const current = currentRows[0];
+      const expired = current && new Date(current.pix_expires_at) <= new Date();
+      const stillEligible = process.env.PIX_WHATSAPP_REMINDERS_ENABLED === 'true'
+        && current?.payment_method === 'pix'
+        && current.status === 'awaiting_payment'
+        && ['pending', 'overdue'].includes(current.payment_status)
+        && (reminder === 'after' ? expired : reminder === 'before' && !expired);
+      if (!stillEligible) {
+        await pool.query(
+          `UPDATE integration_outbox
+           SET delivered_at = NOW(), locked_until = NULL, last_error = NULL
+           WHERE id = $1`,
+          [event.id],
+        );
+        return true;
+      }
+    }
+
     const response = await fetch(`${crmApiUrl}/api/integrations/ecommerce/events`, {
       method: 'POST',
       headers: {
@@ -223,5 +317,33 @@ export const startIntegrationWorker = (pool) => {
   const timer = setInterval(() => void drain(), 2000);
   timer.unref();
   void drain();
+  return () => clearInterval(timer);
+};
+
+export const startPixReminderWorker = (pool) => {
+  if (process.env.PIX_WHATSAPP_REMINDERS_ENABLED !== 'true') {
+    console.info('Lembretes Pix por WhatsApp desativados; habilite PIX_WHATSAPP_REMINDERS_ENABLED após aprovação e validação.');
+    return () => {};
+  }
+  if (!integrationConfigured) {
+    console.warn('Lembretes Pix não iniciados: a integração com o CRM não está configurada.');
+    return () => {};
+  }
+
+  let running = false;
+  const scan = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await enqueuePixReminders(pool);
+    } catch (error) {
+      console.error('Falha ao agendar lembretes Pix:', error);
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(() => void scan(), 60_000);
+  timer.unref();
+  void scan();
   return () => clearInterval(timer);
 };

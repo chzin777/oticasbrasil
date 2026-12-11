@@ -116,14 +116,20 @@ export async function fetchProducts(scope: 'active' | 'all' = 'all'): Promise<Ey
   try {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 30000);
-    const res = await fetch(`${API_BASE}/products/all${scope === 'active' ? '?scope=active' : ''}`, {
+    const url = scope === 'active' ? '/api/store/products?scope=active' : `${API_BASE}/products/all`;
+    const res = await fetch(url, {
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal,
     });
     clearTimeout(tid);
 
     if (!res.ok) throw new Error(`API error: ${res.status}`);
-    const json: { data?: OracleProduct[]; total?: number } = await res.json();
+    const json: { data?: OracleProduct[]; total?: number; products?: EyewearProduct[] } = await res.json();
+    if (scope === 'active') {
+      if (!Array.isArray(json.products)) throw new Error('Resposta inválida da API de produtos da loja.');
+      return json.products;
+    }
+
     const items = json.data ?? [];
     if (items.length === 0) return [];
 

@@ -160,12 +160,17 @@ export const registerShopExtras = (app, deps) => {
         return jsonError(res, 400, 'Este pedido não tem Pix pendente.');
       }
       await renewPixPayment(order.asaas_payment_id);
-      await pool.query(
-        `UPDATE orders SET payment_status = 'pending', updated_at = NOW() WHERE id = $1 AND payment_status = 'overdue'`,
-        [order.id],
-      );
       const instructions = await getPaymentInstructions('pix', order.asaas_payment_id, order.payment_url);
       if (!instructions.pix) return jsonError(res, 422, 'Não foi possível gerar um novo Pix agora. Tente novamente em instantes.');
+      const pixExpiresAt = instructions.pix.expiresAt && Number.isFinite(Date.parse(instructions.pix.expiresAt))
+        ? new Date(instructions.pix.expiresAt)
+        : null;
+      await pool.query(
+        `UPDATE orders
+         SET payment_status = 'pending', pix_expires_at = COALESCE($2, pix_expires_at), updated_at = NOW()
+         WHERE id = $1 AND payment_status IN ('pending', 'overdue')`,
+        [order.id, pixExpiresAt],
+      );
       res.json({
         payment: { orderId: order.id, status: order.status, paymentStatus: 'pending', paymentMethod: 'pix', installments: order.installments, ...instructions },
       });

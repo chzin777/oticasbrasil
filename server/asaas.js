@@ -49,6 +49,15 @@ const dueDateIn = (days) => {
   return date.toISOString().slice(0, 10);
 };
 
+const normalizeExpirationDate = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const raw = value.trim().replace(' ', 'T');
+  const withTime = raw.includes('T') ? raw : `${raw}T23:59:59`;
+  const zoned = /(?:Z|[+-]\d{2}:\d{2})$/i.test(withTime) ? withTime : `${withTime}-03:00`;
+  const timestamp = Date.parse(zoned);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+};
+
 /* Cliente do Asaas: reaproveita o id salvo, depois procura pelo CPF e só então cadastra */
 /* A loja avisa o cliente pelo próprio e-mail (Resend) e WhatsApp (Meta): o Asaas não manda nenhuma notificação */
 export const disableAsaasNotifications = (asaasCustomerId) =>
@@ -164,6 +173,11 @@ export const getAsaasPaymentReceipt = async (paymentId) => {
   };
 };
 
+export const getAsaasPaymentStatus = async (paymentId) => {
+  const payment = await request('GET', `/payments/${encodeURIComponent(paymentId)}`);
+  return { status: payment.status || null, paid: PAID_STATUSES.includes(payment.status) };
+};
+
 /* Desfaz a cobrança quando o pedido não pôde ser gravado: cancela a pendente e estorna o cartão já aprovado */
 export const cancelAsaasCharge = async ({ paymentId, installmentId, approved }) => {
   try {
@@ -216,7 +230,7 @@ export const getPaymentInstructions = async (paymentMethod, paymentId, paymentUr
   try {
     if (paymentMethod === 'pix') {
       const qr = await request('GET', `/payments/${encodeURIComponent(paymentId)}/pixQrCode`);
-      return { pix: { image: qr.encodedImage, payload: qr.payload, expiresAt: qr.expirationDate || null } };
+      return { pix: { image: qr.encodedImage, payload: qr.payload, expiresAt: normalizeExpirationDate(qr.expirationDate) } };
     }
     if (paymentMethod === 'boleto') {
       const line = await request('GET', `/payments/${encodeURIComponent(paymentId)}/identificationField`);

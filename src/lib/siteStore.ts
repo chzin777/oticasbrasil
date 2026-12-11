@@ -632,6 +632,7 @@ export const SITE_CONFIG: SiteConfig = clone(DEFAULT_CONFIG);
 let version = 0;
 const listeners = new Set<() => void>();
 let remoteAdminAuthenticated = false;
+let remoteStoreRevision: string | null = null;
 let remoteSaveQueue: Promise<void> = Promise.resolve();
 
 const notifyStoreChanged = () => {
@@ -640,20 +641,27 @@ const notifyStoreChanged = () => {
 };
 
 const setStoreData = (next: unknown) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    data = load();
-    apply();
-    notifyStoreChanged();
-  } catch (error) {
-    console.error('Não foi possível atualizar os dados locais da loja.', error);
+  data = normalizeStoreData(next);
+  if (!remoteAdminAuthenticated) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (error) {
+      console.error('Não foi possível atualizar os dados locais da loja.', error);
+    }
   }
+  apply();
+  notifyStoreChanged();
 };
 
 const loadAdminStoreState = async () => {
   const response = await fetch('/api/admin/state', { credentials: 'same-origin' });
   if (!response.ok) throw new Error('Não foi possível carregar os dados do painel.');
-  const result = await response.json() as { state: unknown | null };
+  const result = await response.json() as { state: unknown | null; revision?: string | null };
+  if (!Object.prototype.hasOwnProperty.call(result, 'revision') ||
+      (result.revision !== null && typeof result.revision !== 'string')) {
+    throw new Error('O servidor não retornou a versão dos dados da loja.');
+  }
+  remoteStoreRevision = result.revision;
   if (result.state) {
     setStoreData(result.state);
     return;
@@ -663,10 +671,14 @@ const loadAdminStoreState = async () => {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ state: data, revision: remoteStoreRevision }),
   });
   if (saveResponse.status === 403) return; // perfis sem acesso ao catálogo apenas leem os dados
-  if (!saveResponse.ok) throw new Error('Não foi possível inicializar os dados da loja.');
+  const saved = await saveResponse.json().catch(() => null) as { error?: string; revision?: string } | null;
+  if (!saveResponse.ok || typeof saved?.revision !== 'string') {
+    throw new Error(saved?.error || 'Não foi possível inicializar os dados da loja.');
+  }
+  remoteStoreRevision = saved.revision;
 };
 
 const hydratePublicStoreState = async () => {
@@ -675,17 +687,17 @@ const hydratePublicStoreState = async () => {
     if (!response.ok) throw new Error(`Falha HTTP ${response.status}`);
     const result = await response.json() as { state: Record<string, unknown> | null };
     // A vitrine não recebe os cupons: mantém a lista que o painel já tiver carregado
-    if (result.state) setStoreData({ ...result.state, coupons: data.coupons });
+    if (result.state && !remoteAdminAuthenticated) setStoreData({ ...result.state, coupons: data.coupons });
   } catch (error) {
     console.error('Não foi possível carregar os dados públicos persistidos da loja.', error);
   }
 };
 
-const load = (): StoredData => {
+const normalizeStoreData = (value: unknown): StoredData => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyData();
-    const parsed = JSON.parse(raw);
+    const parsed = value && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, any>
+      : {};
     const base = emptyData();
     return {
       overrides: parsed.overrides ?? base.overrides,
@@ -743,6 +755,15 @@ const load = (): StoredData => {
   }
 };
 
+const load = (): StoredData => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? normalizeStoreData(JSON.parse(raw)) : emptyData();
+  } catch {
+    return emptyData();
+  }
+};
+
 /* Produto da API com a edição do painel aplicada; o estoque (total e por loja) sempre vem atualizado do ERP */
 const withOverride = (p: EyewearProduct): EyewearProduct => {
   const override = data.overrides[p.id];
@@ -771,31 +792,36 @@ const apply = () => {
   SITE_CONFIG.activeBannerId = data.config.activeBannerId;
 };
 
-/* Retorna false se o navegador recusar gravar (ex.: fotos grandes demais) */
 const commit = (): boolean => {
   apply();
   notifyStoreChanged();
+  if (remoteAdminAuthenticated) {
+    const snapshot = clone(data);
+    remoteSaveQueue = remoteSaveQueue.then(async () => {
+      const response = await fetch('/api/admin/state', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: snapshot, revision: remoteStoreRevision }),
+      });
+      const saved = await response.json().catch(() => null) as { error?: string; revision?: string } | null;
+      if (!response.ok) throw new Error(saved?.error || `Falha HTTP ${response.status}`);
+      if (typeof saved?.revision !== 'string') throw new Error('O servidor não confirmou a versão salva.');
+      remoteStoreRevision = saved.revision;
+    }).catch((error: unknown) => {
+      if (error instanceof Error && (error.message.includes('401') || error.message.includes('403'))) {
+        remoteAdminAuthenticated = false;
+        remoteStoreRevision = null;
+      }
+      window.dispatchEvent(new CustomEvent('site-admin-sync-error', {
+        detail: error instanceof Error ? error.message : 'Falha ao sincronizar os dados do painel.',
+      }));
+    });
+    return true;
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    if (remoteAdminAuthenticated) {
-      const snapshot = clone(data);
-      remoteSaveQueue = remoteSaveQueue.then(async () => {
-        const response = await fetch('/api/admin/state', {
-          method: 'PUT',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(snapshot),
-        });
-        if (!response.ok) throw new Error(`Falha HTTP ${response.status}`);
-      }).catch((error: unknown) => {
-        if (error instanceof Error && (error.message.includes('401') || error.message.includes('403'))) {
-          remoteAdminAuthenticated = false;
-        }
-        window.dispatchEvent(new CustomEvent('site-admin-sync-error', {
-          detail: error instanceof Error ? error.message : 'Falha ao sincronizar os dados do painel.',
-        }));
-      });
-    }
     return true;
   } catch {
     return false;
@@ -1409,6 +1435,7 @@ export const checkAdminSession = async (): Promise<boolean> => {
   const result = await response.json() as { authenticated: boolean; user?: AdminUser };
   remoteAdminAuthenticated = result.authenticated;
   currentAdmin = result.authenticated ? result.user ?? null : null;
+  if (!result.authenticated) remoteStoreRevision = null;
   if (remoteAdminAuthenticated && !currentAdmin?.mustChangePassword) await loadAdminStoreState();
   return remoteAdminAuthenticated;
 };
@@ -1424,6 +1451,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
   if (!response.ok) throw new Error('Não foi possível entrar no painel administrativo.');
   const result = await response.json() as { user?: AdminUser };
   remoteAdminAuthenticated = true;
+  remoteStoreRevision = null;
   currentAdmin = result.user ?? null;
   /* Primeiro acesso: os dados do painel só carregam depois da senha nova */
   if (currentAdmin?.mustChangePassword) return true;
@@ -1432,6 +1460,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
     return true;
   } catch (error) {
     remoteAdminAuthenticated = false;
+    remoteStoreRevision = null;
     currentAdmin = null;
     await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
     throw error;
@@ -1440,6 +1469,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
 
 export const adminLogout = async () => {
   remoteAdminAuthenticated = false;
+  remoteStoreRevision = null;
   currentAdmin = null;
   const response = await fetch('/api/admin/logout', {
     method: 'POST',
@@ -1464,7 +1494,7 @@ export const changeAdminPassword = async (currentPassword: string, next: string)
 
 /* ---------- Imagens ---------- */
 
-/* Reduz a foto para caber no armazenamento local */
+/* Reduz a foto antes do envio ao armazenamento persistente do servidor */
 export const fileToDataUrl = (file: File, maxSize = 1000): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1486,6 +1516,20 @@ export const fileToDataUrl = (file: File, maxSize = 1000): Promise<string> =>
     };
     reader.readAsDataURL(file);
   });
+
+export const uploadProductImage = async (dataUrl: string): Promise<string> => {
+  const response = await fetch('/api/admin/product-images', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dataUrl }),
+  });
+  const result = await response.json().catch(() => ({})) as { error?: string; url?: string };
+  if (!response.ok || !result.url) {
+    throw new Error(result.error || 'Não foi possível enviar a imagem ao servidor.');
+  }
+  return result.url;
+};
 
 /* ---------- Catálogo via API de Integração ---------- */
 

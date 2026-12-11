@@ -12,7 +12,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor } from './settings.js';
-import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
+import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
@@ -23,6 +23,7 @@ import {
   integrationConfigured,
   integrationSecretMatches,
   startIntegrationWorker,
+  startPixReminderWorker,
   validateIntegrationConfig,
 } from './integration.js';
 
@@ -461,12 +462,18 @@ app.get('/api/store/settings', async (_req, res, next) => {
   }
 });
 
-app.get('/api/store/products', async (_req, res, next) => {
+app.get('/api/store/products', async (req, res, next) => {
   try {
-    const [state, promotions, flashSold] = await Promise.all([loadStoreState(), loadPromotions(pool), loadFlashSold(pool)]);
+    const state = await loadStoreState();
+    const products = currentProducts(state);
+    if (req.query.scope === 'active') {
+      return res.json({ products: products.filter((product) => product.active === true) });
+    }
+
+    const [promotions, flashSold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
     const now = Date.now();
     // Preço da oferta relâmpago já aplicado (a sacola restaurada usa este preço)
-    res.json({ products: currentProducts(state).map((product) => withFlashOffer(product, promotions.flashOffers, flashSold, now)) });
+    res.json({ products: products.map((product) => withFlashOffer(product, promotions.flashOffers, flashSold, now)) });
   } catch (error) {
     next(error);
   }
@@ -861,6 +868,89 @@ app.post('/api/integrations/crm/events', async (req, res, next) => {
   if (!UUID.test(String(eventId)) || !data || typeof data !== 'object' || Array.isArray(data)) {
     return jsonError(res, 400, 'Evento de integração inválido.');
   }
+  if (type === 'pix.whatsapp_action') {
+    const orderId = String(data.orderId || '');
+    const action = data.action;
+    const phone = typeof data.phone === 'string' ? data.phone : '';
+    if (!UUID.test(orderId) || !['paid', 'generate_pix'].includes(action) || !phone) {
+      return jsonError(res, 400, 'Ação de Pix inválida.');
+    }
+
+    try {
+      const { rows } = await pool.query(
+        `SELECT o.id, o.status, o.payment_status, o.payment_method, o.asaas_payment_id, o.payment_url,
+                o.pix_expires_at, o.created_at, c.phone AS customer_phone
+         FROM orders o JOIN customers c ON c.id = o.customer_id
+         WHERE o.id = $1`,
+        [orderId],
+      );
+      const order = rows[0];
+      const normalizePhone = (value) => {
+        const digits = String(value || '').replace(/\D/g, '');
+        return digits.startsWith('55') && digits.length >= 12 ? digits.slice(2) : digits;
+      };
+      if (!order || !order.customer_phone || normalizePhone(order.customer_phone) !== normalizePhone(phone)) {
+        return res.json({ message: 'Não localizei esse pedido para este número. Confira a conversa ou fale com a nossa equipe.' });
+      }
+      const shortId = order.id.slice(0, 8).toUpperCase();
+      if (order.payment_method !== 'pix' || !order.asaas_payment_id || !asaasConfigured) {
+        return res.json({ message: 'Não foi possível consultar o Pix deste pedido agora. Fale com a nossa equipe para receber ajuda.' });
+      }
+      if (order.status !== 'awaiting_payment' || !['pending', 'overdue'].includes(order.payment_status)) {
+        return res.json({
+          message: order.payment_status === 'paid'
+            ? `O pagamento do pedido #${shortId} já foi confirmado. Obrigado!`
+            : `O pedido #${shortId} não está mais aguardando pagamento.`,
+        });
+      }
+
+      if (action === 'paid') {
+        const payment = await getAsaasPaymentStatus(order.asaas_payment_id);
+        if (payment.paid) {
+          await pool.query(
+            `UPDATE orders
+             SET payment_status = 'paid',
+                 status = CASE WHEN status = 'awaiting_payment' THEN 'payment_confirmed' ELSE status END,
+                 paid_at = COALESCE(paid_at, NOW()),
+                 updated_at = NOW()
+             WHERE id = $1 AND payment_status IN ('pending', 'overdue')`,
+            [order.id],
+          );
+          await enqueueOrder(pool, order.id);
+          return res.json({ message: `Pagamento do pedido #${shortId} confirmado. Obrigado!` });
+        }
+        return res.json({ message: `Ainda não identificamos o pagamento do pedido #${shortId}. Se acabou de pagar, aguarde alguns instantes; vamos conferir automaticamente.` });
+      }
+
+      const expiry = order.pix_expires_at
+        ? new Date(order.pix_expires_at)
+        : new Date(new Date(order.created_at).getTime() + 24 * 60 * 60 * 1000);
+      const renew = order.payment_status === 'overdue' || expiry.getTime() <= Date.now();
+      if (renew) await renewPixPayment(order.asaas_payment_id);
+      const instructions = await getPaymentInstructions('pix', order.asaas_payment_id, order.payment_url);
+      if (!instructions.pix?.payload) {
+        return jsonError(res, 422, 'Não foi possível gerar o código Pix agora.');
+      }
+      const pixExpiresAt = instructions.pix.expiresAt && Number.isFinite(Date.parse(instructions.pix.expiresAt))
+        ? new Date(instructions.pix.expiresAt)
+        : renew ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
+      if (renew || pixExpiresAt) {
+        await pool.query(
+          `UPDATE orders
+           SET payment_status = 'pending', pix_expires_at = COALESCE($2, pix_expires_at), updated_at = NOW()
+           WHERE id = $1 AND payment_status IN ('pending', 'overdue')`,
+          [order.id, pixExpiresAt],
+        );
+        if (renew) await enqueueOrder(pool, order.id);
+      }
+      return res.json({
+        message: `Código Pix do pedido #${shortId} (copia e cola):\n\n${instructions.pix.payload}\n\nPague pelo aplicativo do seu banco.`,
+      });
+    } catch (error) {
+      next(error);
+      return;
+    }
+  }
   if (!['contact.upsert', 'promotion.upsert'].includes(type)) {
     return jsonError(res, 400, 'Tipo de evento de integração não suportado.');
   }
@@ -943,6 +1033,7 @@ app.post('/api/integrations/crm/events', async (req, res, next) => {
         await client.query('ROLLBACK');
         return jsonError(res, 400, 'A promoção enviada pelo CRM é inválida.');
       }
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('oticasbrasil.store_state'))");
       const { rows } = await client.query('SELECT data FROM store_state WHERE id = 1 FOR UPDATE');
       const state = rows[0]?.data || {};
       const coupons = { ...(state.coupons || seedCoupons) };
@@ -1464,6 +1555,7 @@ const { requireAdmin } = registerAdminRoutes(app, {
   requireSameOrigin,
   limitAttempts,
   loadStoreState,
+  mediaDirectory: path.join(root, 'media'),
   currentProducts,
   enqueueOrderEvent: enqueueOrder,
   enqueueIntegrationEvent,
@@ -1971,6 +2063,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         [charge.paymentId, charge.installmentId, paymentUrl, paymentStatus, orderStatus, order.id],
       );
       instructions = await getPaymentInstructions(paymentMethod, charge.paymentId, paymentUrl);
+      if (paymentMethod === 'pix' && instructions.pix?.expiresAt) {
+        const pixExpiresAt = new Date(instructions.pix.expiresAt);
+        if (Number.isFinite(pixExpiresAt.getTime())) {
+          await client.query('UPDATE orders SET pix_expires_at = $1 WHERE id = $2', [pixExpiresAt, order.id]);
+        }
+      }
     }
     await enqueueOrder(client, order.id);
     await client.query('COMMIT');
@@ -2509,6 +2607,7 @@ const start = async () => {
     await enqueueIntegrationEvent(pool, 'promotions.snapshot', currentPromotions);
   }
   startIntegrationWorker(pool);
+  startPixReminderWorker(pool);
   engagement.start();
   promotionsModule.start();
   setTimeout(() => void completeDeliveredOrders(), 2 * 60 * 1000);

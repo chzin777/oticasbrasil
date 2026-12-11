@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { loadSettings, normalizeSettings, SettingsError, validateSettings } from './settings.js';
 import { settleCanceledPayment } from './asaas.js';
 import { crmAdminAuth } from './integration.js';
@@ -100,6 +103,7 @@ export const registerAdminRoutes = (app, deps) => {
     enqueueOrderEvent,
     enqueueHistoricalSync,
     integrationConfigured,
+    mediaDirectory,
   } = deps;
 
   const findActiveAdmin = async (id) => {
@@ -286,7 +290,31 @@ export const registerAdminRoutes = (app, deps) => {
 
   app.get('/api/admin/state', requireAdmin(), async (_req, res, next) => {
     try {
-      res.json({ state: await loadStoreState() });
+      const { rows } = await pool.query(
+        'SELECT data, md5(data::text) AS revision FROM store_state WHERE id = 1',
+      );
+      res.json({ state: rows[0]?.data ?? null, revision: rows[0]?.revision ?? null });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/admin/product-images', requireSameOrigin, requireAdmin('catalog'), async (req, res, next) => {
+    try {
+      const dataUrl = req.body?.dataUrl;
+      const match = typeof dataUrl === 'string'
+        ? /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl)
+        : null;
+      if (!match) return jsonError(res, 400, 'O arquivo enviado não é uma imagem compatível.');
+      const image = Buffer.from(match[2], 'base64');
+      if (!image.length || image.length > 6 * 1024 * 1024) {
+        return jsonError(res, 413, 'A imagem excede o limite de 6 MB.');
+      }
+      const extension = match[1] === 'jpeg' ? 'jpg' : match[1];
+      const filename = `product-${randomUUID()}.${extension}`;
+      await mkdir(mediaDirectory, { recursive: true });
+      await writeFile(path.join(mediaDirectory, filename), image, { flag: 'wx', mode: 0o644 });
+      res.status(201).json({ url: `/media/${filename}` });
     } catch (error) {
       next(error);
     }
@@ -296,19 +324,39 @@ export const registerAdminRoutes = (app, deps) => {
     const client = await pool.connect().catch(next);
     if (!client) return;
     try {
-      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      if (
+        !req.body ||
+        typeof req.body !== 'object' ||
+        Array.isArray(req.body) ||
+        !Object.prototype.hasOwnProperty.call(req.body, 'state') ||
+        !Object.prototype.hasOwnProperty.call(req.body, 'revision') ||
+        (req.body.revision !== null && (typeof req.body.revision !== 'string' || !/^[a-f0-9]{32}$/i.test(req.body.revision)))
+      ) {
+        return jsonError(res, 400, 'Os dados da loja são inválidos.');
+      }
+      if (!req.body.state || typeof req.body.state !== 'object' || Array.isArray(req.body.state)) {
         return jsonError(res, 400, 'Os dados da loja são inválidos.');
       }
       await client.query('BEGIN');
-      const { rows: previousRows } = await client.query('SELECT data FROM store_state WHERE id = 1 FOR UPDATE');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('oticasbrasil.store_state'))");
+      const { rows: previousRows } = await client.query(
+        'SELECT data, md5(data::text) AS revision FROM store_state WHERE id = 1 FOR UPDATE',
+      );
+      const currentRevision = previousRows[0]?.revision ?? null;
+      if (req.body.revision !== currentRevision) {
+        await client.query('ROLLBACK');
+        return jsonError(res, 409, 'Os dados da loja mudaram em outra sessão. Recarregue o painel antes de salvar novamente.');
+      }
+      const incomingState = req.body.state;
       // Um navegador sem a lista de cupons (carregada da vitrine) nunca apaga os cupons já salvos
-      const nextState = req.body.coupons && typeof req.body.coupons === 'object'
-        ? req.body
-        : { ...req.body, coupons: previousRows[0]?.data?.coupons ?? null };
-      await client.query(
+      const nextState = incomingState.coupons && typeof incomingState.coupons === 'object'
+        ? incomingState
+        : { ...incomingState, coupons: previousRows[0]?.data?.coupons ?? null };
+      const { rows: savedRows } = await client.query(
         `INSERT INTO store_state (id, data, updated_at)
          VALUES (1, $1::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+         RETURNING md5(data::text) AS revision`,
         [JSON.stringify(nextState)],
       );
       const previousPromotions = getStorePromotions(previousRows[0]?.data);
@@ -317,7 +365,7 @@ export const registerAdminRoutes = (app, deps) => {
         await enqueueIntegrationEvent(client, 'promotions.snapshot', nextPromotions);
       }
       await client.query('COMMIT');
-      res.json({ saved: true });
+      res.json({ saved: true, revision: savedRows[0].revision });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       next(error);

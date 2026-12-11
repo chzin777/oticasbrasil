@@ -149,9 +149,19 @@ export const Header: React.FC<HeaderProps> = ({
       return;
     }
     const el = navRefs.current[activeKey];
-    if (el) {
+    if (!el) return;
+
+    const updateIndicator = () => {
       setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-    }
+    };
+    updateIndicator();
+
+    const resizeObserver = new ResizeObserver(updateIndicator);
+    Object.values(navRefs.current).forEach((navItem) => {
+      if (navItem) resizeObserver.observe(navItem);
+    });
+
+    return () => resizeObserver.disconnect();
   }, [activeKey]);
 
   const getNavClass = (isActive: boolean) =>
