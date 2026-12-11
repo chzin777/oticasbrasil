@@ -428,3 +428,8 @@ CREATE TABLE IF NOT EXISTS search_queries (
   searched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS search_queries_searched_idx ON search_queries (searched_at DESC);
+
+-- Etiqueta dos Correios gerada sozinha quando o pedido é pago (pré-postagem do contrato)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_error TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_attempts INTEGER NOT NULL DEFAULT 0;

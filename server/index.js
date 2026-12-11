@@ -15,7 +15,7 @@ import { loadSettings, maxInstallmentsFor } from './settings.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getPaymentInstructions, parseCardInput, registerAsaasWebhook } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
-import { applyFreeShipping, correiosConfigured, CorreiosError, quoteShipping, trackObject } from './correios.js';
+import { applyFreeShipping, correiosConfigured, CorreiosError, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -2103,6 +2103,42 @@ app.post('/api/store/shipping/quote', requireSameOrigin, async (req, res, next) 
   }
 });
 
+/* Etiqueta no admin: baixar o PDF ou gerar de novo depois de corrigir o que os Correios recusaram */
+app.get('/api/admin/orders/:id/label', requireAdmin('orders'), async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query('SELECT label_id, tracking_code FROM orders WHERE id = $1', [req.params.id]);
+    if (!rows[0]?.label_id || !rows[0].tracking_code) return jsonError(res, 404, 'Este pedido ainda não tem etiqueta.');
+    const pdf = await shippingLabelPdf(rows[0].tracking_code);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="etiqueta-${rows[0].tracking_code}.pdf"`);
+    res.send(pdf);
+  } catch (error) {
+    if (error instanceof CorreiosError) return jsonError(res, 502, error.message);
+    next(error);
+  }
+});
+
+app.post('/api/admin/orders/:id/label', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query(
+      `UPDATE orders SET label_attempts = 0, label_error = NULL
+        WHERE id = $1 AND delivery_method = 'sedex' AND label_id IS NULL
+          AND status IN ('payment_confirmed', 'processing')
+      RETURNING id`,
+      [req.params.id],
+    );
+    if (!rows[0]) return jsonError(res, 409, 'Só dá para gerar etiqueta de pedido pago, para entrega e ainda sem etiqueta.');
+    await createLabelFor(rows[0].id);
+    const { rows: result } = await pool.query('SELECT label_id, tracking_code, label_error FROM orders WHERE id = $1', [rows[0].id]);
+    if (!result[0]?.label_id) return jsonError(res, 422, result[0]?.label_error || 'Os Correios não geraram a etiqueta.');
+    res.json({ trackingCode: result[0].tracking_code });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* Rastreio do pedido do cliente pelos Correios */
 app.get('/api/orders/:id/tracking', requireCustomer, async (req, res, next) => {
   try {
@@ -2117,11 +2153,124 @@ app.get('/api/orders/:id/tracking', requireCustomer, async (req, res, next) => {
   }
 });
 
+/* Etiqueta dos Correios: pedido pago para entrega gera a pré-postagem sozinho (rastreio no pedido, PDF no admin) */
+const LABEL_MAX_ATTEMPTS = 5;
+
+const labelSender = async (settings) => {
+  const origin = String(settings.delivery.originCep || '').replace(/\D/g, '');
+  const { rows } = await pool.query(
+    `SELECT name, address, address_number, complement, postal_code, city, state, neighborhoods
+       FROM stores
+      WHERE active = true AND regexp_replace(COALESCE(postal_code, ''), '\\D', '', 'g') = $1
+      ORDER BY number
+      LIMIT 1`,
+    [origin],
+  );
+  const store = rows[0];
+  if (!store) throw new CorreiosError(`Nenhuma loja ativa cadastrada no CEP de origem do frete (${origin || 'vazio'}).`);
+  return {
+    name: settings.store.legalName || settings.store.name || 'Óticas Brasil',
+    phone: settings.store.phone,
+    address: {
+      cep: origin,
+      street: store.address,
+      number: store.address_number,
+      complement: store.complement,
+      neighborhood: Array.isArray(store.neighborhoods) ? store.neighborhoods[0] : '',
+      city: store.city,
+      state: store.state,
+    },
+  };
+};
+
+const createLabelFor = async (orderId) => {
+  const { rows } = await pool.query(
+    `SELECT o.id, o.address, o.shipping_service, c.name, c.cpf, c.phone,
+            COALESCE(json_agg(json_build_object(
+              'name', i.product_snapshot->>'name',
+              'quantity', i.quantity,
+              'value', i.unit_price * i.quantity
+            )) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_items i ON i.order_id = o.id
+      WHERE o.id = $1
+      GROUP BY o.id, c.name, c.cpf, c.phone`,
+    [orderId],
+  );
+  const order = rows[0];
+  if (!order) return;
+  try {
+    const settings = await loadSettings(pool);
+    const label = await createShippingLabel({
+      delivery: settings.delivery,
+      serviceKey: order.shipping_service,
+      sender: await labelSender(settings),
+      recipient: { name: order.name, document: order.cpf, phone: order.phone, address: order.address || {} },
+      items: (order.items || []).map((item) => ({ name: item.name, quantity: Number(item.quantity) || 1, value: Number(item.value) || 0 })),
+      orderId: order.id,
+    });
+    await pool.query(
+      `UPDATE orders SET label_id = $1, tracking_code = $2, label_error = NULL, updated_at = NOW()
+        WHERE id = $3 AND label_id IS NULL`,
+      [label.id, label.trackingCode, order.id],
+    );
+  } catch (error) {
+    console.error(`[correios] Falha ao gerar a etiqueta do pedido ${order.id}:`, error.message);
+    await pool.query(
+      'UPDATE orders SET label_error = $1, label_attempts = label_attempts + 1 WHERE id = $2',
+      [String(error.message || 'Erro desconhecido').slice(0, 500), order.id],
+    );
+    if (!(error instanceof CorreiosError)) throw error;
+  }
+};
+
+const createPendingLabels = async () => {
+  if (!correiosConfigured) return;
+  const locked = await redis.set('correios:label-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 110 } }).catch(() => null);
+  if (!locked) return;
+  const { rows } = await pool.query(
+    `SELECT id FROM orders
+      WHERE delivery_method = 'sedex' AND status IN ('payment_confirmed', 'processing')
+        AND label_id IS NULL AND tracking_code IS NULL AND label_attempts < $1
+        AND created_at > NOW() - INTERVAL '30 days'
+      ORDER BY created_at
+      LIMIT 20`,
+    [LABEL_MAX_ATTEMPTS],
+  );
+  for (const order of rows) await createLabelFor(order.id).catch(() => {});
+};
+
+/* Etiqueta postada (primeiro movimento real no rastreio) vira "Enviado" sozinho */
+const markPostedOrders = async () => {
+  const { rows } = await pool.query(
+    `SELECT id, tracking_code FROM orders
+      WHERE delivery_method = 'sedex' AND status IN ('payment_confirmed', 'processing')
+        AND label_id IS NOT NULL AND tracking_code IS NOT NULL
+      ORDER BY updated_at LIMIT 200`,
+  );
+  for (const order of rows) {
+    try {
+      const tracking = await trackObject(redis, order.tracking_code);
+      const moved = (tracking?.events || []).some((event) => !/pr[ée]-?postag|etiqueta/i.test(`${event.description} ${event.detail}`));
+      if (!moved) continue;
+      const { rowCount } = await pool.query(
+        "UPDATE orders SET status = 'shipped', updated_at = NOW() WHERE id = $1 AND status IN ('payment_confirmed', 'processing')",
+        [order.id],
+      );
+      if (rowCount) await enqueueOrder(pool, order.id).catch(() => {});
+    } catch (error) {
+      console.error(`[correios] Falha ao rastrear o pedido ${order.id}:`, error.message);
+    }
+  }
+};
+
 /* Pedido enviado e entregue pelos Correios vira "Concluído" sozinho (o aviso de pedido concluído sai por e-mail) */
 const completeDeliveredOrders = async () => {
   if (!correiosConfigured) return;
   const locked = await redis.set('correios:delivered-lock', String(Date.now()), { condition: 'NX', expiration: { type: 'EX', value: 1500 } }).catch(() => null);
   if (!locked) return;
+  await markPostedOrders();
   const { rows } = await pool.query(
     `SELECT id, tracking_code FROM orders
       WHERE status = 'shipped' AND delivery_method = 'sedex' AND tracking_code IS NOT NULL
@@ -2273,6 +2422,8 @@ const start = async () => {
   promotionsModule.start();
   setTimeout(() => void completeDeliveredOrders(), 2 * 60 * 1000);
   setInterval(() => void completeDeliveredOrders(), 30 * 60 * 1000);
+  setTimeout(() => void createPendingLabels(), 90 * 1000);
+  setInterval(() => void createPendingLabels(), 2 * 60 * 1000);
   createServer(app).listen(port, '0.0.0.0', () => {
     console.info(`Óticas Brasil disponível na porta ${port}.`);
   });

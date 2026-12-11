@@ -21,6 +21,8 @@ interface OrderRecord {
   shipping_service?: string | null;
   shipping_cost?: string | number;
   tracking_code: string | null;
+  label_id?: string | null;
+  label_error?: string | null;
   created_at: string;
   installments?: number;
   payment_url?: string | null;
@@ -255,6 +257,43 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
     }
   };
 
+  /* Etiqueta dos Correios: abre o PDF numa aba nova (aberta antes do download para não ser bloqueada) */
+  const [labelBusy, setLabelBusy] = useState(false);
+  const openLabel = async () => {
+    const tab = window.open('', '_blank');
+    setLabelBusy(true);
+    try {
+      const response = await fetch(`/api/admin/orders/${order.id}/label`, { credentials: 'same-origin' });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(result.error || 'Não foi possível baixar a etiqueta.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (error) {
+      tab?.close();
+      toast.error('Etiqueta indisponível', errorMessage(error));
+    } finally {
+      setLabelBusy(false);
+    }
+  };
+  const retryLabel = async () => {
+    setLabelBusy(true);
+    try {
+      await adminRequest(`/api/admin/orders/${order.id}/label`, { method: 'POST' });
+      toast.success('Etiqueta gerada nos Correios');
+      await onChanged();
+    } catch (error) {
+      toast.error('Os Correios recusaram a etiqueta', errorMessage(error));
+      await onChanged();
+    } finally {
+      setLabelBusy(false);
+    }
+  };
+  const awaitingLabel = !isPickup(order) && !order.label_id && !order.tracking_code
+    && (order.status === 'payment_confirmed' || order.status === 'processing');
+
   const step = nextStep(order);
   const subtotal = Number(order.subtotal);
   const discount = Number(order.discount || 0);
@@ -438,6 +477,45 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                   <p>{[address.neighborhood, [address.city, address.state].filter(Boolean).join('/')].filter(Boolean).join(' · ')}</p>
                   {address.cep && <p>CEP {address.cep}</p>}
                 </div>
+                {order.label_id && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6f0] bg-white px-4 py-3">
+                    <p className="min-w-0 text-[13px] text-[#4a5671]">
+                      Etiqueta dos Correios gerada
+                      {order.tracking_code && <span className="block font-bold tracking-wider text-[#0b1736]">{order.tracking_code}</span>}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={labelBusy}
+                      onClick={() => void openLabel()}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#4156b8] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#3344a0] disabled:opacity-60 cursor-pointer"
+                    >
+                      {labelBusy
+                        ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                        : <span className="material-symbols-outlined text-[18px]">print</span>}
+                      Imprimir etiqueta
+                    </button>
+                  </div>
+                )}
+                {awaitingLabel && (order.label_error ? (
+                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+                    <p className="font-bold">Os Correios recusaram a etiqueta</p>
+                    <p className="mt-0.5 break-words">{order.label_error}</p>
+                    <button
+                      type="button"
+                      disabled={labelBusy}
+                      onClick={() => void retryLabel()}
+                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-800 disabled:opacity-60 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">refresh</span>
+                      Gerar etiqueta de novo
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-4 flex items-center gap-2 text-[13px] text-[#4a5671]">
+                    <span className="material-symbols-outlined text-[18px] text-[#4156b8]">hourglass_top</span>
+                    Gerando a etiqueta nos Correios. Fica pronta em até 2 minutos depois do pagamento.
+                  </p>
+                ))}
                 {!needsTracking && (
                   <TrackingField
                     value={tracking}

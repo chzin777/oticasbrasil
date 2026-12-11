@@ -40,6 +40,7 @@ const authenticate = async () => {
     token: result.token,
     contract: result.cartaoPostagem?.contrato,
     dr: result.cartaoPostagem?.dr,
+    cnpj: result.cnpj,
     expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 60 * 60 * 1000,
   };
   return tokenCache;
@@ -159,4 +160,109 @@ export const trackObject = async (redis, code) => {
   };
   await redis.set(cacheKey, JSON.stringify(tracking), { expiration: { type: 'EX', value: 30 * 60 } }).catch(() => {});
   return tracking;
+};
+
+/* ---------- Etiqueta (pré-postagem do contrato) ----------
+   Pedido pago vira pré-postagem: os Correios devolvem o código de rastreio e o rótulo em PDF.
+   Pré-postagem não postada expira sozinha e não é cobrada. */
+
+const send = async (method, path, body) => {
+  const auth = await authenticate();
+  const response = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      'Accept-Language': 'pt-BR',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(30000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (response.status === 401) tokenCache = null;
+  if (!response.ok) {
+    throw new CorreiosError((result.msgs || []).join(' ') || result.mensagem || result.detail || `Correios respondeu ${response.status}`);
+  }
+  return result;
+};
+
+const cut = (value, size) => String(value ?? '').trim().slice(0, size);
+
+const party = ({ name, document, phone, address }) => {
+  const doc = digits(document);
+  const tel = digits(phone).replace(/^55(?=\d{10,11}$)/, '');
+  return {
+    nome: cut(name, 50),
+    ...(doc.length === 11 || doc.length === 14 ? { cpfCnpj: doc } : {}),
+    ...(tel.length === 11 ? { dddCelular: tel.slice(0, 2), celular: tel.slice(2) } : {}),
+    ...(tel.length === 10 ? { dddTelefone: tel.slice(0, 2), telefone: tel.slice(2) } : {}),
+    endereco: {
+      cep: digits(address.cep),
+      logradouro: cut(address.street, 50),
+      numero: cut(address.number, 6) || 'S/N',
+      complemento: cut(address.complement, 30),
+      bairro: cut(address.neighborhood, 30),
+      cidade: cut(address.city, 30),
+      uf: cut(address.state, 2).toUpperCase(),
+    },
+  };
+};
+
+/* Cria a pré-postagem do pedido: { id, trackingCode } */
+export const createShippingLabel = async ({ delivery, serviceKey, sender, recipient, items, orderId }) => {
+  const service = SHIPPING_SERVICES[serviceKey];
+  if (!service) throw new CorreiosError(`Serviço de entrega desconhecido: ${serviceKey || 'nenhum'}.`);
+  const auth = await authenticate();
+  const quantity = items.reduce((sum, item) => sum + item.quantity, 0);
+  const pkg = packageFor(delivery, quantity);
+  const result = await send('POST', '/prepostagem/v1/prepostagens', {
+    idCorreios: user,
+    numeroCartaoPostagem: postingCard,
+    remetente: party({ ...sender, document: auth.cnpj }),
+    destinatario: party(recipient),
+    codigoServico: service.code,
+    pesoInformado: String(pkg.weight),
+    codigoFormatoObjetoInformado: '2',
+    alturaInformada: String(pkg.height),
+    larguraInformada: String(pkg.width),
+    comprimentoInformado: String(pkg.length),
+    diametroInformado: '0',
+    cienteObjetoNaoProibido: 1,
+    itensDeclaracaoConteudo: items.map((item) => ({
+      conteudo: cut(item.name || 'Óculos', 80),
+      quantidade: String(item.quantity),
+      valor: (Math.round(item.value * 100) / 100).toFixed(2),
+    })),
+    observacao: `Pedido ${orderId.slice(0, 8).toUpperCase()}`,
+    modalidadePagamento: '2',
+    solicitarColeta: 'N',
+    logisticaReversa: 'N',
+  });
+  if (!result.id || !result.codigoObjeto) throw new CorreiosError('Os Correios não devolveram o código da etiqueta.');
+  return { id: String(result.id), trackingCode: String(result.codigoObjeto) };
+};
+
+/* Rótulo em PDF (os Correios geram em segundo plano; o recibo leva alguns segundos para ficar pronto) */
+export const shippingLabelPdf = async (trackingCode) => {
+  const { idRecibo } = await send('POST', '/prepostagem/v1/prepostagens/rotulo/assincrono/pdf', {
+    codigosObjeto: [trackingCode],
+    idCorreios: user,
+    numeroCartaoPostagem: postingCard,
+    tipoRotulo: 'P',
+    formatoRotulo: 'ET',
+    imprimeRemetente: 'S',
+    layoutImpressao: 'PADRAO',
+  });
+  if (!idRecibo) throw new CorreiosError('Os Correios não geraram o rótulo.');
+  let message = '';
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const file = await send('GET', `/prepostagem/v1/prepostagens/rotulo/download/assincrono/${encodeURIComponent(idRecibo)}`);
+    if (file.dados) return Buffer.from(file.dados, 'base64');
+    message = file.mensagem || '';
+    if (/PPN-288/.test(message)) break;
+  }
+  throw new CorreiosError(/PPN-288/.test(message)
+    ? 'Os Correios ainda estão liberando esta etiqueta. Tente de novo em alguns segundos.'
+    : message || 'Os Correios ainda estão gerando o rótulo. Tente de novo em alguns segundos.');
 };
