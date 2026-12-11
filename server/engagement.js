@@ -185,6 +185,11 @@ export const registerEngagement = (app, deps) => {
   const seoImage = (url) => (isWebImage(url) ? url : typeof url === 'string' && url.startsWith('/') ? `${siteUrl}${url}` : null);
   const seoBrand = (text) => String(text || '').toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_m, sep, ch) => sep + ch.toUpperCase());
   const realColor = (color) => (color && !/^\d+$/.test(color) && color !== 'Padrão' ? String(color) : '');
+  /* Valor do cadastro que diz algo ("n/a", "-", "0" e vazio ficam de fora) */
+  const realValue = (value) => {
+    const text = String(value ?? '').trim();
+    return text && !/^(n\/?a|-+|0|nenhum|null|undefined)$/i.test(text) ? text : '';
+  };
   const CATEGORY_LABEL = { 'oculos-de-sol': 'Óculos de sol', armacoes: 'Armação de grau', 'rayban-meta': 'Óculos Ray-Ban Meta' };
 
   /* Descrição para o Google: a do cadastro quando ela diz algo além do nome; senão montada com as características do produto */
@@ -194,12 +199,12 @@ export const registerEngagement = (app, deps) => {
     if (own && own.replace(/[\s-]+/g, ' ').toLowerCase().trim() !== `${name} ${product.brand || ''}`.toLowerCase().trim()
       && own.toLowerCase() !== name.toLowerCase() && own.length >= 60) return own;
     const details = [
-      product.material && `material ${String(product.material).toLowerCase()}`,
-      product.shape && `formato ${String(product.shape).toLowerCase()}`,
-      realColor(product.colorName) && `cor ${realColor(product.colorName).toLowerCase()}`,
-      product.calibre && `tamanho ${product.calibre}`,
+      realValue(product.material) && `material ${realValue(product.material).toLowerCase()}`,
+      realValue(product.shape) && `formato ${realValue(product.shape).toLowerCase()}`,
+      realValue(realColor(product.colorName)) && `cor ${realColor(product.colorName).toLowerCase()}`,
+      realValue(product.calibre) && `tamanho ${realValue(product.calibre)}`,
     ].filter(Boolean);
-    const kind = product.category === 'oculos-de-sol' ? 'com proteção UV e' : 'pronta para receber suas lentes de grau, com';
+    const kind = product.category === 'oculos-de-sol' ? 'com proteção UV e' : 'para usar com suas lentes de grau, com';
     return `${name} original ${seoBrand(product.brand)} na Óticas Brasil, ${kind} garantia.${details.length ? ` ${details.join(', ').replace(/^./, (c) => c.toUpperCase())}.` : ''} Compre online com entrega para todo o Brasil ou retire em uma de nossas lojas.`;
   };
 
@@ -224,8 +229,8 @@ export const registerEngagement = (app, deps) => {
       seoTitle: product.seoTitle?.trim() || null,
       sku: String(product.sku || product.id),
       color: realColor(product.colorName),
-      material: String(product.material || ''),
-      shape: String(product.shape || ''),
+      material: realValue(product.material),
+      shape: realValue(product.shape),
       inStock: stock === undefined ? true : stock > 0,
       rating: summary?.average ?? null,
       reviewCount: summary?.count ?? 0,
