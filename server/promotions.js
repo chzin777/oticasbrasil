@@ -18,6 +18,7 @@ const isoDate = (value) => {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 };
 const id = (value) => (typeof value === 'string' && /^[a-z0-9-]{4,64}$/i.test(value) ? value : `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+const SHIPPING_SERVICE_KEYS = ['pac', 'sedex', 'sedex12', 'sedex10'];
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
 /* Produtos, marcas e categorias de uma regra; tudo vazio = vale para todos */
@@ -50,6 +51,8 @@ export const defaultPromotions = {
     include: { productIds: [], brands: [], categories: [] },
     exclude: { productIds: [], brands: [], categories: [] },
     states: [],
+    /** Serviços dos Correios que ficam grátis (pac, sedex, sedex12, sedex10); vazio = a opção mais barata */
+    services: [],
   },
   flashOffers: [],
   kits: [],
@@ -66,6 +69,7 @@ export const normalizePromotions = (input) => {
       include: normalizeScope(shipping.include),
       exclude: normalizeScope(shipping.exclude),
       states: stringList(shipping.states, 27, 2).map((uf) => uf.toUpperCase()).filter((uf) => UFS.includes(uf)),
+      services: [...new Set(stringList(shipping.services, 4, 10).map((service) => service.toLowerCase()).filter((service) => SHIPPING_SERVICE_KEYS.includes(service)))],
     },
     flashOffers: (Array.isArray(source.flashOffers) ? source.flashOffers : []).slice(0, 50).map((raw) => {
       const offer = object(raw);

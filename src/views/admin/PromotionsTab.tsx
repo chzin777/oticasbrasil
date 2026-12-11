@@ -379,6 +379,13 @@ const REGIONS: { label: string; ufs: string[] }[] = [
   { label: 'Sul', ufs: ['PR', 'RS', 'SC'] },
 ];
 
+const FREE_SHIPPING_SERVICES = [
+  { key: 'pac', label: 'PAC' },
+  { key: 'sedex', label: 'SEDEX' },
+  { key: 'sedex12', label: 'SEDEX 12' },
+  { key: 'sedex10', label: 'SEDEX 10' },
+];
+
 export const FreeShippingTab: React.FC = () => {
   const { value, update, save, saving, dirty } = usePromotionsSection('freeShipping');
   const { products } = useCatalogProducts({ includeInactive: true });
@@ -387,6 +394,8 @@ export const FreeShippingTab: React.FC = () => {
   const set = (patch: Partial<typeof value>) => update({ ...value, ...patch });
   const include = describeScope(value.include, byId);
   const exclude = describeScope(value.exclude, byId);
+  const services = value.services ?? [];
+  const serviceNames = FREE_SHIPPING_SERVICES.filter((service) => services.includes(service.key)).map((service) => service.label);
   const toggleUfs = (ufs: string[]) => {
     const all = ufs.every((uf) => value.states.includes(uf));
     set({ states: all ? value.states.filter((uf) => !ufs.includes(uf)) : [...new Set([...value.states, ...ufs])] });
@@ -397,11 +406,12 @@ export const FreeShippingTab: React.FC = () => {
     include ? `para ${include}` : 'para todos os produtos',
     exclude ? `(exceto ${exclude})` : '',
     value.states.length ? `entregues em ${value.states.length <= 4 ? value.states.join(', ') : `${value.states.length} estados`}` : 'em todo o Brasil',
+    serviceNames.length ? `no ${serviceNames.join(' e ')}` : 'na opção de entrega mais barata',
   ].filter(Boolean).join(' ');
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader title="Frete grátis" subtitle="A sacola mostra quanto falta para ganhar frete grátis, e os produtos e pedidos que se enquadram ganham o selo. Vale para a opção de entrega mais barata." />
+      <PageHeader title="Frete grátis" subtitle="A sacola mostra quanto falta para ganhar frete grátis, e os produtos e pedidos que se enquadram ganham o selo. Escolha abaixo quais serviços dos Correios ficam grátis." />
 
       {/* Resumo da regra */}
       <section className={`relative overflow-hidden rounded-2xl border p-6 ${value.enabled ? 'border-[#c9d3f5] bg-gradient-to-br from-[#eef1fc] via-white to-white' : 'border-[#e9edf3] bg-white'}`}>
@@ -491,6 +501,31 @@ export const FreeShippingTab: React.FC = () => {
             );
           })}
         </div>
+      </Panel>
+
+      <Panel
+        className={value.enabled ? '' : 'opacity-60'}
+        title="Serviços com frete grátis"
+        subtitle={services.length ? 'Só os marcados ficam grátis; os outros seguem pagos' : 'Nenhum marcado: fica grátis a opção mais barata do CEP'}
+        icon="local_shipping"
+        action={services.length > 0 ? <button type="button" onClick={() => set({ services: [] })} className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">Mais barata</button> : undefined}
+      >
+        <div className="flex flex-wrap gap-2">
+          {FREE_SHIPPING_SERVICES.map((service) => {
+            const on = services.includes(service.key);
+            return (
+              <button
+                key={service.key}
+                type="button"
+                onClick={() => set({ services: on ? services.filter((item) => item !== service.key) : [...services, service.key] })}
+                className={`rounded-xl border px-4 py-2 text-sm font-bold transition cursor-pointer ${on ? 'border-[#4156b8] bg-[#4156b8] text-white' : 'border-[#dfe3ea] bg-white text-[#4a5671] hover:border-[#4156b8]'}`}
+              >
+                {service.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs text-[#8a93a8]">O serviço também precisa estar ligado em Configurações › Entrega.</p>
       </Panel>
 
       <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} />

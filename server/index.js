@@ -1801,7 +1801,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       try {
         const quote = await quoteShipping(redis, settings.delivery, safeAddress.cep, orderItems.reduce((sum, item) => sum + item.quantity, 0));
         if (quote.configured) {
-          const options = applyFreeShipping(quote.options, freeShipping);
+          const options = applyFreeShipping(quote.options, freeShipping, promotions.freeShipping.services);
           shipping = options.find((option) => option.service === req.body?.shippingService);
           if (!shipping) return jsonError(res, 400, 'Escolha uma opção de frete válida para o seu CEP.');
         }
@@ -1878,7 +1878,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         asaasConfigured ? 'pending' : 'demo_unpaid',
         installments,
         idempotencyKey,
-        freeShipping,
+        // Grátis só se o serviço escolhido saiu grátis (com frete grátis só no PAC, quem escolhe SEDEX paga)
+        shipping ? Boolean(shipping.free) : freeShipping,
         shipping ? shipping.service : null,
         shippingCost,
         shipping ? shipping.days : null,
@@ -2156,7 +2157,7 @@ app.post('/api/store/shipping/quote', requireSameOrigin, async (req, res, next) 
     if (!quote.configured) return res.json({ configured: false, options: [] });
     const uf = typeof req.body?.state === 'string' ? req.body.state.slice(0, 2).toUpperCase() : null;
     const free = lines.length > 0 && evaluateFreeShipping(promotions.freeShipping, lines, uf).applies;
-    res.json({ configured: true, options: applyFreeShipping(quote.options, free) });
+    res.json({ configured: true, options: applyFreeShipping(quote.options, free, promotions.freeShipping.services) });
   } catch (error) {
     if (error instanceof CorreiosError) return jsonError(res, 400, error.message);
     next(error);

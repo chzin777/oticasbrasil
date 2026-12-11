@@ -122,10 +122,13 @@ export const quoteShipping = async (redis, delivery, cepDestination, quantity) =
   return { configured: true, options };
 };
 
-/* Frete grátis da regra do painel vale para a opção mais barata */
-export const applyFreeShipping = (options, freeShipping) => (freeShipping
-  ? options.map((option, index) => (index === 0 ? { ...option, originalPrice: option.price, price: 0, free: true } : option))
-  : options);
+/* Frete grátis da regra do painel: vale para os serviços escolhidos no painel (ex.: só PAC; SEDEX segue pago)
+   ou, sem serviço escolhido, para a opção mais barata */
+export const applyFreeShipping = (options, freeShipping, services = []) => {
+  if (!freeShipping) return options;
+  const isFree = (option, index) => (services.length ? services.includes(option.service) : index === 0);
+  return options.map((option, index) => (isFree(option, index) ? { ...option, originalPrice: option.price, price: 0, free: true } : option));
+};
 
 /* ---------- Rastreio ---------- */
 

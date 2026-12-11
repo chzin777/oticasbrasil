@@ -17,6 +17,8 @@ export interface FreeShippingConfig {
   include: PromoScope;
   exclude: PromoScope;
   states: string[];
+  /** Serviços dos Correios que ficam grátis (pac, sedex, sedex12, sedex10); vazio = a opção mais barata */
+  services: string[];
 }
 
 export interface FlashOffer {
@@ -52,7 +54,7 @@ export interface Promotions {
 export const emptyScope = (): PromoScope => ({ productIds: [], brands: [], categories: [] });
 
 export const DEFAULT_PROMOTIONS: Promotions = {
-  freeShipping: { enabled: false, minSubtotal: 0, minItems: 1, include: emptyScope(), exclude: emptyScope(), states: [] },
+  freeShipping: { enabled: false, minSubtotal: 0, minItems: 1, include: emptyScope(), exclude: emptyScope(), states: [], services: [] },
   flashOffers: [],
   kits: [],
 };
