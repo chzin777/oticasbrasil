@@ -442,7 +442,16 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         }];
       });
       if (!active) return;
-      setItems(restoredItems);
+      // Sacola montada antes de entrar (sem login) se junta à sacola salva na conta; o mesmo produto fica com a maior quantidade
+      setItems((guestItems) => {
+        const merged = [...restoredItems];
+        for (const guest of guestItems) {
+          const index = merged.findIndex((item) => item.id === guest.id);
+          if (index === -1) merged.push(guest);
+          else merged[index] = { ...merged[index], quantity: Math.max(merged[index].quantity, guest.quantity) };
+        }
+        return merged;
+      });
       setCartReadyFor(account.id);
     };
 
@@ -833,11 +842,12 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Um item (Comprar Agora) ou vários (kit do Compre junto)
   const handleGoToCheckoutFromProductPage = (orderItem: OrderItem | OrderItem[]) => {
+    setItems(Array.isArray(orderItem) ? orderItem : [orderItem]);
     if (!account) {
-      redirectToLoginWithTransition();
+      // O item fica na sacola: depois do login a pessoa cai direto no checkout
+      redirectToLoginWithTransition('/checkout');
       return;
     }
-    setItems(Array.isArray(orderItem) ? orderItem : [orderItem]);
     navigateTo('checkout');
   };
 
@@ -1202,7 +1212,15 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onUpdateQuantity={handleUpdateItemQuantity}
         onAddSuggestion={handleAddSuggestion}
         onOpenProduct={(product) => navigate(productPath(product))}
-        onCheckout={() => navigateTo('checkout')}
+        onCheckout={() => {
+          // Sacola montada sem login: pede para entrar só na hora de fechar a compra e volta para o checkout
+          if (!account) {
+            setIsCartDrawerOpen(false);
+            redirectToLoginWithTransition('/checkout');
+            return;
+          }
+          navigateTo('checkout');
+        }}
       />
 
       <CompareBar />
