@@ -1,5 +1,6 @@
 import { loadSettings, normalizeSettings, SettingsError, validateSettings } from './settings.js';
 import { settleCanceledPayment } from './asaas.js';
+import { crmAdminAuth } from './integration.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
 export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'];
@@ -17,15 +18,23 @@ const PAYMENT_STATUSES = ['demo_unpaid', 'pending', 'partially_paid', 'paid', 'o
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/* Usuário do CRM: permissões do cargo no CRM; usuário só do painel: permissões do cargo daqui */
 const publicUser = (user) => ({
   id: user.id,
   name: user.name,
   email: user.email,
   role: user.role,
-  roleName: user.role_name ?? user.role,
-  permissions: user.role === OWNER_ROLE ? PERMISSION_KEYS : normalizePermissions(user.permissions) ?? [],
-  mustChangePassword: user.must_change_password === true,
+  roleName: user.crm_user_id ? 'Conta do CRM' : user.role_name ?? user.role,
+  permissions: user.crm_user_id
+    ? normalizePermissions(user.crm_permissions) ?? []
+    : user.role === OWNER_ROLE ? PERMISSION_KEYS : normalizePermissions(user.permissions) ?? [],
+  mustChangePassword: !user.crm_user_id && user.must_change_password === true,
+  fromCrm: Boolean(user.crm_user_id),
 });
+
+/* Revalida no CRM quem entrou com o login de lá (bloqueio ou permissão mudada vale em até 5 minutos) */
+const CRM_RECHECK_MS = 5 * 60 * 1000;
+const crmCheckedAt = new Map();
 
 export const loadPoliciesWithProducts = async (queryable) => {
   const { rows: policies } = await queryable.query(
@@ -96,14 +105,51 @@ export const registerAdminRoutes = (app, deps) => {
   const findActiveAdmin = async (id) => {
     if (!UUID.test(String(id))) return null;
     const { rows } = await pool.query(
-      `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password,
+      `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password, u.crm_user_id, u.crm_permissions,
               r.name AS role_name, r.permissions
        FROM admin_users u JOIN admin_roles r ON r.id = u.role
        WHERE u.id = $1`,
       [id],
     );
-    if (!rows[0]?.active) return null;
-    return { ...rows[0], permissions: publicUser(rows[0]).permissions };
+    let admin = rows[0];
+    if (!admin?.active) return null;
+    if (admin.crm_user_id && Date.now() - (crmCheckedAt.get(admin.id) || 0) > CRM_RECHECK_MS) {
+      const { status, data } = await crmAdminAuth({ userId: admin.crm_user_id });
+      // CRM fora do ar: segue com as últimas permissões conhecidas e tenta de novo na próxima
+      if (status === 200 && data) {
+        crmCheckedAt.set(admin.id, Date.now());
+        const permissions = data.active ? normalizePermissions(data.permissions) ?? [] : [];
+        const { rows: updated } = await pool.query(
+          `UPDATE admin_users SET crm_permissions = $1, active = $2, name = COALESCE($3, name), updated_at = NOW()
+            WHERE id = $4 RETURNING active, name, crm_permissions`,
+          [permissions, Boolean(data.active) && permissions.length > 0, data.name || null, admin.id],
+        );
+        admin = { ...admin, ...updated[0] };
+        if (!admin.active) return null;
+      }
+    }
+    return { ...admin, permissions: publicUser(admin).permissions };
+  };
+
+  /* Login com o usuário do CRM: cria (ou atualiza) o usuário do painel ligado à conta do CRM */
+  const loginWithCrm = async (email, password) => {
+    const { status, data } = await crmAdminAuth({ email, password });
+    if (status === 0) return { error: 'Não foi possível confirmar seu login no CRM agora. Tente de novo em instantes.', code: 503 };
+    if (status !== 200 || !data?.user?.id) return { error: data?.error || 'E-mail ou senha incorretos.', code: status === 403 ? 403 : 401 };
+    const permissions = normalizePermissions(data.permissions) ?? [];
+    if (!permissions.length) return { error: 'Seu usuário do CRM não tem acesso ao painel da loja.', code: 403 };
+    // Mesmo e-mail de um usuário só do painel: passa a ser a conta do CRM (permissões de lá)
+    const { rows } = await pool.query(
+      `INSERT INTO admin_users (name, email, password_hash, role, crm_user_id, crm_permissions, must_change_password)
+       VALUES ($1, $2, '!crm', 'crm', $3, $4, FALSE)
+       ON CONFLICT (email) DO UPDATE
+         SET name = EXCLUDED.name, crm_user_id = EXCLUDED.crm_user_id, crm_permissions = EXCLUDED.crm_permissions,
+             active = TRUE, must_change_password = FALSE, updated_at = NOW()
+       RETURNING id, name, email, role, active, must_change_password, crm_user_id, crm_permissions`,
+      [String(data.user.name || email).slice(0, 120), String(data.user.email || email).toLowerCase(), String(data.user.id), permissions],
+    );
+    crmCheckedAt.set(rows[0].id, Date.now());
+    return { user: rows[0] };
   };
 
   /* Quem ainda está com a senha provisória só pode trocá-la */
@@ -160,15 +206,21 @@ export const registerAdminRoutes = (app, deps) => {
       const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const { rows } = await pool.query(
-        `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password, u.password_hash,
+        `SELECT u.id, u.name, u.email, u.role, u.active, u.must_change_password, u.password_hash, u.crm_user_id, u.crm_permissions,
                 r.name AS role_name, r.permissions
          FROM admin_users u LEFT JOIN admin_roles r ON r.id = u.role
          WHERE u.email = $1`,
         [email],
       );
-      const user = rows[0];
-      const valid = user && (await verifyPassword(password, user.password_hash));
-      if (!valid || !user.active || !user.role_name) {
+      let user = rows[0];
+      // Usuário só do painel (senha daqui); conta do CRM ou senha que não bate aqui: confere com o login do CRM
+      const localValid = user && !user.crm_user_id && user.password_hash !== '!crm' && (await verifyPassword(password, user.password_hash));
+      if (!localValid) {
+        if (!email || !password) return jsonError(res, 401, 'E-mail ou senha incorretos.');
+        const crm = await loginWithCrm(email, password);
+        if (crm.error) return jsonError(res, crm.code, crm.error);
+        user = crm.user;
+      } else if (!user.active || !user.role_name) {
         return jsonError(res, 401, 'E-mail ou senha incorretos.');
       }
       await req.resetLoginAttempts();

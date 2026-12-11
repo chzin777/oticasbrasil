@@ -181,6 +181,24 @@ const deliverNextEvent = async (pool) => {
   return true;
 };
 
+/* Login do painel com o usuário do CRM. body: { email, password } (confere a senha) ou { userId } (revalida).
+   Devolve { status, data }; status 0 = CRM fora do ar ou integração desligada. */
+export const crmAdminAuth = async (body) => {
+  if (!integrationConfigured) return { status: 0, data: null };
+  try {
+    const response = await fetch(`${crmApiUrl}/api/integrations/ecommerce/admin-auth`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${integrationSecret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    return { status: response.status, data: await response.json().catch(() => null) };
+  } catch (error) {
+    console.error('[admin:crm] falha ao falar com o CRM:', error.message);
+    return { status: 0, data: null };
+  }
+};
+
 export const startIntegrationWorker = (pool) => {
   if (!integrationConfigured) {
     console.warn('Integração com o CRM desabilitada; configure CRM_API_URL e INTEGRATION_SHARED_SECRET.');

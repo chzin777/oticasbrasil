@@ -126,7 +126,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSubmit }) => {
 
           <div>
             <h1 className="            text-[21px] font-semibold tracking-tight text-[#051647]">Acesse sua conta</h1>
-                        <p className="mt-1 text-[13px] text-[#051647]/60">Entre para continuar no painel da loja.</p>
+                        <p className="mt-1 text-[13px] text-[#051647]/60">Use o mesmo e-mail e senha do CRM.</p>
           </div>
 
           <form className="flex flex-col gap-5" onSubmit={handleSubmit}>

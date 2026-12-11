@@ -243,6 +243,14 @@ ON CONFLICT (id) DO NOTHING;
 -- Usuário pode ter qualquer cargo cadastrado (não só os 4 fixos)
 ALTER TABLE admin_users DROP CONSTRAINT IF EXISTS admin_users_role_check;
 
+-- Login do painel com o usuário do CRM: as permissões vêm do cargo no CRM (Permissões › Painel da loja online)
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS crm_user_id TEXT;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS crm_permissions TEXT[];
+CREATE UNIQUE INDEX IF NOT EXISTS admin_users_crm_user_idx ON admin_users (crm_user_id) WHERE crm_user_id IS NOT NULL;
+INSERT INTO admin_roles (id, name, description, permissions, is_system) VALUES
+  ('crm', 'Conta do CRM', 'Entra com o login do CRM; as permissões são definidas no CRM.', '{}', TRUE)
+ON CONFLICT (id) DO NOTHING;
+
 /* ---------- Engajamento: carrinho abandonado, avise-me, avaliações e avisos de pedido ---------- */
 
 ALTER TABLE carts ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
