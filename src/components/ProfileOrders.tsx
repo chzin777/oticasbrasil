@@ -407,14 +407,16 @@ export const OrderTimeline: React.FC<{ order: CustomerOrder }> = ({ order }) => 
         ? 'Devolução do valor em andamento: nossa equipe entra em contato.'
         : null;
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <p className="flex items-center gap-2 text-xs font-bold text-red-700 bg-red-50 px-3 py-2 rounded-lg w-fit">
           <span className="material-symbols-outlined text-[16px]">cancel</span>
           Pedido cancelado
         </p>
         {refund && (
-          <p className="flex items-center gap-1.5 text-xs text-[#4b5563]">
-            <span className="material-symbols-outlined text-[16px] text-emerald-600">currency_exchange</span>
+          <p className={`flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-lg w-fit ${
+            order.payment_status === 'refunded' ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'
+          }`}>
+            <span className="material-symbols-outlined text-[16px]">currency_exchange</span>
             {refund}
           </p>
         )}

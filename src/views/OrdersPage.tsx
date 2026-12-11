@@ -304,8 +304,20 @@ const OrderDetail: React.FC<{
                     </button>
                   </div>
                 </div>
-                <p className="mt-1 text-xs text-[#6b7280]">Acompanhe aqui cada etapa da entrega, atualizada direto dos Correios.</p>
-                <TrackingTimeline orderId={order.id} />
+                {order.status === 'canceled' ? (
+                  <div className="mt-4 flex items-start gap-3">
+                    <span className="relative mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-[#9ca3af] bg-[#9ca3af]" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#374151]">Entrega cancelada</p>
+                      <p className="text-xs text-[#6b7280]">A compra foi cancelada, então este pedido não será enviado. O envio nos Correios também foi cancelado.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="mt-1 text-xs text-[#6b7280]">Acompanhe aqui cada etapa da entrega, atualizada direto dos Correios.</p>
+                    <TrackingTimeline orderId={order.id} />
+                  </>
+                )}
               </div>
             )}
             {returnRequest && (
