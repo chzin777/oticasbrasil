@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
+import { ProductCard } from './ProductCard';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 
@@ -65,41 +66,53 @@ export const useProductDiscovery = (productId: string) => {
   return { recentIds, alsoViewedIds };
 };
 
-const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
+/* Vitrine da página do produto no mesmo visual de "Produtos Similares": cards completos e setas para os lados */
 export const ProductMiniShelf: React.FC<{
   title: string;
   icon: string;
   products: EyewearProduct[];
   pixDiscountPercent: number;
+  onSelectProduct?: (product: EyewearProduct) => void;
+  onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   style?: React.CSSProperties;
-}> = ({ title, icon, products, pixDiscountPercent, style }) => {
+}> = ({ title, icon, products, pixDiscountPercent, onSelectProduct, onGoToCheckoutWithProduct, style }) => {
   const navigate = useNavigate();
+  const rowRef = useRef<HTMLDivElement>(null);
   if (!products.length) return null;
+  const scroll = (direction: 'left' | 'right') => {
+    const row = rowRef.current;
+    if (!row) return;
+    // Passa uma "página" de cards (a largura visível da faixa)
+    row.scrollBy({ left: (direction === 'right' ? 1 : -1) * Math.max(272, row.clientWidth - 16), behavior: 'smooth' });
+  };
+  const arrowCls = 'w-8 h-8 rounded-full border border-[#e0e3e5] flex items-center justify-center hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer';
   return (
     <section style={style} className="mt-10 flex flex-col gap-4 min-w-0">
-      <div className="flex items-center gap-2">
-        <span className="material-symbols-outlined text-[#4156b8] text-[20px]">{icon}</span>
-        <h2 className="text-lg font-bold text-[#061748]">{title}</h2>
-      </div>
-      <div className="flex overflow-x-auto snap-x gap-3 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {products.map((product) => (
-          <button
-            key={product.id}
-            type="button"
-            onClick={() => navigate(productPath(product))}
-            className="flex-none w-40 sm:w-48 snap-start bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-lg hover:border-[#C4D600]/40 transition-all text-left cursor-pointer flex flex-col"
-          >
-            <div className="aspect-square bg-[#f7f9fb] flex items-center justify-center p-3">
-              <img src={product.image} alt={product.name} loading="lazy" className="max-h-full max-w-full object-contain" />
-            </div>
-            <div className="p-3 flex flex-col gap-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-[#45464f] truncate">{product.brand}</p>
-              <p className="text-xs font-bold text-[#061748] line-clamp-2 break-words">{product.name}</p>
-              {/* Cards não mostram o desconto do Pix (só a página do produto) */}
-              <p className="text-sm font-black text-[#061748]">R$ {brl(product.price)}</p>
-            </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-[#4156b8] text-[20px]">{icon}</span>
+          <h2 className="text-lg font-bold text-[#061748]">{title}</h2>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" aria-label="Anteriores" onClick={() => scroll('left')} className={arrowCls}>
+            <span className="material-symbols-outlined text-[16px]">chevron_left</span>
           </button>
+          <button type="button" aria-label="Próximos" onClick={() => scroll('right')} className={arrowCls}>
+            <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+          </button>
+        </div>
+      </div>
+      <div ref={rowRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {products.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            pixDiscountPercent={pixDiscountPercent}
+            onSelectProduct={(item) => (onSelectProduct ? onSelectProduct(item) : navigate(productPath(item)))}
+            onGoToCheckoutWithProduct={(item) => (onGoToCheckoutWithProduct ? onGoToCheckoutWithProduct(item) : navigate(productPath(item)))}
+            className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] snap-start"
+          />
         ))}
       </div>
     </section>

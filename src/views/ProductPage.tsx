@@ -541,6 +541,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               icon="group"
               products={alsoViewedProducts}
               pixDiscountPercent={pixDiscountPercent}
+              onSelectProduct={onSelectProduct}
+              onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
               style={{ order: sectionOrder('similar') }}
             />
             <ProductMiniShelf
@@ -548,6 +550,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               icon="history"
               products={recentProducts}
               pixDiscountPercent={pixDiscountPercent}
+              onSelectProduct={onSelectProduct}
+              onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
               style={{ order: sectionOrder('similar') }}
             />
 
