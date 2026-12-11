@@ -560,7 +560,7 @@ export const registerEngagement = (app, deps) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
               o.subtotal::float AS subtotal, o.discount::float AS discount, o.total::float AS total,
-              o.shipping_cost::float AS shipping_cost, o.free_shipping, o.installments, o.shipping_days,
+              o.shipping_cost::float AS shipping_cost, o.free_shipping, o.installments, o.shipping_days, o.checked_at,
               COALESCE(json_agg(json_build_object(
                 'name', i.product_snapshot->>'name',
                 'image', i.product_snapshot->>'image',
@@ -625,6 +625,19 @@ export const registerEngagement = (app, deps) => {
           intro: `O pagamento do pedido <strong>#${shortId}</strong> foi confirmado. Agora é com a gente: já começamos a preparar tudo.`,
           cta: { label: 'Acompanhar pedido', url: orderUrl },
           progress: { steps, current: 1 },
+          body: details,
+        };
+      } else if (order.status === 'processing' && order.checked_at) {
+        message = {
+          subject: `Pedido #${shortId} conferido e embalado`,
+          badge: 'Pedido conferido',
+          preheader: pickup ? 'Conferimos cada item. Logo fica pronto para retirada.' : 'Conferimos cada item. Agora é só aguardar a coleta dos Correios.',
+          title: `${firstName}, seu pedido foi conferido!`,
+          intro: pickup
+            ? `Conferimos item por item do pedido <strong>#${shortId}</strong> e ele já está embalado. Avisamos assim que estiver pronto para retirada.`
+            : `Conferimos item por item do pedido <strong>#${shortId}</strong> e ele já está embalado, aguardando a coleta dos Correios. Avisamos assim que sair para entrega.`,
+          cta: { label: 'Acompanhar pedido', url: orderUrl },
+          progress: { steps, current: 2 },
           body: details,
         };
       } else if (order.status === 'processing') {

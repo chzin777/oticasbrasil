@@ -716,7 +716,7 @@ export const registerAdminRoutes = (app, deps) => {
     try {
       const { rows } = await pool.query(
         `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
-                o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.free_shipping, o.shipping_service, o.shipping_cost, o.tracking_code, o.label_id, o.label_error, o.label_canceled_at, o.created_at,
+                o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.free_shipping, o.shipping_service, o.shipping_cost, o.tracking_code, o.label_id, o.label_error, o.label_canceled_at, o.checked_at, o.checked_by, o.created_at,
                 o.installments, o.payment_url,
                 c.email, c.name, c.phone,
                 COALESCE(json_agg(json_build_object(
@@ -796,6 +796,144 @@ export const registerAdminRoutes = (app, deps) => {
       await enqueueOrderEvent(pool, rows[0].id);
       await audit(req.admin, 'order.update', 'order', rows[0].id, { status, paymentStatus, trackingCode });
       res.json({ order: rows[0] });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ---------- Conferência dos pedidos (bipando etiqueta e produtos) ---------- */
+
+  const PACKABLE_STATUSES = ['payment_confirmed', 'processing'];
+  // Código lido pelo leitor: maiúsculo, sem espaços e, se for só número, sem zeros à esquerda (SKU 0043245 = 43245)
+  const normalizeCode = (value) => {
+    const code = String(value ?? '').trim().toUpperCase().replace(/\s+/g, '').slice(0, 80);
+    return /^\d+$/.test(code) ? code.replace(/^0+(?=\d)/, '') : code;
+  };
+
+  const loadPackingOrder = async (where, value) => {
+    const { rows } = await pool.query(
+      `SELECT o.id, o.status, o.delivery_method, o.tracking_code, o.checked_at, o.checked_by, c.name,
+              COALESCE(json_agg(json_build_object(
+                'productId', i.product_id,
+                'product', i.product_snapshot,
+                'quantity', i.quantity
+              ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+         LEFT JOIN order_items i ON i.order_id = o.id
+        WHERE ${where}
+        GROUP BY o.id, c.name
+        ORDER BY o.created_at DESC
+        LIMIT 2`,
+      [value],
+    );
+    return rows;
+  };
+
+  // Itens do pedido com os códigos aceitos para cada um: SKU/id do produto e códigos de barras já vinculados
+  const packingItems = async (order) => {
+    const ids = [...new Set(order.items.map((item) => String(item.productId)))];
+    const { rows } = await pool.query('SELECT code, product_id FROM product_barcodes WHERE product_id = ANY($1::text[])', [ids]);
+    return order.items.map((item) => {
+      const codes = new Set([normalizeCode(item.productId), normalizeCode(item.product?.sku), normalizeCode(item.product?.id)]);
+      rows.filter((row) => row.product_id === String(item.productId)).forEach((row) => codes.add(normalizeCode(row.code)));
+      codes.delete('');
+      return {
+        productId: String(item.productId),
+        name: item.product?.name || String(item.productId),
+        image: item.product?.image || null,
+        variant: [item.product?.selectedOptions?.color, item.product?.selectedOptions?.size && item.product.selectedOptions.size !== 'N/A' ? `Calibre ${item.product.selectedOptions.size}` : ''].filter(Boolean).join(' · '),
+        quantity: Number(item.quantity) || 1,
+        codes: [...codes],
+      };
+    });
+  };
+
+  const PACKING_BLOCKED = {
+    awaiting_payment: 'Este pedido ainda não foi pago. Não embale.',
+    shipped: 'Este pedido já foi enviado.',
+    completed: 'Este pedido já foi concluído.',
+    canceled: 'Este pedido foi cancelado. Não embale.',
+  };
+
+  app.get('/api/admin/packing/lookup', requireAdmin('orders'), async (req, res, next) => {
+    try {
+      const raw = String(req.query.code || '').trim().replace(/^#/, '');
+      const code = raw.toUpperCase();
+      if (code.length < 6) return jsonError(res, 400, 'Bipe a etiqueta dos Correios ou digite o número do pedido.');
+      let rows = [];
+      if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code)) rows = await loadPackingOrder('UPPER(o.tracking_code) = $1', code);
+      else if (UUID.test(raw)) rows = await loadPackingOrder('o.id = $1::uuid', raw);
+      else if (/^[0-9A-F]{6,8}$/.test(code)) rows = await loadPackingOrder('o.id::text LIKE $1', `${code.toLowerCase()}%`);
+      if (!rows.length) return jsonError(res, 404, `Nenhum pedido encontrado para "${raw}".`);
+      if (rows.length > 1) return jsonError(res, 409, 'Mais de um pedido começa com esse número. Bipe a etiqueta ou digite mais caracteres.');
+      const order = rows[0];
+      if (PACKING_BLOCKED[order.status]) return jsonError(res, 409, PACKING_BLOCKED[order.status]);
+      res.json({
+        order: {
+          id: order.id,
+          status: order.status,
+          name: order.name,
+          pickup: order.delivery_method === 'boutique',
+          trackingCode: order.tracking_code,
+          checkedAt: order.checked_at,
+          checkedBy: order.checked_by,
+          items: await packingItems(order),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Vincula um código de barras desconhecido (ex.: EAN da caixa) ao produto, para ser reconhecido nas próximas conferências
+  app.post('/api/admin/packing/barcodes', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+    try {
+      const code = normalizeCode(req.body?.code);
+      const productId = String(req.body?.productId || '').trim().slice(0, 80);
+      if (code.length < 3 || !productId) return jsonError(res, 400, 'Código ou produto inválido.');
+      await pool.query(
+        `INSERT INTO product_barcodes (code, product_id, created_by) VALUES ($1, $2, $3)
+         ON CONFLICT (code) DO UPDATE SET product_id = EXCLUDED.product_id, created_by = EXCLUDED.created_by, created_at = NOW()`,
+        [code, productId, req.admin.name],
+      );
+      await audit(req.admin, 'product.barcode', 'product', productId, { code });
+      res.json({ code, productId });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Conferência concluída: o servidor confere de novo os códigos bipados contra os itens antes de avançar o pedido
+  app.post('/api/admin/orders/:id/check', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+    try {
+      if (!validId(req, res)) return;
+      const scans = Array.isArray(req.body?.scans) ? req.body.scans.slice(0, 500).map(normalizeCode).filter(Boolean) : [];
+      const rows = await loadPackingOrder('o.id = $1::uuid', req.params.id);
+      const order = rows[0];
+      if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
+      if (PACKING_BLOCKED[order.status]) return jsonError(res, 409, PACKING_BLOCKED[order.status]);
+      const items = await packingItems(order);
+      const remaining = items.map((item) => item.quantity);
+      for (const scan of scans) {
+        const index = items.findIndex((item, i) => remaining[i] > 0 && item.codes.includes(scan));
+        if (index === -1) return jsonError(res, 422, `O código ${scan} não pertence a este pedido ou passou da quantidade.`);
+        remaining[index] -= 1;
+      }
+      const missing = items.filter((_item, i) => remaining[i] > 0);
+      if (missing.length) return jsonError(res, 422, `Ainda falta conferir: ${missing.map((item) => item.name).join(', ')}.`);
+      const { rows: updated } = await pool.query(
+        `UPDATE orders
+            SET notified_status = CASE WHEN status = 'processing' THEN NULL ELSE notified_status END,
+                status = 'processing', checked_at = NOW(), checked_by = $1, updated_at = NOW()
+          WHERE id = $2 AND status = ANY($3::text[])
+          RETURNING id, status, checked_at`,
+        [req.admin.name, order.id, PACKABLE_STATUSES],
+      );
+      if (!updated[0]) return jsonError(res, 409, 'O pedido mudou de situação durante a conferência. Bipe a etiqueta de novo.');
+      await enqueueOrderEvent(pool, order.id);
+      await audit(req.admin, 'order.check', 'order', order.id, { items: items.length, scans: scans.length });
+      res.json({ order: updated[0] });
     } catch (error) {
       next(error);
     }

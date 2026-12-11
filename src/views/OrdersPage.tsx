@@ -58,6 +58,9 @@ const headlineFor = (order: CustomerOrder): { title: string; detail: string; ton
     case 'payment_confirmed':
       return { title: 'Pagamento aprovado', detail: 'Estamos preparando sua compra.', tone: 'green' };
     case 'processing':
+      if (order.checked_at) {
+        return { title: 'Conferido e embalado', detail: pickup ? 'Conferimos cada item. Avisamos quando estiver pronta para retirar.' : 'Conferimos cada item. Aguardando a coleta dos Correios.', tone: 'green' };
+      }
       return { title: 'Em preparação', detail: pickup ? 'Avisamos quando estiver pronta para retirar.' : 'Avisamos quando sair para entrega.', tone: 'blue' };
     case 'shipped':
       return pickup

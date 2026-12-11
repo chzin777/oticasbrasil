@@ -33,6 +33,7 @@ export interface CustomerOrder {
   coupon_code?: string | null;
   updated_at?: string;
   canceled_at?: string | null;
+  checked_at?: string | null;
   shipping_service?: string | null;
   shipping_cost?: string | number;
   shipping_days?: number | null;

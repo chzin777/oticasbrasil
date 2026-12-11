@@ -435,3 +435,16 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_error TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_attempts INTEGER NOT NULL DEFAULT 0;
 -- Etiqueta cancelada nos Correios quando o pedido é cancelado
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_canceled_at TIMESTAMPTZ;
+
+-- Conferência do pedido no admin (bipando os produtos): quem conferiu e quando
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS checked_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS checked_by TEXT;
+
+-- Códigos de barras dos produtos aprendidos na conferência (ex.: EAN do fabricante -> SKU do ERP)
+CREATE TABLE IF NOT EXISTS product_barcodes (
+  code TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  created_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS product_barcodes_product_idx ON product_barcodes (product_id);

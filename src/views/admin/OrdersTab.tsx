@@ -5,6 +5,7 @@ import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
 import { Pagination } from './ui';
+import { PackingStation } from './PackingStation';
 
 interface OrderRecord {
   id: string;
@@ -24,6 +25,8 @@ interface OrderRecord {
   label_id?: string | null;
   label_error?: string | null;
   label_canceled_at?: string | null;
+  checked_at?: string | null;
+  checked_by?: string | null;
   created_at: string;
   installments?: number;
   payment_url?: string | null;
@@ -350,6 +353,16 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
             </div>
           )}
 
+          {order.checked_at && (
+            <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              <span className="material-symbols-outlined text-[20px]">barcode_scanner</span>
+              <p>
+                <strong>Conferido</strong>
+                {order.checked_by ? ` por ${order.checked_by}` : ''} em {new Date(order.checked_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+          )}
+
           {/* Ações */}
           {order.status !== 'canceled' && order.status !== 'completed' && (
             <Section title="Próximo passo" icon="bolt">
@@ -643,6 +656,7 @@ export const OrdersTab: React.FC = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [packing, setPacking] = useState(false);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -699,6 +713,15 @@ export const OrdersTab: React.FC = () => {
           <h1 className="text-2xl font-black tracking-tight text-[#142344]">Pedidos</h1>
           <p className="mt-1 text-sm text-[#7b8495]">Clique em um pedido para ver os detalhes, avançar a etapa ou informar o rastreio.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setPacking(true)}
+          className="flex items-center gap-1.5 rounded-xl bg-[#4156b8] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#3344a0] cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[17px]">barcode_scanner</span>
+          Conferir pedidos
+        </button>
         <button
           type="button"
           onClick={() => void loadOrders()}
@@ -708,6 +731,7 @@ export const OrdersTab: React.FC = () => {
           <span className={`material-symbols-outlined text-[17px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
           {loadedAt ? `Atualizado às ${loadedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Atualizar'}
         </button>
+        </div>
       </header>
 
       {refundPending > 0 && (
@@ -901,6 +925,7 @@ export const OrdersTab: React.FC = () => {
       </div>
 
       {openOrder && <OrderDrawer order={openOrder} onClose={() => setOpenId(null)} onChanged={loadOrders} />}
+      {packing && <PackingStation onClose={() => setPacking(false)} onChanged={() => void loadOrders()} />}
     </section>
   );
 };
