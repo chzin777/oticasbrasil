@@ -362,10 +362,10 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             <button
               type="button"
               onClick={showTopDiscounts}
-              className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#061748] px-4 py-3 text-left text-white transition-colors hover:bg-[#10265f] sm:px-5"
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#061748] px-4 py-3 text-left text-white transition-colors hover:bg-[#10265f] sm:px-5 cursor-pointer"
             >
               <span className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#dbee2c]">Ofertas em destaque</span>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#8b9cf2]">Ofertas em destaque</span>
                 <span className="mt-0.5 block text-sm font-bold sm:text-base">Confira produtos com {discountPromoThreshold}% OFF ou mais</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C4D600] px-3 py-2 text-xs font-black text-[#061748] sm:px-4 sm:text-sm">
