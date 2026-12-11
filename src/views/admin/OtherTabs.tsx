@@ -49,7 +49,13 @@ export const CouponsTab: React.FC = () => {
     if (code !== editing.prev && AVAILABLE_COUPONS[code]) return toast.error('Cupom já existe', 'Já existe um cupom com esse código.');
     if (!(c.discountPercent || c.discountAmount)) return toast.error('Desconto obrigatório', 'Informe um desconto para o cupom.');
     if (c.discountPercent && c.discountPercent > 100) return toast.error('Desconto inválido', 'O percentual máximo é 100%.');
-    const clean: Coupon = { ...c, minSubtotal: c.minSubtotal || undefined, expiresAt: c.expiresAt || undefined };
+    const clean: Coupon = {
+      ...c,
+      minSubtotal: c.minSubtotal || undefined,
+      expiresAt: c.expiresAt || undefined,
+      maxUses: c.maxUses && c.maxUses > 0 ? Math.floor(c.maxUses) : undefined,
+      maxUsesPerCustomer: c.maxUsesPerCustomer && c.maxUsesPerCustomer > 0 ? Math.floor(c.maxUsesPerCustomer) : undefined,
+    };
     const isNew = !editing.prev;
     if (!saveCoupon(code, clean, editing.prev)) {
       toast.error('Não foi possível salvar o cupom', STORAGE_FULL_MSG);
@@ -113,6 +119,8 @@ export const CouponsTab: React.FC = () => {
                       {c.discountPercent ? `${c.discountPercent}%` : fmtBRL(c.discountAmount ?? 0)} • {c.desc || 'sem descrição'}
                       {c.minSubtotal ? ` • mín. ${fmtBRL(c.minSubtotal)}` : ''}
                       {c.expiresAt ? ` • até ${c.expiresAt}` : ''}
+                      {c.maxUses ? ` • ${c.maxUses} usos no total` : ''}
+                      {c.maxUsesPerCustomer ? ` • ${c.maxUsesPerCustomer}x por cliente` : ''}
                     </p>
                   </div>
                 </button>
@@ -160,6 +168,12 @@ export const CouponsTab: React.FC = () => {
               </Field>
               <Field label="Validade">
                 <input type="date" className={inputCls} value={editing.coupon.expiresAt ?? ''} onChange={(e) => patch({ expiresAt: e.target.value || undefined })} />
+              </Field>
+              <Field label="Limite de usos no total">
+                <input type="number" min={1} step={1} placeholder="Sem limite" className={inputCls} value={editing.coupon.maxUses ?? ''} onChange={(e) => patch({ maxUses: numOrUndef(e.target.value) })} />
+              </Field>
+              <Field label="Limite de usos por cliente">
+                <input type="number" min={1} step={1} placeholder="Sem limite" className={inputCls} value={editing.coupon.maxUsesPerCustomer ?? ''} onChange={(e) => patch({ maxUsesPerCustomer: numOrUndef(e.target.value) })} />
               </Field>
             </div>
             <Field label="Descrição">

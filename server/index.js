@@ -277,6 +277,27 @@ const evaluateCoupon = (state, code, subtotal) => {
   return { coupon, discount: Math.min(subtotal, Math.max(0, value)) };
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* Limite de uso do cupom (total e por cliente), contando pedidos não cancelados.
+   No checkout roda dentro da transação com trava por cupom: dois pedidos ao mesmo tempo não passam do limite. */
+const couponLimitError = async (queryable, state, code, customerId, { lock = false } = {}) => {
+  const coupon = state?.coupons?.[code];
+  const maxUses = Math.floor(Number(coupon?.maxUses) || 0);
+  const maxPerCustomer = Math.floor(Number(coupon?.maxUsesPerCustomer) || 0);
+  if (maxUses <= 0 && maxPerCustomer <= 0) return null;
+  if (lock) await queryable.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`coupon:${code}`]);
+  const { rows } = await queryable.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE customer_id = $2::uuid)::int AS mine
+       FROM orders
+      WHERE UPPER(coupon_code) = $1 AND status <> 'canceled'`,
+    [code, customerId || null],
+  );
+  if (maxUses > 0 && rows[0].total >= maxUses) return 'Este cupom já atingiu o limite de usos.';
+  if (maxPerCustomer > 0 && customerId && rows[0].mine >= maxPerCustomer) {
+    return maxPerCustomer === 1 ? 'Você já usou este cupom.' : `Você já usou este cupom ${maxPerCustomer} vezes, o limite por cliente.`;
+  }
+  return null;
+};
 const validDate = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
 const enqueueCustomer = (queryable, customer) => enqueueIntegrationEvent(queryable, 'customer.upsert', {
@@ -405,8 +426,12 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
     if (!code || !Number.isFinite(subtotal) || subtotal < 0) {
       return jsonError(res, 400, 'Informe um cupom válido.');
     }
-    const result = evaluateCoupon(await loadStoreState(), code, subtotal);
+    const couponState = await loadStoreState();
+    const result = evaluateCoupon(couponState, code, subtotal);
     if (result.error) return jsonError(res, 400, result.error);
+    const session = await getSession(req).catch(() => null);
+    const limitError = await couponLimitError(pool, couponState, code, session?.role === 'customer' ? session.id : null);
+    if (limitError) return jsonError(res, 400, limitError);
     res.json({ code, desc: String(result.coupon.desc || ''), discount: Math.round(result.discount * 100) / 100 });
   } catch (error) {
     next(error);
@@ -1816,6 +1841,13 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     }
 
     await client.query('BEGIN');
+    if (normalizedCode) {
+      const limitError = await couponLimitError(client, state, normalizedCode, req.session.id, { lock: true });
+      if (limitError) {
+        await client.query('ROLLBACK');
+        return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${limitError}`);
+      }
+    }
     const { rows } = await client.query(
       `INSERT INTO orders
         (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping,

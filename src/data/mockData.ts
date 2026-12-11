@@ -702,6 +702,9 @@ export interface Coupon {
   active?: boolean;
   minSubtotal?: number;
   expiresAt?: string;
+  /* Limite de usos no total e por cliente (vazio = sem limite) */
+  maxUses?: number;
+  maxUsesPerCustomer?: number;
 }
 
 /* Sem cupons de exemplo: a lista é preenchida pelo painel administrativo */
