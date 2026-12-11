@@ -27,6 +27,7 @@ interface ProductPageProps {
   onOpenCepModal: () => void;
   onSelectProduct?: (product: EyewearProduct) => void;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
+  onAddToCart?: (item: OrderItem) => void;
 }
 
 export const ProductPage: React.FC<ProductPageProps> = ({
@@ -35,7 +36,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   onOpenLensGuide,
   onOpenCepModal,
   onSelectProduct,
-  onGoToCheckoutWithProduct
+  onGoToCheckoutWithProduct,
+  onAddToCart
 }) => {
   useSiteData();
   const pageEditor = getPageEditorConfig();
@@ -63,7 +65,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   }, [inlineCtaEl]);
 
   const navigate = useNavigate();
-  const { payment: { pix: { discountPercent: pixDiscountPercent } }, policies, faq } = useStoreSettings();
+  const { payment: { pix: { discountPercent: pixDiscountPercent } }, faq } = useStoreSettings();
   const cardPlan = useCardInstallmentPlan();
   const promotions = usePromotions();
   const hasFreeShipping = useFreeShippingBadge();
@@ -219,19 +221,29 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // Sem estoque em nenhuma loja do ERP (produtos cadastrados à mão não informam estoque)
   const outOfStock = product.stockByStore !== undefined && (product.stock ?? 0) <= 0;
 
+  // Quantidade escolhida: até o estoque do ERP (produto sem estoque informado vai até 10)
+  const maxQuantity = Math.max(1, Math.min(10, product.stockByStore !== undefined ? (product.stock ?? 1) : 10));
+  const [quantity, setQuantity] = useState(1);
+  const safeQuantity = Math.min(quantity, maxQuantity);
+
+  const orderItem = (): OrderItem => ({
+    id: product.id,
+    name: product.name,
+    subtitle: itemSubtitle,
+    color: colorLabel,
+    size: hasVariants ? currentSize : selectedCalibre,
+    lensType: '',
+    price: totalPrice,
+    image: images[0],
+    quantity: safeQuantity
+  });
+
   const handleBuyNow = () => {
-    const item: OrderItem = {
-      id: product.id,
-      name: product.name,
-      subtitle: itemSubtitle,
-      color: colorLabel,
-      size: hasVariants ? currentSize : selectedCalibre,
-      lensType: '',
-      price: totalPrice,
-      image: images[0],
-      quantity: 1
-    };
-    onGoToCheckout(item);
+    onGoToCheckout(orderItem());
+  };
+
+  const handleAddToCart = () => {
+    onAddToCart?.(orderItem());
   };
 
   return (
@@ -481,33 +493,6 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               style={{ order: sectionOrder('specifications') }}
             />
 
-            {/* Avaliações de clientes (logo depois da ficha técnica) */}
-            <ProductReviewsSection data={reviewData} style={{ order: sectionOrder('specifications') }} />
-
-            {/* Perguntas e respostas (respondidas pelo painel) */}
-            <ProductQuestions productId={product.id} style={{ order: sectionOrder('specifications') }} />
-
-            {/* Dúvidas frequentes (frete, devoluções...), editáveis em Configurações > Dúvidas do produto */}
-            {faq.enabled && faq.items.length > 0 && (
-              <section style={{ order: sectionOrder('specifications') }} className="mt-8 flex flex-col gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#4156b8] text-[20px]">help</span>
-                  <h2 className="text-lg font-bold text-[#061748]">Dúvidas</h2>
-                </div>
-                <div className="flex flex-col divide-y divide-[#eceef0] rounded-2xl border border-[#eceef0] bg-white">
-                  {faq.items.map((item, index) => (
-                    <details key={index} className="group px-5 py-4">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-[#061748] [&::-webkit-details-marker]:hidden">
-                        {item.question}
-                        <span className="material-symbols-outlined text-[20px] text-[#767680] transition-transform group-open:rotate-180">expand_more</span>
-                      </summary>
-                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#45464f]">{item.answer}</p>
-                    </details>
-                  ))}
-                </div>
-              </section>
-            )}
-
             {/* Similar Products Carousel — Below Ficha Técnica */}
             {similarProducts.length > 0 && (
               <section style={{ order: sectionOrder('similar') }} hidden={sectionHidden('similar')} className="mt-10 flex flex-col gap-4">
@@ -564,6 +549,33 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               pixDiscountPercent={pixDiscountPercent}
               style={{ order: sectionOrder('similar') }}
             />
+
+            {/* Avaliações de clientes, perguntas e dúvidas: depois das vitrines de produtos */}
+            <ProductReviewsSection data={reviewData} style={{ order: sectionOrder('similar') }} />
+
+            {/* Perguntas e respostas (respondidas pelo painel) */}
+            <ProductQuestions productId={product.id} style={{ order: sectionOrder('similar') }} />
+
+            {/* Dúvidas frequentes (frete, devoluções...), editáveis em Configurações > Dúvidas do produto */}
+            {faq.enabled && faq.items.length > 0 && (
+              <section style={{ order: sectionOrder('similar') }} className="mt-8 flex flex-col gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#4156b8] text-[20px]">help</span>
+                  <h2 className="text-lg font-bold text-[#061748]">Dúvidas</h2>
+                </div>
+                <div className="flex flex-col divide-y divide-[#eceef0] rounded-2xl border border-[#eceef0] bg-white">
+                  {faq.items.map((item, index) => (
+                    <details key={index} className="group px-5 py-4">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-[#061748] [&::-webkit-details-marker]:hidden">
+                        {item.question}
+                        <span className="material-symbols-outlined text-[20px] text-[#767680] transition-transform group-open:rotate-180">expand_more</span>
+                      </summary>
+                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#45464f]">{item.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* RIGHT: Product Details & Configurator (5 Cols) */}
@@ -762,14 +774,50 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <StockAlertForm productId={product.id} />
               </div>
             ) : (
-              <button
-                ref={setInlineCtaEl}
-                type="button"
-                onClick={handleBuyNow}
-                className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
-              >
-                Comprar Agora
-              </button>
+              <div ref={setInlineCtaEl} className="flex flex-col gap-2.5">
+                {/* Quantidade */}
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Quantidade</span>
+                  <div className="flex items-center rounded-xl border border-[#e0e3e5] bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((value) => Math.max(1, Math.min(value, maxQuantity) - 1))}
+                      disabled={safeQuantity <= 1}
+                      aria-label="Diminuir quantidade"
+                      className="flex h-10 w-10 items-center justify-center text-[#061748] hover:text-[#4156b8] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">remove</span>
+                    </button>
+                    <span className="w-8 text-center text-sm font-black tabular-nums text-[#061748]" aria-live="polite">{safeQuantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                      disabled={safeQuantity >= maxQuantity}
+                      aria-label="Aumentar quantidade"
+                      className="flex h-10 w-10 items-center justify-center text-[#061748] hover:text-[#4156b8] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">add</span>
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
+                >
+                  Comprar Agora
+                </button>
+                {onAddToCart && (
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#061748] bg-white py-3.5 text-sm font-black text-[#061748] transition-all hover:bg-[#f4f6fb] active:scale-[0.98] cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">add_shopping_cart</span>
+                    Adicionar à sacola
+                  </button>
+                )}
+              </div>
             )}
 
             <div className="flex flex-col gap-2">
@@ -806,12 +854,6 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   Garantia de {warranty}
                 </span>
               )}
-              {policies.exchangeDays > 0 && (
-                <span className="flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[16px] text-[#4156b8]">autorenew</span>
-                  {policies.exchangeFree ? 'Troca grátis' : 'Troca'} em {policies.exchangeDays} dias
-                </span>
-              )}
               <CompareToggle productId={product.id} />
             </div>
           </div>
@@ -839,13 +881,25 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             Esgotado · Avise-me
           </a>
         ) : (
-          <button
-            type="button"
-            onClick={handleBuyNow}
-            className="flex-1 bg-[#061748] text-white text-sm font-black py-3 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
-          >
-            Comprar Agora
-          </button>
+          <>
+            {onAddToCart && (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                aria-label="Adicionar à sacola"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#061748] text-[#061748] active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[22px]">add_shopping_cart</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              className="flex-1 bg-[#061748] text-white text-sm font-black py-3 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
+            >
+              Comprar Agora
+            </button>
+          </>
         )}
       </div>
     </div>

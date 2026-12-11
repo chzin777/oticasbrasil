@@ -127,13 +127,15 @@ function ProductPageRoute({
   onOpenLensGuide,
   onOpenCepModal,
   onSelectProduct,
-  onGoToCheckoutWithProduct
+  onGoToCheckoutWithProduct,
+  onAddToCart
 }: {
   onGoToCheckout: (item: OrderItem | OrderItem[]) => void;
   onOpenLensGuide: () => void;
   onOpenCepModal: () => void;
   onSelectProduct?: (product: EyewearProduct) => void;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
+  onAddToCart: (item: OrderItem) => void;
 }) {
   const { slug } = useParams<{ slug: string }>();
   // Assina o catálogo: no acesso direto ao link o produto só existe depois que a API responde
@@ -163,6 +165,7 @@ function ProductPageRoute({
       onOpenCepModal={onOpenCepModal}
       onSelectProduct={onSelectProduct}
       onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+      onAddToCart={onAddToCart}
     />
   );
 }
@@ -838,6 +841,14 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     navigateTo('checkout');
   };
 
+  // "Adicionar à sacola" na página do produto: soma à sacola (mesmo produto aumenta a quantidade) e abre a sacola
+  const handleAddToCartFromProductPage = (orderItem: OrderItem) => {
+    setItems((prev) => prev.some((item) => item.id === orderItem.id)
+      ? prev.map((item) => item.id === orderItem.id ? { ...item, quantity: item.quantity + orderItem.quantity } : item)
+      : [...prev, orderItem]);
+    setIsCartDrawerOpen(true);
+  };
+
   const handleUpdateItemQuantity = (id: string, delta: number) => {
     setItems((prev) =>
       prev
@@ -934,6 +945,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onOpenCepModal={() => setIsCepOpen(true)}
               onSelectProduct={handleSelectProduct}
               onGoToCheckoutWithProduct={handleGoToCheckoutWithProduct}
+              onAddToCart={handleAddToCartFromProductPage}
             />
           ),
 
