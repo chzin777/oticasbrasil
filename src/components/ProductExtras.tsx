@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EyewearProduct } from '../types';
 import { useNavigate } from '../lib/navigation';
+import { productPath } from '../lib/productUrl';
 
 /* Página do produto: perguntas e respostas, "vistos recentemente" e "quem viu este também viu" */
 
@@ -86,7 +87,7 @@ export const ProductMiniShelf: React.FC<{
           <button
             key={product.id}
             type="button"
-            onClick={() => navigate(`/produto/${encodeURIComponent(product.id)}`)}
+            onClick={() => navigate(productPath(product))}
             className="flex-none w-40 sm:w-48 snap-start bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-lg hover:border-[#C4D600]/40 transition-all text-left cursor-pointer flex flex-col"
           >
             <div className="aspect-square bg-[#f7f9fb] flex items-center justify-center p-3">

@@ -8,6 +8,7 @@ import { useToast } from '../components/ToastContext';
 import { ProfileOrders } from '../components/ProfileOrders';
 import { SavedCardsManager } from '../components/SavedCardsManager';
 import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
+import { productPath } from '../lib/productUrl';
 
 interface ProfilePageProps {
   customer: CustomerData;
@@ -558,7 +559,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   {favorites.map((prod) => (
                     <div
                       key={prod.id}
-                      onClick={() => navigate(`/produto/${prod.id}`)}
+                      onClick={() => navigate(productPath(prod))}
                       className="group rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-lg hover:border-[#C4D600]/50 transition-all cursor-pointer bg-white"
                     >
                       <div className="aspect-[4/3] bg-[#f3f4f6] relative overflow-hidden">

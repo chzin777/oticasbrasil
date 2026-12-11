@@ -7,6 +7,7 @@ import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, getHomeLists, resolveHomeList, useSiteData, useCatalogProducts } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
 import { useStoreSettings } from '../lib/storeSettings';
+import { productPath } from '../lib/productUrl';
 
 interface FramesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
@@ -155,7 +156,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   );
 
   const handleChooseProduct = (prod: EyewearProduct) => {
-    navigate(`/produto/${prod.id}`);
+    navigate(productPath(prod));
   };
 
   // Sidebar Content

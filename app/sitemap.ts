@@ -24,10 +24,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: page.priority,
     })),
     ...products.map((product) => ({
-      url: `${base}/produto/${encodeURIComponent(product.id)}`,
+      url: `${base}${product.path}`,
       changeFrequency: 'weekly' as const,
       priority: 0.7,
-      ...(product.image ? { images: [product.image] } : {}),
+      ...(product.images.length ? { images: product.images } : {}),
     })),
   ];
 }

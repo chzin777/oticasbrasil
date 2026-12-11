@@ -4,6 +4,7 @@ import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { useWishlist } from '../components/WishlistContext';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
+import { productPath } from '../lib/productUrl';
 
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 
@@ -87,7 +88,7 @@ export const WishlistPage: React.FC = () => {
           {products.map((prod) => (
             <div
               key={prod.id}
-              onClick={() => navigate(`/produto/${prod.id}`)}
+              onClick={() => navigate(productPath(prod))}
               className="group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-xl hover:border-[#C4D600]/40 transition-all duration-300 flex flex-col cursor-pointer"
             >
               <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative">

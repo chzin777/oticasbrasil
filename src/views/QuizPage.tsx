@@ -4,6 +4,7 @@ import { useNavigate } from '../lib/navigation';
 import { useCatalogProducts } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
 import { collapseVariants } from '../lib/variants';
+import { productPath } from '../lib/productUrl';
 import { EyewearProduct } from '../types';
 
 /* Quiz "Descubra seu óculos": 4 perguntas e uma seleção do catálogo ativo, sem login */
@@ -240,7 +241,7 @@ export const QuizPage: React.FC<{ onSelectProductForCheckout: (product: EyewearP
                       key={product.id}
                       product={product}
                       pixDiscountPercent={pixDiscountPercent}
-                      onSelectProduct={(item) => navigate(`/produto/${item.id}`)}
+                      onSelectProduct={(item) => navigate(productPath(item))}
                       onGoToCheckoutWithProduct={(item) => onSelectProductForCheckout(item, '')}
                       showListActions
                     />

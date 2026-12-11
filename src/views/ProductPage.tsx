@@ -13,6 +13,7 @@ import { ShareButton } from '../components/ShareButton';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
+import { productPath } from '../lib/productUrl';
 import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
 import { StockAlertForm } from '../components/StockAlertForm';
 import { StoreAvailability } from '../components/StoreAvailability';
@@ -283,7 +284,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               )}
               <div className="absolute top-3 right-3 flex flex-col gap-2">
                 <WishlistToggle productId={product.id} />
-                <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={`/produto/${encodeURIComponent(product.id)}`} /></span>
+                <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} /></span>
               </div>
               {images.length > 1 && (
                 <>
@@ -574,7 +575,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   {product.brand}
                 </span>
                 <span className="hidden sm:inline-flex gap-2">
-                  <ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={`/produto/${encodeURIComponent(product.id)}`} />
+                  <ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} />
                   <WishlistToggle productId={product.id} />
                 </span>
               </div>

@@ -1,4 +1,5 @@
 import { loadFlashSold, loadPromotions, withFlashOffer } from './promotions.js';
+import { productPath } from './productUrl.js';
 
 /* Engajamento da loja: avaliações, "avise-me quando chegar", carrinho abandonado e avisos de pedido por e-mail */
 
@@ -181,26 +182,69 @@ export const registerEngagement = (app, deps) => {
 
   /* ---------- SEO: dados públicos dos produtos ativos para metadados e sitemap ---------- */
 
-  const seoProduct = (product, summary, stock) => ({
-    id: product.id,
-    name: product.name,
-    brand: product.brand,
-    category: product.category,
-    price: Number(product.price) || 0,
-    image: isWebImage(product.image) ? product.image : null,
-    description: product.seoDescription?.trim() || product.description || '',
-    seoTitle: product.seoTitle?.trim() || null,
-    inStock: stock === undefined ? true : stock > 0,
-    rating: summary?.average ?? null,
-    reviewCount: summary?.count ?? 0,
-  });
+  const seoImage = (url) => (isWebImage(url) ? url : typeof url === 'string' && url.startsWith('/') ? `${siteUrl}${url}` : null);
+  const seoBrand = (text) => String(text || '').toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_m, sep, ch) => sep + ch.toUpperCase());
+  const realColor = (color) => (color && !/^\d+$/.test(color) && color !== 'Padrão' ? String(color) : '');
+  const CATEGORY_LABEL = { 'oculos-de-sol': 'Óculos de sol', armacoes: 'Armação de grau', 'rayban-meta': 'Óculos Ray-Ban Meta' };
 
-  /* Catálogo de SEO montado uma vez a cada 60s: ler o estado inteiro da loja a cada página deixava a abertura do produto lenta */
+  /* Descrição para o Google: a do cadastro quando ela diz algo além do nome; senão montada com as características do produto */
+  const seoDescriptionOf = (product) => {
+    const own = String(product.seoDescription || product.description || '').replace(/\s+/g, ' ').trim();
+    const name = String(product.name || '').trim();
+    if (own && own.replace(/[\s-]+/g, ' ').toLowerCase().trim() !== `${name} ${product.brand || ''}`.toLowerCase().trim()
+      && own.toLowerCase() !== name.toLowerCase() && own.length >= 60) return own;
+    const details = [
+      product.material && `material ${String(product.material).toLowerCase()}`,
+      product.shape && `formato ${String(product.shape).toLowerCase()}`,
+      realColor(product.colorName) && `cor ${realColor(product.colorName).toLowerCase()}`,
+      product.calibre && `tamanho ${product.calibre}`,
+    ].filter(Boolean);
+    const kind = product.category === 'oculos-de-sol' ? 'com proteção UV e' : 'pronta para receber suas lentes de grau, com';
+    return `${name} original ${seoBrand(product.brand)} na Óticas Brasil, ${kind} garantia.${details.length ? ` ${details.join(', ').replace(/^./, (c) => c.toUpperCase())}.` : ''} Compre online com entrega para todo o Brasil ou retire em uma de nossas lojas.`;
+  };
+
+  const seoProduct = (product, summary, stock) => {
+    const image = seoImage(product.image);
+    const gallery = [image, ...(Array.isArray(product.gallery) ? product.gallery : []).map(seoImage)]
+      .filter((url, index, list) => url && list.indexOf(url) === index).slice(0, 8);
+    const regular = Number(product.originalPrice) > Number(product.price) ? Number(product.originalPrice) : null;
+    return {
+      id: product.id,
+      path: productPath(product),
+      name: product.name,
+      brand: seoBrand(product.brand),
+      category: product.category,
+      categoryLabel: CATEGORY_LABEL[product.category] || '',
+      price: Number(product.price) || 0,
+      originalPrice: regular,
+      priceValidUntil: product.flashOffer?.endsAt || null,
+      image,
+      images: gallery,
+      description: seoDescriptionOf(product),
+      seoTitle: product.seoTitle?.trim() || null,
+      sku: String(product.sku || product.id),
+      color: realColor(product.colorName),
+      material: String(product.material || ''),
+      shape: String(product.shape || ''),
+      inStock: stock === undefined ? true : stock > 0,
+      rating: summary?.average ?? null,
+      reviewCount: summary?.count ?? 0,
+    };
+  };
+
+  /* Catálogo de SEO montado uma vez a cada 60s: ler o estado inteiro da loja a cada página deixava a abertura do produto lenta.
+     Preço igual ao da página (com oferta relâmpago): o Google reprova preço diferente do exibido */
   let seoCatalog = null;
   const loadSeoCatalog = () => {
     if (seoCatalog && Date.now() - seoCatalog.at < 60 * 1000) return seoCatalog.promise;
-    const promise = Promise.all([activeProducts(), reviewSummaries(), getCatalogStock()]).then(([products, summaries, stock]) =>
-      new Map(products.map((product) => [product.id, seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total)])));
+    const promise = Promise.all([activeProducts(), reviewSummaries(), getCatalogStock(), loadPromotions(pool), loadFlashSold(pool)])
+      .then(([products, summaries, stock, promotions, sold]) => {
+        const now = Date.now();
+        return new Map(products.map((raw) => {
+          const product = withFlashOffer(raw, promotions.flashOffers, sold, now);
+          return [product.id, seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total)];
+        }));
+      });
     seoCatalog = { at: Date.now(), promise };
     promise.catch(() => { if (seoCatalog?.promise === promise) seoCatalog = null; });
     return promise;
@@ -216,7 +260,9 @@ export const registerEngagement = (app, deps) => {
 
   app.get('/api/seo/products/:id', async (req, res, next) => {
     try {
-      const product = (await loadSeoCatalog()).get(req.params.id);
+      // Aceita o código ou o link com nome (o código numérico fica no fim)
+      const catalog = await loadSeoCatalog();
+      const product = catalog.get(req.params.id) || catalog.get(/-(\d+)$/.exec(req.params.id)?.[1] || '');
       if (!product) return jsonError(res, 404, 'Produto não encontrado.');
       res.json({ product });
     } catch (error) {
@@ -249,7 +295,7 @@ export const registerEngagement = (app, deps) => {
         const regular = Number(product.originalPrice) > Number(product.price) ? Number(product.originalPrice) : Number(product.price);
         const onSale = regular > Number(product.price);
         const gallery = (Array.isArray(product.gallery) ? product.gallery : []).map(absoluteUrl).filter((url) => url && url !== image).slice(0, 10);
-        const description = String(product.seoDescription || product.description || product.name).replace(/\s+/g, ' ').trim().slice(0, 5000);
+        const description = seoDescriptionOf(product).slice(0, 5000);
         const saleEnd = product.flashOffer?.endsAt ? new Date(product.flashOffer.endsAt) : null;
         const saleStart = product.flashOffer?.startsAt ? new Date(product.flashOffer.startsAt) : new Date(now);
         return `
@@ -257,7 +303,7 @@ export const registerEngagement = (app, deps) => {
       <g:id>${xml(product.id)}</g:id>
       <g:title>${xml(titleCase(product.seoTitle?.trim() || product.name).slice(0, 150))}</g:title>
       <g:description>${xml(description)}</g:description>
-      <g:link>${xml(`${siteUrl}/produto/${encodeURIComponent(product.id)}`)}</g:link>
+      <g:link>${xml(`${siteUrl}${productPath(product)}`)}</g:link>
       <g:image_link>${xml(image)}</g:image_link>${gallery.map((url) => `
       <g:additional_image_link>${xml(url)}</g:additional_image_link>`).join('')}
       <g:availability>${available ? 'in_stock' : 'out_of_stock'}</g:availability>

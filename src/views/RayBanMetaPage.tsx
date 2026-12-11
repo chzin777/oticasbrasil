@@ -6,6 +6,7 @@ import { EyewearProduct } from '../types';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
 import { getEditableFilterOptions, useSiteData, useCatalogProducts } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
+import { productPath } from '../lib/productUrl';
 
 interface RayBanMetaPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
@@ -108,7 +109,7 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
   const clearFilters = () => setFilters(INITIAL_FILTERS);
 
   const handleChooseProduct = (prod: EyewearProduct) => {
-    navigate(`/produto/${prod.id}`);
+    navigate(productPath(prod));
   };
 
   // Sidebar Content

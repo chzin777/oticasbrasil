@@ -5,13 +5,23 @@ import { headers } from 'next/headers';
 
 export interface SeoProduct {
   id: string;
+  /** Link com o nome do produto (/produto/nome-do-produto-123) */
+  path: string;
   name: string;
   brand: string;
   category: string;
+  categoryLabel: string;
   price: number;
+  originalPrice: number | null;
+  priceValidUntil: string | null;
   image: string | null;
+  images: string[];
   description: string;
   seoTitle: string | null;
+  sku: string;
+  color: string;
+  material: string;
+  shape: string;
   inStock: boolean;
   rating: number | null;
   reviewCount: number;

@@ -38,6 +38,7 @@ import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { SpecialistChat } from './components/SpecialistChat';
 import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
+import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
 import type { PaymentInfo } from './components/PaymentInstructions';
 import { readJsonResponse } from './lib/utils';
 import { CardFormData, EMPTY_CARD, validateCardForm } from './components/StepPayment';
@@ -138,11 +139,11 @@ function ProductPageRoute({
   // Assina o catálogo: no acesso direto ao link o produto só existe depois que a API responde
   const { products, loading, error } = useCatalogProducts();
   const rawSlug = slug || '';
-  let productId = rawSlug;
-  try { productId = decodeURIComponent(rawSlug); } catch { /* slug já decodificado */ }
-  const product = products.find(p => p.id === productId || p.id === rawSlug)
+  // Link com nome (/produto/nome-do-produto-123) ou só o código (/produto/123)
+  const candidates = [rawSlug, ...productIdCandidates(rawSlug)];
+  const product = candidates.map((id) => products.find(p => p.id === id)).find(Boolean)
     || (() => {
-      const fallback = CATALOG_PRODUCTS.find(p => (p.id === productId || p.id === rawSlug) && p.active === true);
+      const fallback = candidates.map((id) => CATALOG_PRODUCTS.find(p => p.id === id && p.active === true)).find(Boolean);
       return fallback ? withOffer(fallback) : undefined;
     })();
 
@@ -482,6 +483,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   }, [account, cartReadyFor, items, toast]);
 
   // Navigation helper with scroll to top
+  // productId: trecho do link do produto (productSlug: nome + código)
   const navigateTo = (page: AppPage, productId?: string) => {
     let path = '/';
     switch (page) {
@@ -747,7 +749,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   };
 
   const handleSelectProduct = (product: EyewearProduct) => {
-    navigateTo('product', product.id);
+    navigateTo('product', productSlug(product));
   };
 
   const redirectToLoginWithTransition = (returnPath: string = location.pathname) => {
@@ -758,7 +760,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const handleGoToCheckoutWithProduct = (product: EyewearProduct, lensType = '') => {
     if (!account) {
       // Depois do login a pessoa volta para o produto em que clicou, não para a vitrine
-      redirectToLoginWithTransition(`/produto/${product.id}`);
+      redirectToLoginWithTransition(productPath(product));
       return;
     }
     // Mesmo acréscimo da lente cobrado pelo servidor (antes o valor da lente era ignorado aqui)
@@ -1159,7 +1161,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         onSelectProduct={(prod) => {
-          navigateTo('product', prod.id);
+          navigateTo('product', productSlug(prod));
         }}
       />
 
@@ -1187,7 +1189,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         items={items}
         onUpdateQuantity={handleUpdateItemQuantity}
         onAddSuggestion={handleAddSuggestion}
-        onOpenProduct={(product) => navigate(`/produto/${product.id}`)}
+        onOpenProduct={(product) => navigate(productPath(product))}
         onCheckout={() => navigateTo('checkout')}
       />
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { usePromotions, withOffer } from '../lib/promotions';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
+import { productPath } from '../lib/productUrl';
 import { useCompare } from '../components/CompareContext';
 import { usePickupStores, storesWithStock } from '../components/StoreAvailability';
 import type { EyewearProduct } from '../types';
@@ -113,7 +114,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) 
                         </button>
                         <button
                           type="button"
-                          onClick={() => navigate(`/produto/${product.id}`)}
+                          onClick={() => navigate(productPath(product))}
                           className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#eceef0] bg-white cursor-pointer"
                         >
                           {discount > 0 && (
@@ -124,7 +125,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) 
                         <p className="mt-3 text-[10px] uppercase tracking-wide text-[#45464f]">{product.brand}</p>
                         <button
                           type="button"
-                          onClick={() => navigate(`/produto/${product.id}`)}
+                          onClick={() => navigate(productPath(product))}
                           className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-left text-sm font-bold leading-snug text-[#061748] hover:text-[#4156b8] cursor-pointer"
                         >
                           {product.name}
