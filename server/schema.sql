@@ -448,6 +448,28 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS label_canceled_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS checked_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS checked_by TEXT;
 
+-- Faturamento: quando o pedido pago saiu de "Pagamento aprovado" para "Em preparação" (ou direto para enviado).
+-- Base do indicador "aprovação até faturamento" do resumo do painel.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS invoiced_at TIMESTAMPTZ;
+CREATE OR REPLACE FUNCTION orders_set_invoiced_at() RETURNS trigger AS $$
+BEGIN
+  IF NEW.status IN ('processing', 'shipped', 'completed') AND NEW.invoiced_at IS NULL THEN
+    NEW.invoiced_at := NOW();
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS orders_invoiced_at ON orders;
+CREATE TRIGGER orders_invoiced_at BEFORE UPDATE OF status ON orders
+  FOR EACH ROW EXECUTE FUNCTION orders_set_invoiced_at();
+-- Pedidos antigos: a conferência, senão a primeira mudança de situação registrada nas atividades do painel
+UPDATE orders o SET invoiced_at = COALESCE(o.checked_at, (
+    SELECT MIN(a.created_at) FROM audit_log a
+     WHERE a.entity = 'order' AND a.entity_id = o.id::text AND a.action = 'order.update'
+       AND a.details->>'status' IN ('processing', 'shipped', 'completed')
+  ))
+WHERE o.invoiced_at IS NULL AND o.status IN ('processing', 'shipped', 'completed');
+
 -- Códigos de barras dos produtos aprendidos na conferência (ex.: EAN do fabricante -> SKU do ERP)
 CREATE TABLE IF NOT EXISTS product_barcodes (
   code TEXT PRIMARY KEY,

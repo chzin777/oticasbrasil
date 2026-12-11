@@ -25,7 +25,60 @@ interface DashboardStats {
   topProducts: { productId: string; name: string | null; image: string | null; brand: string | null; units: number; revenue: number }[];
   recentOrders: { id: string; status: string; paymentStatus: string | null; paymentMethod: string; total: number; createdAt: string; customer: string | null; items: number }[];
   pending: { toShip: number; awaitingPayment: number; questions: number; reviews: number; returns: number };
+  invoicing?: {
+    orders: number; avgMinutes: number | null; medianMinutes: number | null; maxMinutes: number | null;
+    waiting: number; oldestWaitingMinutes: number | null;
+  } | null;
 }
+
+/* 75 -> "1h 15min"; 3000 -> "2d 2h" */
+const duration = (minutes: number | null | undefined) => {
+  if (minutes == null || !Number.isFinite(minutes)) return '—';
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m}min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return m % 60 ? `${h}h ${m % 60}min` : `${h}h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
+};
+
+/* ---------- Aprovação do pagamento até o faturamento ---------- */
+
+const InvoicingTime: React.FC<{ data: NonNullable<DashboardStats['invoicing']>; periodLabel: string }> = ({ data, periodLabel }) => {
+  const items = [
+    { label: 'Tempo médio', value: duration(data.avgMinutes), hint: `${data.orders} ${data.orders === 1 ? 'pedido faturado' : 'pedidos faturados'}` },
+    { label: 'Na metade dos pedidos', value: duration(data.medianMinutes), hint: 'faturados em até esse tempo' },
+    { label: 'Mais demorado', value: duration(data.maxMinutes), hint: periodLabel },
+    {
+      label: 'Pagos esperando faturar',
+      value: String(data.waiting),
+      hint: data.waiting ? `o mais antigo há ${duration(data.oldestWaitingMinutes)}` : 'nenhum agora',
+      alert: data.waiting > 0 && (data.oldestWaitingMinutes ?? 0) > 24 * 60,
+    },
+  ];
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-[#e9edf3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eef1fc] text-[#4156b8]">
+          <span className="material-symbols-outlined text-[18px]">timer</span>
+        </span>
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-[#0b1736]">Da aprovação do pagamento até o faturamento</p>
+          <p className="text-[11px] text-[#8a93a8]">Conta até o pedido passar para "Em preparação" · {periodLabel}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {items.map((item) => (
+          <div key={item.label} className="min-w-0">
+            <p className="truncate text-[12px] text-[#4a5671]">{item.label}</p>
+            <p className={`mt-1 text-[22px] font-extrabold leading-none tracking-tight tabular-nums ${item.alert ? 'text-[#b42318]' : 'text-[#0b1736]'}`}>{item.value}</p>
+            <p className="mt-1.5 truncate text-[11px] text-[#a3abbd]">{item.hint}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /* ---------- Cores (validadas: scripts/validate_palette.js, modo claro, todos os pares) ---------- */
 
@@ -427,7 +480,6 @@ const WeekdayBars: React.FC<{ rows: DashboardStats['weekdays'] }> = ({ rows }) =
 const Attention: React.FC<{ pending: DashboardStats['pending'] }> = ({ pending }) => {
   const items = [
     { key: 'ship', count: pending.toShip, label: 'para preparar e enviar', icon: 'package_2', path: '/admin/pedidos' },
-    { key: 'pay', count: pending.awaitingPayment, label: 'aguardando pagamento', icon: 'hourglass_top', path: '/admin/pedidos' },
     { key: 'returns', count: pending.returns, label: 'trocas em análise', icon: 'swap_horiz', path: '/admin/trocas-e-devolucoes' },
     { key: 'questions', count: pending.questions, label: 'perguntas sem resposta', icon: 'forum', path: '/admin/perguntas' },
     { key: 'reviews', count: pending.reviews, label: 'avaliações para aprovar', icon: 'reviews', path: '/admin/avaliacoes' },
@@ -635,6 +687,8 @@ export const DashboardTab: React.FC = () => {
               hint={`${int(stats.kpis.canceled)} de ${int(stats.kpis.allOrders)} pedidos`}
             />
           </div>
+
+          {stats.invoicing && <InvoicingTime data={stats.invoicing} periodLabel={periodInfo.long} />}
 
           {/* Receita + situação dos pedidos */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">

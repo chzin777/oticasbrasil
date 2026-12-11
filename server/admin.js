@@ -1543,9 +1543,37 @@ export const registerAdminRoutes = (app, deps) => {
         safeCount(`SELECT COUNT(*)::int AS count FROM return_requests WHERE status = 'requested'`),
       ]);
 
+      // Aprovação do pagamento até o faturamento (pedido passa para "Em preparação"), em minutos
+      const invoicing = await pool.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE done)::int AS orders,
+           AVG(minutes) FILTER (WHERE done)::float AS avg_minutes,
+           (PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY minutes) FILTER (WHERE done))::float AS median_minutes,
+           MAX(minutes) FILTER (WHERE done)::float AS max_minutes,
+           COUNT(*) FILTER (WHERE NOT done)::int AS waiting,
+           MAX(minutes) FILTER (WHERE NOT done)::float AS oldest_waiting_minutes
+         FROM (
+           SELECT o.invoiced_at IS NOT NULL AS done,
+                  EXTRACT(EPOCH FROM (COALESCE(o.invoiced_at, NOW()) - o.paid_at)) / 60 AS minutes
+           FROM orders o
+           WHERE o.paid_at IS NOT NULL AND COALESCE(o.payment_status, '') <> 'refunded' AND o.status <> 'canceled'
+             AND (o.invoiced_at >= o.paid_at OR (o.invoiced_at IS NULL AND o.status = 'payment_confirmed'))
+             AND (o.paid_at >= NOW() - make_interval(days => $1::int) OR (o.invoiced_at IS NULL AND o.status = 'payment_confirmed'))
+         ) t`,
+        [days],
+      ).then((r) => r.rows[0]).catch(() => null);
+
       const s = summary.rows[0];
       res.json({
         period: days,
+        invoicing: invoicing && {
+          orders: invoicing.orders,
+          avgMinutes: invoicing.avg_minutes,
+          medianMinutes: invoicing.median_minutes,
+          maxMinutes: invoicing.max_minutes,
+          waiting: invoicing.waiting,
+          oldestWaitingMinutes: invoicing.oldest_waiting_minutes,
+        },
         kpis: {
           revenue: s.revenue,
           prevRevenue: s.prev_revenue,
