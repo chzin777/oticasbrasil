@@ -93,6 +93,16 @@ app.use((req, res, next) => {
   if (viaHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
+/* Endereços antigos (www. e loja.) mandam o visitante para o domínio principal com 301; só GET/HEAD,
+   para não quebrar POSTs que ainda chegam neles (ex.: webhook do Asaas) */
+const PRIMARY_URL = (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, '');
+const PRIMARY_HOST = new URL(PRIMARY_URL).host;
+const LEGACY_HOSTS = new Set([`www.${PRIMARY_HOST}`, `loja.${PRIMARY_HOST}`]);
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  if ((req.method === 'GET' || req.method === 'HEAD') && LEGACY_HOSTS.has(host)) return res.redirect(301, `${PRIMARY_URL}${req.originalUrl}`);
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 
 const jsonError = (res, status, message) => res.status(status).json({ error: message });
