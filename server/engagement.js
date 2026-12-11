@@ -195,12 +195,20 @@ export const registerEngagement = (app, deps) => {
     reviewCount: summary?.count ?? 0,
   });
 
+  /* Catálogo de SEO montado uma vez a cada 60s: ler o estado inteiro da loja a cada página deixava a abertura do produto lenta */
+  let seoCatalog = null;
+  const loadSeoCatalog = () => {
+    if (seoCatalog && Date.now() - seoCatalog.at < 60 * 1000) return seoCatalog.promise;
+    const promise = Promise.all([activeProducts(), reviewSummaries(), getCatalogStock()]).then(([products, summaries, stock]) =>
+      new Map(products.map((product) => [product.id, seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total)])));
+    seoCatalog = { at: Date.now(), promise };
+    promise.catch(() => { if (seoCatalog?.promise === promise) seoCatalog = null; });
+    return promise;
+  };
+
   app.get('/api/seo/products', async (_req, res, next) => {
     try {
-      const [products, summaries, stock] = await Promise.all([activeProducts(), reviewSummaries(), getCatalogStock()]);
-      res.json({
-        products: products.map((product) => seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total)),
-      });
+      res.json({ products: [...(await loadSeoCatalog()).values()] });
     } catch (error) {
       next(error);
     }
@@ -208,10 +216,9 @@ export const registerEngagement = (app, deps) => {
 
   app.get('/api/seo/products/:id', async (req, res, next) => {
     try {
-      const product = (await activeProducts()).find((item) => item.id === req.params.id);
+      const product = (await loadSeoCatalog()).get(req.params.id);
       if (!product) return jsonError(res, 404, 'Produto não encontrado.');
-      const [summaries, stock] = await Promise.all([reviewSummaries(), getCatalogStock()]);
-      res.json({ product: seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total) });
+      res.json({ product });
     } catch (error) {
       next(error);
     }

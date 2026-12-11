@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { headers } from 'next/headers';
 
 /* Dados de SEO lidos pelo servidor do Next na API da própria loja (Express no mesmo processo em produção) */
@@ -28,8 +29,9 @@ const getJson = async <T>(path: string): Promise<T | null> => {
   }
 };
 
-export const fetchSeoProduct = async (id: string) =>
-  (await getJson<{ product: SeoProduct }>(`/api/seo/products/${encodeURIComponent(id)}`))?.product ?? null;
+/* Uma consulta por página: metadados e conteúdo do produto reaproveitam a mesma resposta */
+export const fetchSeoProduct = cache(async (id: string) =>
+  (await getJson<{ product: SeoProduct }>(`/api/seo/products/${encodeURIComponent(id)}`))?.product ?? null);
 
 export const fetchSeoProducts = async () =>
   (await getJson<{ products: SeoProduct[] }>('/api/seo/products'))?.products ?? [];
