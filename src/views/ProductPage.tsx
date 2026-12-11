@@ -11,7 +11,7 @@ import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { ShareButton } from '../components/ShareButton';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
-import { collapseVariants, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
+import { collapseVariants, colorOptionsOf, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { productPath } from '../lib/productUrl';
 import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
@@ -148,7 +148,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   };
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
-  const [selectedColor, setSelectedColor] = useState(product.availableColors?.[0] || { name: product.colorName, hex: product.colorHex });
+  const colorOptions = useMemo(() => colorOptionsOf(product), [product]);
+  const [selectedColor, setSelectedColor] = useState(colorOptions[0] || { name: product.colorName, hex: product.colorHex });
   const [selectedCalibre, setSelectedCalibre] = useState(product.calibre);
   // Variações: outros códigos do VM7 do mesmo modelo; cada um mantém o próprio código no pedido/NF
   const { products: catalogForVariants } = useCatalogProducts();
@@ -717,7 +718,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   <span className="text-xs text-[#767680] truncate">{selectedColor.name}</span>
                 </div>
                 <div className="flex gap-2">
-                  {product.availableColors?.map((color) => (
+                  {colorOptions.length > 1 && colorOptions.map((color) => (
                     <button
                       key={color.name}
                       type="button"

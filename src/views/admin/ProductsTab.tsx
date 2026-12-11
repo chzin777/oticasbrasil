@@ -19,7 +19,7 @@ import {
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { BulkEditModal } from './BulkEditModal';
-import { autoVariantKey, groupByVariant, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
+import { autoVariantKey, groupByVariant, isColorCode, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
 const CATEGORIES: { value: EyewearProduct['category']; label: string }[] = [
@@ -240,9 +240,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
       gallery,
       originalPrice: p.originalPrice && p.originalPrice > p.price ? p.originalPrice : undefined,
       badge: p.badge?.trim() || undefined,
-      availableColors: p.availableColors.some((c) => c.name === p.colorName)
-        ? p.availableColors.map((c) => (c.name === p.colorName ? { ...c, hex: p.colorHex } : c))
-        : [{ name: p.colorName, hex: p.colorHex }, ...p.availableColors],
+      // A cor principal editada substitui a anterior (renomear "00151" para "Dourado" não deixa o código como outra cor)
+      availableColors: [
+        { name: p.colorName, hex: p.colorHex },
+        ...p.availableColors.filter((c) => c.name !== p.colorName && c.name !== initial.colorName && !isColorCode(c.name)),
+      ],
     };
 
     if (isNew) {

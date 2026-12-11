@@ -37,6 +37,19 @@ const splitRest = (rest: string): { color: string; size: string } => {
   return { color: rest, size: '' };
 };
 
+/* "00151", "001/51", "2503": código de cor do fabricante, não é nome de cor para o cliente */
+export const isColorCode = (name?: string) => /^[\d\s/.\-]+$/.test(String(name || '').trim());
+
+/* Cores para o seletor da página do produto: a cor principal primeiro e sem códigos soltos quando há nome de verdade */
+export const colorOptionsOf = (product: EyewearProduct): { name: string; hex: string }[] => {
+  const list = [{ name: product.colorName, hex: product.colorHex }, ...(product.availableColors || [])]
+    .filter((c) => clean(c?.name));
+  const seen = new Set<string>();
+  const unique = list.filter((c) => !seen.has(c.name.toLowerCase()) && seen.add(c.name.toLowerCase()));
+  const named = unique.filter((c) => !isColorCode(c.name));
+  return named.length ? named : unique;
+};
+
 const clean = (v?: string) => (v && v.trim() && v.trim() !== 'N/A' && v.trim() !== 'Padrão' ? v.trim() : '');
 
 /* Cor: a definida no painel, senão a cor editada no produto, senão o código de cor do nome do VM7 */
