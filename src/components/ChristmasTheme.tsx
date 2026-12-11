@@ -109,8 +109,43 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
     setTilts(ORNAMENTS.map((ornament) => ornament.tilt ?? TILTS[Math.floor(Math.random() * TILTS.length)]));
   }, []);
 
+  /* Celular: a rolagem por toque anda fora do ritmo do script e a barra do navegador muda a altura da tela,
+     então o parallax tremia. Lá as bolas ficam presas na página e rolam junto com ela, sem script na rolagem. */
+  const [touch, setTouch] = useState(false);
+  const layerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    setTouch(window.matchMedia('(pointer: coarse)').matches);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !touch) return;
+    const layer = layerRef.current;
+    const page = layer?.parentElement;
+    if (!layer || !page) return;
+    // Altura da tela fixa (a do carregamento): a barra do navegador aparecendo não move as bolas do topo
+    const screenHeight = window.innerHeight;
+    let lastHeight = -1;
+    const place = () => {
+      const pageHeight = Math.max(page.offsetHeight, screenHeight);
+      if (pageHeight === lastHeight) return;
+      lastHeight = pageHeight;
+      layer.style.height = `${pageHeight}px`;
+      ORNAMENTS.forEach((ornament, index) => {
+        const element = refs.current[index];
+        if (!element) return;
+        const anchor = ornament.vh !== undefined ? ornament.vh * screenHeight : ornament.y * pageHeight;
+        element.style.transform = `translate3d(0, ${Math.round(anchor - ornament.size / 2)}px, 0)`;
+        element.style.visibility = 'visible';
+      });
+    };
+    place();
+    const resizeObserver = new ResizeObserver(place);
+    resizeObserver.observe(page);
+    return () => resizeObserver.disconnect();
+  }, [enabled, touch]);
+
+  useEffect(() => {
+    if (!enabled || touch) return;
     let frame = 0;
     let pageHeight = 0;
 
@@ -149,7 +184,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
       window.removeEventListener('resize', measure);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [enabled]);
+  }, [enabled, touch]);
 
   /* Mouse por perto empurra a bola levemente para o lado oposto; ela volta sozinha quando o mouse se afasta */
   useEffect(() => {
@@ -211,7 +246,7 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
   if (!enabled) return null;
 
   return (
-    <div className="christmas-ornaments" aria-hidden="true">
+    <div ref={layerRef} className={`christmas-ornaments${touch ? ' christmas-ornaments--page' : ''}`} aria-hidden="true">
       {ORNAMENTS.map((ornament, index) => (
         <div
           key={index}

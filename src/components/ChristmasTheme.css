@@ -384,6 +384,13 @@
   pointer-events: none;
 }
 
+/* Celular: camada do tamanho da página, rola junto com ela (altura definida pelo script) */
+.christmas-ornaments--page {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 30;
+}
+
 .christmas-ornament-track {
   position: absolute;
   top: 0;
