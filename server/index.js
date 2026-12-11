@@ -325,6 +325,7 @@ const enqueueOrder = async (queryable, orderId) => {
   const { rows } = await queryable.query(
     `SELECT o.id, o.customer_id, o.status, o.payment_status, o.payment_method, o.delivery_method,
             o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.tracking_code, o.created_at, o.updated_at,
+            o.shipping_service, o.shipping_cost, o.installments,
             c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf,
             c.address AS customer_address, c.updated_at AS customer_updated_at,
             COALESCE(json_agg(json_build_object(
@@ -360,6 +361,10 @@ const enqueueOrder = async (queryable, orderId) => {
       total: Number(order.total),
       couponCode: order.coupon_code,
       trackingCode: order.tracking_code,
+      // Usados no aviso de nova venda para a equipe (CRM)
+      shippingService: order.shipping_service,
+      shippingCost: Number(order.shipping_cost || 0),
+      installments: Number(order.installments || 1),
       createdAt: order.created_at,
       updatedAt: order.updated_at,
       items: order.items,
