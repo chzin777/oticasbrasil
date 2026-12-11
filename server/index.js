@@ -1593,6 +1593,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         safeAddress.cep.replace(/\D/g, '').length !== 8 ||
         !safeAddress.street.trim() ||
         !safeAddress.number.trim() ||
+        !safeAddress.complement.trim() ||
         !safeAddress.city.trim() ||
         !/^[A-Z]{2}$/.test(safeAddress.state)
       )

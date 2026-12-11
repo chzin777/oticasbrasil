@@ -27,7 +27,7 @@ interface SavedAddress {
 }
 
 const isCompleteAddress = (address: AddressData) =>
-  cepDigits(address.cep).length === 8 && !!address.street.trim() && !!address.number.trim() && !!address.city.trim() && !!address.state.trim();
+  cepDigits(address.cep).length === 8 && !!address.street.trim() && !!address.number.trim() && !!address.complement?.trim() && !!address.city.trim() && !!address.state.trim();
 
 const sameAddress = (a: SavedAddress['address'], b: AddressData) =>
   cepDigits(a.cep) === cepDigits(b.cep)
@@ -243,8 +243,10 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
       complement: sameCep ? address.complement : '',
     };
     onUpdateAddress(next);
-    setIsEditingAddress(!next.number.trim() || !next.street.trim());
-    setCepFeedback(next.number.trim() ? (correiosQuote ? 'Endereço encontrado. Escolha o frete abaixo.' : 'Endereço encontrado. Frete Correios grátis.') : 'Endereço encontrado. Agora informe o número.');
+    setIsEditingAddress(!next.number.trim() || !next.complement?.trim() || !next.street.trim());
+    setCepFeedback(next.number.trim() && next.complement?.trim()
+      ? (correiosQuote ? 'Endereço encontrado. Escolha o frete abaixo.' : 'Endereço encontrado. Frete Correios grátis.')
+      : 'Endereço encontrado. Agora informe o número e o complemento.');
     setTimeout(() => setCepFeedback(null), 4000);
   };
 
@@ -263,7 +265,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   };
 
   const addressComplete = Boolean(
-    address.street.trim() && address.number.trim() && address.city.trim() && address.state.trim() && cepDigits(address.cep).length === 8,
+    address.street.trim() && address.number.trim() && address.complement?.trim() && address.city.trim() && address.state.trim() && cepDigits(address.cep).length === 8,
   );
   const showAddressFields = isEditingAddress || Boolean(address.street.trim()) || Boolean(address.city.trim());
 
@@ -495,7 +497,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
                 <div className="grid grid-cols-6 gap-2 animate-fadeIn">
                   <AddressField className="col-span-6" label="Rua / Avenida" value={address.street} onChange={(v) => updateField('street', v)} autoComplete="address-line1" />
                   <AddressField className="col-span-2" label="Número" value={address.number} onChange={(v) => updateField('number', v)} inputRef={numberRef} inputMode="numeric" highlight={!address.number.trim()} />
-                  <AddressField className="col-span-4" label="Complemento (opcional)" value={address.complement} onChange={(v) => updateField('complement', v)} autoComplete="address-line2" />
+                  <AddressField className="col-span-4" label="Complemento (casa, apto, bloco, quadra/lote)" value={address.complement} onChange={(v) => updateField('complement', v)} autoComplete="address-line2" highlight={!address.complement?.trim()} />
                   <AddressField className="col-span-6" label="Bairro" value={address.neighborhood} onChange={(v) => updateField('neighborhood', v)} />
                   <AddressField className="col-span-4" label="Cidade" value={address.city} onChange={(v) => updateField('city', v)} autoComplete="address-level2" />
                   <AddressField className="col-span-2" label="UF" value={address.state} onChange={(v) => updateField('state', v.toUpperCase().slice(0, 2))} autoComplete="address-level1" />

@@ -210,8 +210,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const goToNext = () => {
     if (!checkCustomer()) return;
     if (currentStep === 'delivery' && deliveryMethod === 'sedex') {
-      if (!address.cep.trim() || !address.street.trim() || !address.number.trim() || !address.city.trim() || !address.state.trim()) {
-        toast.error('Endereço incompleto', 'Preencha o endereço de entrega antes de continuar.');
+      if (!address.cep.trim() || !address.street.trim() || !address.number.trim() || !address.complement?.trim() || !address.city.trim() || !address.state.trim()) {
+        toast.error('Endereço incompleto', 'Preencha o endereço de entrega, com número e complemento, antes de continuar.');
         return;
       }
       if (shipping.configured && !shipping.option) {
