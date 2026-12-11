@@ -92,7 +92,7 @@ const PickupStorePicker: React.FC<{
   if (!available.length) {
     return (
       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
-        Nenhuma loja tem todos os itens do carrinho para retirada agora. Escolha a entrega pelos Correios ou fale com um especialista.
+        Nenhuma loja tem todos os itens da sacola para retirada agora. Escolha a entrega pelos Correios ou fale com um especialista.
       </p>
     );
   }

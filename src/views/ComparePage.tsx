@@ -143,11 +143,11 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) 
                             type="button"
                             onClick={() => onAddToCart(product)}
                             disabled={soldOut}
-                            aria-label={`Adicionar ${product.name} ao carrinho`}
-                            title="Adicionar ao carrinho"
+                            aria-label={`Adicionar ${product.name} à sacola`}
+                            title="Adicionar à sacola"
                             className="flex items-center justify-center rounded-lg border border-[#061748] px-3 text-[#061748] transition hover:bg-[#061748] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                           >
-                            <span className="material-symbols-outlined text-[18px]">add_shopping_cart</span>
+                            <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
                           </button>
                         </div>
                       </div>

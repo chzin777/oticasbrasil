@@ -813,7 +813,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                     onClick={handleAddToCart}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#061748] bg-white py-3.5 text-sm font-black text-[#061748] transition-all hover:bg-[#f4f6fb] active:scale-[0.98] cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[20px]">add_shopping_cart</span>
+                    <span className="material-symbols-outlined text-[20px]">shopping_bag</span>
                     Adicionar à sacola
                   </button>
                 )}
@@ -889,7 +889,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 aria-label="Adicionar à sacola"
                 className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#061748] text-[#061748] active:scale-[0.98] transition-all cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[22px]">add_shopping_cart</span>
+                <span className="material-symbols-outlined text-[22px]">shopping_bag</span>
               </button>
             )}
             <button

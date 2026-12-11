@@ -418,8 +418,12 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   animation: hc-scroll-bounce 2s ease-in-out infinite;
-  pointer-events: none;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  /* Clicável: desce para o conteúdo */
+  background: none;
+  border: 0;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
 }
 .hc-scroll-hint svg {
   width: 32px;

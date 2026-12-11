@@ -32,7 +32,7 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
 const brl = (value: number) => value.toFixed(2).replace('.', ',');
 
 /* Card de produto da loja (home e listagens): foto com troca no mouse, selo do Pix, preço antigo com % de desconto,
-   preço atual, preço no Pix em verde, parcelamento e os botões "Comprar Agora" e carrinho. A largura vem de className. */
+   preço atual, preço no Pix em verde, parcelamento e os botões "Comprar Agora" e sacola (adiciona sem sair da página). A largura vem de className. */
 export const ProductCard: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
@@ -71,6 +71,12 @@ interface CardParts {
   onSelectProduct: (product: EyewearProduct) => void;
   onGoToCheckoutWithProduct: (product: EyewearProduct) => void;
 }
+
+/* Botão da sacola no card: a loja (App) ouve o evento, coloca o produto na sacola e abre a sacola */
+export const ADD_TO_BAG_EVENT = 'oticas:add-to-bag';
+const addToBag = (product: EyewearProduct) => {
+  window.dispatchEvent(new CustomEvent<EyewearProduct>(ADD_TO_BAG_EVENT, { detail: product }));
+};
 
 /* Selo "+5% OFF PIX" acima do nome */
 const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
@@ -156,11 +162,12 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
           </button>
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-            aria-label={`Ver ${product.name}`}
+            onClick={(e) => { e.stopPropagation(); addToBag(product); }}
+            aria-label={`Adicionar ${product.name} à sacola`}
+            title="Adicionar à sacola"
             className="flex items-center justify-center rounded-lg border border-[#061748] px-3 text-[#061748] active:scale-95 cursor-pointer"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+            <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
           </button>
         </div>
       </div>
@@ -206,11 +213,12 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
             </button>
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-              aria-label={`Ver ${product.name}`}
+              onClick={(e) => { e.stopPropagation(); addToBag(product); }}
+              aria-label={`Adicionar ${product.name} à sacola`}
+              title="Adicionar à sacola"
               className="flex items-center justify-center p-3 border border-[#061748] text-[#061748] rounded-lg hover:bg-[#061748] hover:text-white active:scale-95 transition-all cursor-pointer"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+              <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
             </button>
           </div>
         </div>

@@ -185,7 +185,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                   className="w-full bg-[#dbee2c] text-[#061748] text-sm font-extrabold py-3.5 px-6 rounded-full hover:brightness-95 transition-all shadow-md mt-2 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Ir para Checkout com Esta Armação</span>
-                  <span className="material-symbols-outlined text-[20px]">shopping_cart_checkout</span>
+                  <span className="material-symbols-outlined text-[20px]">shopping_bag</span>
                 </button>
               </div>
             </div>

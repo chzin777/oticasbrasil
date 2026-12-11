@@ -36,6 +36,7 @@ import { LensGuideModal } from './components/LensGuideModal';
 import { CepModal } from './components/CepModal';
 import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
+import { ADD_TO_BAG_EVENT } from './components/ProductCard';
 import { SpecialistChat } from './components/SpecialistChat';
 import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
 import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
@@ -410,7 +411,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         items?: Array<{ productId: string; quantity: number; options?: Record<string, string> }>;
         error?: string;
       };
-      if (!response.ok) throw new Error(cartResult.error || 'Não foi possível carregar seu carrinho.');
+      if (!response.ok) throw new Error(cartResult.error || 'Não foi possível carregar sua sacola.');
       if (!Array.isArray(cartResult.items) || cartResult.items.length === 0) {
         if (active) setCartReadyFor(account.id);
         return;
@@ -419,7 +420,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       const productResponse = await fetch('/api/store/products');
       const productResult = await productResponse.json() as { products?: EyewearProduct[] };
       if (!productResponse.ok || !Array.isArray(productResult.products)) {
-        throw new Error('Não foi possível carregar os produtos do carrinho.');
+        throw new Error('Não foi possível carregar os produtos da sacola.');
       }
       const products = new Map(productResult.products.map((product) => [product.id, product]));
       const restoredItems = cartResult.items.flatMap((cartItem) => {
@@ -458,7 +459,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     loadCart().catch((error: unknown) => {
       if (!active) return;
       toast.error(
-        'Não foi possível carregar seu carrinho',
+        'Não foi possível carregar sua sacola',
         error instanceof Error ? error.message : 'Tente novamente.',
       );
       setCartReadyFor(account.id);
@@ -484,11 +485,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     }).then(async (response) => {
       if (!response.ok) {
         const result = await response.json() as { error?: string };
-        throw new Error(result.error || 'Não foi possível salvar seu carrinho.');
+        throw new Error(result.error || 'Não foi possível salvar sua sacola.');
       }
     }).catch((error: unknown) => {
       toast.error(
-        'Não foi possível salvar seu carrinho',
+        'Não foi possível salvar sua sacola',
         error instanceof Error ? error.message : 'Tente novamente.',
       );
     });
@@ -641,7 +642,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!items.length) {
-      toast.error('Seu carrinho está vazio', 'Adicione um produto antes de finalizar a compra.');
+      toast.error('Sua sacola está vazia', 'Adicione um produto antes de finalizar a compra.');
       return;
     }
     if (deliveryMethod === 'sedex' && shipping.configured && !shipping.option) {
@@ -858,6 +859,18 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       : [...prev, orderItem]);
     setIsCartDrawerOpen(true);
   };
+
+  // Botão da sacola nos cards de produto (home e listagens): adiciona sem abrir a página do produto
+  useEffect(() => {
+    const onAddToBag = (event: Event) => {
+      const product = (event as CustomEvent<EyewearProduct>).detail;
+      if (!product?.id) return;
+      handleAddSuggestion(product);
+      setIsCartDrawerOpen(true);
+    };
+    window.addEventListener(ADD_TO_BAG_EVENT, onAddToBag);
+    return () => window.removeEventListener(ADD_TO_BAG_EVENT, onAddToBag);
+  });
 
   const handleUpdateItemQuantity = (id: string, delta: number) => {
     setItems((prev) =>

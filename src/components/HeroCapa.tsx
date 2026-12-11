@@ -383,13 +383,23 @@ export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'defa
 
       
       {/* Seta de scroll */}
-      <div className="hc-scroll-hint" aria-hidden="true">
+      <button
+        type="button"
+        className="hc-scroll-hint"
+        aria-label="Rolar para baixo"
+        onClick={() => {
+          // Desce até o fim da capa (onde começa o conteúdo), descontando a navbar fixa
+          const section = root.current;
+          const target = section ? section.getBoundingClientRect().bottom + window.scrollY - 72 : window.innerHeight;
+          window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+        }}
+      >
         <span>Role para baixo</span>
         <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 5v14" />
           <path d="m19 12-7 7-7-7" />
         </svg>
-      </div>
+      </button>
     </section>
   );
 }
