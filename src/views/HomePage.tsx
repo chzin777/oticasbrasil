@@ -155,8 +155,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Maiores descontos — logo abaixo do hero (mesmo order, vem depois no DOM) */}
       {topDiscountProducts.length > 0 && (
-        <section style={{ order: sectionOrder('hero') }} className="relative overflow-hidden border-b border-[#e9edc7] bg-[#f7f9e8] py-10 sm:py-14">
-          <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-[#C4D600]/20 blur-3xl" />
+        <section style={{ order: sectionOrder('hero') }} className="relative z-0 overflow-hidden bg-white pt-28 pb-10 sm:pt-36 sm:pb-14">
+          <SectionShapes variant="circles" bg="white" />
+          {/* Fade escuro no topo para emendar com o fundo preto do hero */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[clamp(80px,12vh,140px)] bg-gradient-to-b from-black to-transparent" />
           <HomeShelf
             list={{
               id: 'home-top-discounts',
