@@ -212,7 +212,7 @@ const TrackingTimeline: React.FC<{ orderId: string }> = ({ orderId }) => {
   }, [orderId]);
   if (error) return <p className="mt-3 text-xs text-[#6b7280]">{error}</p>;
   if (!events) return <p className="mt-3 text-xs text-[#6b7280]">Consultando o rastreio...</p>;
-  if (!events.length) return <p className="mt-3 text-xs text-[#6b7280]">Os Correios ainda não registraram movimentação deste objeto.</p>;
+  if (!events.length) return <p className="mt-3 text-xs text-[#6b7280]">Assim que o pedido for postado nos Correios, o andamento da entrega aparece aqui.</p>;
   return (
     <ol className="mt-4 flex flex-col">
       {events.map((event, index) => (
@@ -291,18 +291,23 @@ const OrderDetail: React.FC<{
               </div>
             )}
             {!pickup && order.tracking_code && (
-              <div className="mt-5 flex flex-wrap items-center gap-2 text-xs bg-[#f0f4ff] rounded-xl px-4 py-3">
-                <span className="text-[#4b5563]">Código de rastreio:</span>
-                <strong className="font-mono text-[#061748]">{order.tracking_code}</strong>
-                <button type="button" onClick={() => void navigator.clipboard?.writeText(order.tracking_code || '')} className="font-bold text-[#4156b8] hover:underline cursor-pointer">
-                  Copiar
-                </button>
-                <a href="https://rastreamento.correios.com.br/app/index.php" target="_blank" rel="noopener noreferrer" className="font-bold text-[#4156b8] hover:underline">
-                  Rastrear nos Correios
-                </a>
+              <div className="mt-6 rounded-2xl border border-[#e3e8f7] bg-[#f7f9ff] p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#061748]">
+                    <span className="material-symbols-outlined text-[20px] text-[#4156b8]">local_shipping</span>
+                    Rastreamento da entrega
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <strong className="font-mono text-[#061748]">{order.tracking_code}</strong>
+                    <button type="button" onClick={() => void navigator.clipboard?.writeText(order.tracking_code || '')} className="font-bold text-[#4156b8] hover:underline cursor-pointer">
+                      Copiar
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-1 text-xs text-[#6b7280]">Acompanhe aqui cada etapa da entrega, atualizada direto dos Correios.</p>
+                <TrackingTimeline orderId={order.id} />
               </div>
             )}
-            {!pickup && order.tracking_code && <TrackingTimeline orderId={order.id} />}
             {returnRequest && (
               <div className="mt-5">
                 <ReturnStatus request={returnRequest} />
