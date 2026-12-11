@@ -155,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, [activeKey]);
 
   const getNavClass = (isActive: boolean) =>
-    `relative text-sm font-semibold transition-colors py-1 cursor-pointer flex items-center gap-1.5 ${
+    `relative text-sm font-semibold whitespace-nowrap transition-colors py-1 cursor-pointer flex items-center gap-1.5 ${
       isActive
         ? 'text-[#061748]'
         : 'text-[#45464f] hover:text-[#061748]'
@@ -245,7 +245,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <img
               alt="Óticas Brasil Logo"
-              className="h-11 md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-11 md:h-12 xl:h-10 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               src="/logos/logo-blue.png"
             />
           </div>
