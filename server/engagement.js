@@ -32,7 +32,7 @@ const publicName = (fullName) => {
 
 const isWebImage = (url) => typeof url === 'string' && /^https?:\/\//i.test(url);
 
-const SITE_URL = (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, '');
 const BRAND = { navy: '#061748', blue: '#4156b8', lime: '#C4D600', ink: '#0b1736', text: '#4a5671', muted: '#8a93a8', line: '#e9ecf2', soft: '#f5f7fb' };
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 

@@ -97,6 +97,7 @@ services:
       pids_limit: 512
       environment:
         PORT: 3000
+        SITE_URL: ${SITE_URL:-https://oticasbrasil.com.br}
         DATABASE_URL: postgres://oticas_site:${POSTGRES_PASSWORD}@pgbouncer:6432/oticas_site
         MIGRATION_DATABASE_URL: postgres://oticas_site:${POSTGRES_PASSWORD}@postgres:5432/oticas_site
         REDIS_HOST: redis

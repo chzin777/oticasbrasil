@@ -40,7 +40,7 @@ export const fetchSeoProducts = async () =>
 export const siteUrl = async () => {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
   const list = await headers();
-  const host = list.get('x-forwarded-host') || list.get('host') || 'loja.oticasbrasil.com.br';
+  const host = list.get('x-forwarded-host') || list.get('host') || 'oticasbrasil.com.br';
   const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
   const proto = list.get('x-forwarded-proto') || (local ? 'http' : 'https');
   return `${proto.split(',')[0].trim()}://${host}`;

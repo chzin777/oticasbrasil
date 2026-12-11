@@ -2402,7 +2402,7 @@ const engagement = registerEngagement(app, {
   loadStoreState,
   currentProducts,
   getCatalogStock,
-  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+  siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });
 
 registerShopExtras(app, {
@@ -2419,7 +2419,7 @@ registerShopExtras(app, {
   escapeHtml: engagement.escapeHtml,
   limitByIp: engagement.limitByIp,
   publicName: engagement.publicName,
-  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+  siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
   onOrderChanged: (orderId) => enqueueOrder(pool, orderId),
 });
 
@@ -2436,7 +2436,7 @@ const promotionsModule = registerPromotions(app, {
   emailLayout: engagement.emailLayout,
   escapeHtml: engagement.escapeHtml,
   limitByIp: engagement.limitByIp,
-  siteUrl: (process.env.SITE_URL || 'https://loja.oticasbrasil.com.br').replace(/\/$/, ''),
+  siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
