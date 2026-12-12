@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ClientApp } from '../src/siteRoutes';
 import { JsonLd } from '../src/lib/jsonLd';
+import { VersionWatcher } from '../src/components/VersionWatcher';
 import '../src/index.css';
 
 const description = 'Óculos de sol e armações de grau originais das melhores marcas, com garantia, parcelamento e entrega para todo o Brasil ou retirada na loja.';
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="bg-[#f7f9fb] text-[#191c1e] antialiased" suppressHydrationWarning>
         <JsonLd data={organizationData} />
         <ClientApp>{children}</ClientApp>
+        <VersionWatcher />
       </body>
     </html>
   );

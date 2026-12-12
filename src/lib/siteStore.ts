@@ -773,6 +773,15 @@ const pushStoreState = async () => {
   throw new Error('Os dados da loja mudaram em outra sessão. Recarregue o painel antes de salvar novamente.');
 };
 
+/* Espera terminar todos os salvamentos do painel em andamento (usado antes de recarregar a página) */
+export const waitForPendingAdminSaves = async () => {
+  let pending: Promise<void>;
+  do {
+    pending = remoteSaveQueue;
+    await pending.catch(() => {});
+  } while (pending !== remoteSaveQueue);
+};
+
 /* Ao voltar para a aba do painel, atualiza com o que outras sessões salvaram */
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {

@@ -3,6 +3,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# O navegador compara este commit com o /api/health para se atualizar sozinho após cada deploy
+ARG GIT_COMMIT=dev
+ENV NEXT_PUBLIC_GIT_COMMIT=$GIT_COMMIT
 RUN npm run build
 
 FROM node:22-alpine AS runtime
