@@ -633,7 +633,55 @@ let version = 0;
 const listeners = new Set<() => void>();
 let remoteAdminAuthenticated = false;
 let remoteStoreRevision: string | null = null;
+/* Última versão confirmada pelo servidor: base da mesclagem quando outra sessão salvou antes */
+let remoteBaseData: StoredData | null = null;
 let remoteSaveQueue: Promise<void> = Promise.resolve();
+
+const stableJson = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>).sort()
+      .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+};
+const sameJson = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
+
+/* Mescla por chave: só o que esta sessão alterou desde a base sobrescreve o servidor */
+const mergeRecords = <T,>(base: Record<string, T>, local: Record<string, T>, remote: Record<string, T>): Record<string, T> => {
+  const result = { ...remote };
+  new Set([...Object.keys(base), ...Object.keys(local)]).forEach((key) => {
+    if (sameJson(base[key], local[key])) return;
+    if (local[key] === undefined) delete result[key];
+    else result[key] = local[key];
+  });
+  return result;
+};
+
+const mergeById = <T extends { id: string }>(base: T[], local: T[], remote: T[]): T[] => {
+  const byId = (list: T[]) => Object.fromEntries(list.map((item) => [item.id, item])) as Record<string, T>;
+  const merged = mergeRecords(byId(base), byId(local), byId(remote));
+  const order = [...remote.map((item) => item.id), ...local.map((item) => item.id)];
+  return [...new Set(order)].filter((id) => merged[id] !== undefined).map((id) => merged[id]);
+};
+
+const mergeStoreData = (base: StoredData, local: StoredData, remote: StoredData): StoredData => {
+  const result: StoredData = clone(remote);
+  (Object.keys(local) as (keyof StoredData)[]).forEach((key) => {
+    if (sameJson(base[key], local[key])) return;
+    if (key === 'overrides') result.overrides = mergeRecords(base.overrides, local.overrides, remote.overrides);
+    else if (key === 'custom') result.custom = mergeById(base.custom, local.custom, remote.custom);
+    else if (key === 'tags') result.tags = mergeById(base.tags, local.tags, remote.tags);
+    else if (key === 'discountPolicies') result.discountPolicies = mergeById(base.discountPolicies, local.discountPolicies, remote.discountPolicies);
+    else if (key === 'removed') {
+      const added = local.removed.filter((id) => !base.removed.includes(id));
+      const restored = new Set(base.removed.filter((id) => !local.removed.includes(id)));
+      result.removed = [...new Set([...remote.removed, ...added])].filter((id) => !restored.has(id));
+    } else (result as unknown as Record<string, unknown>)[key] = clone(local[key]);
+  });
+  return result;
+};
 
 const notifyStoreChanged = () => {
   version++;
@@ -664,14 +712,16 @@ const loadAdminStoreState = async () => {
   remoteStoreRevision = result.revision;
   if (result.state) {
     setStoreData(result.state);
+    remoteBaseData = clone(data);
     return;
   }
 
+  const initialState = clone(data);
   const saveResponse = await fetch('/api/admin/state', {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ state: data, revision: remoteStoreRevision }),
+    body: JSON.stringify({ state: initialState, revision: remoteStoreRevision }),
   });
   if (saveResponse.status === 403) return; // perfis sem acesso ao catálogo apenas leem os dados
   const saved = await saveResponse.json().catch(() => null) as { error?: string; revision?: string } | null;
@@ -679,7 +729,59 @@ const loadAdminStoreState = async () => {
     throw new Error(saved?.error || 'Não foi possível inicializar os dados da loja.');
   }
   remoteStoreRevision = saved.revision;
+  remoteBaseData = initialState;
 };
+
+/* Traz o que outras sessões salvaram, mantendo as alterações locais ainda não confirmadas */
+const pullRemoteStoreState = async () => {
+  const response = await fetch('/api/admin/state', { credentials: 'same-origin' });
+  if (!response.ok) throw new Error(`Falha HTTP ${response.status}`);
+  const result = await response.json() as { state: unknown | null; revision?: string | null };
+  if (typeof result.revision !== 'string' || !result.state) {
+    throw new Error('O servidor não retornou a versão dos dados da loja.');
+  }
+  const remote = normalizeStoreData(result.state);
+  const merged = remoteBaseData ? mergeStoreData(remoteBaseData, data, remote) : remote;
+  remoteBaseData = clone(remote);
+  remoteStoreRevision = result.revision;
+  data = merged;
+  apply();
+  notifyStoreChanged();
+};
+
+/* Salva o estado atual; se outra sessão salvou antes (409), mescla e tenta de novo sem apagar o que ela fez */
+const pushStoreState = async () => {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const sent = clone(data);
+    const response = await fetch('/api/admin/state', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: sent, revision: remoteStoreRevision }),
+    });
+    const saved = await response.json().catch(() => null) as { error?: string; revision?: string } | null;
+    if (response.status === 409 && remoteBaseData) {
+      await pullRemoteStoreState();
+      continue;
+    }
+    if (!response.ok) throw new Error(saved?.error || `Falha HTTP ${response.status}`);
+    if (typeof saved?.revision !== 'string') throw new Error('O servidor não confirmou a versão salva.');
+    remoteStoreRevision = saved.revision;
+    remoteBaseData = sent;
+    return;
+  }
+  throw new Error('Os dados da loja mudaram em outra sessão. Recarregue o painel antes de salvar novamente.');
+};
+
+/* Ao voltar para a aba do painel, atualiza com o que outras sessões salvaram */
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !remoteAdminAuthenticated || !remoteBaseData) return;
+    remoteSaveQueue = remoteSaveQueue.then(pullRemoteStoreState).catch((error: unknown) => {
+      console.error('Não foi possível atualizar os dados do painel.', error);
+    });
+  });
+}
 
 const hydratePublicStoreState = async () => {
   try {
@@ -796,19 +898,7 @@ const commit = (): boolean => {
   apply();
   notifyStoreChanged();
   if (remoteAdminAuthenticated) {
-    const snapshot = clone(data);
-    remoteSaveQueue = remoteSaveQueue.then(async () => {
-      const response = await fetch('/api/admin/state', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state: snapshot, revision: remoteStoreRevision }),
-      });
-      const saved = await response.json().catch(() => null) as { error?: string; revision?: string } | null;
-      if (!response.ok) throw new Error(saved?.error || `Falha HTTP ${response.status}`);
-      if (typeof saved?.revision !== 'string') throw new Error('O servidor não confirmou a versão salva.');
-      remoteStoreRevision = saved.revision;
-    }).catch((error: unknown) => {
+    remoteSaveQueue = remoteSaveQueue.then(pushStoreState).catch((error: unknown) => {
       if (error instanceof Error && (error.message.includes('401') || error.message.includes('403'))) {
         remoteAdminAuthenticated = false;
         remoteStoreRevision = null;
@@ -1435,7 +1525,10 @@ export const checkAdminSession = async (): Promise<boolean> => {
   const result = await response.json() as { authenticated: boolean; user?: AdminUser };
   remoteAdminAuthenticated = result.authenticated;
   currentAdmin = result.authenticated ? result.user ?? null : null;
-  if (!result.authenticated) remoteStoreRevision = null;
+  if (!result.authenticated) {
+    remoteStoreRevision = null;
+    remoteBaseData = null;
+  }
   if (remoteAdminAuthenticated && !currentAdmin?.mustChangePassword) await loadAdminStoreState();
   return remoteAdminAuthenticated;
 };
@@ -1452,6 +1545,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
   const result = await response.json() as { user?: AdminUser };
   remoteAdminAuthenticated = true;
   remoteStoreRevision = null;
+  remoteBaseData = null;
   currentAdmin = result.user ?? null;
   /* Primeiro acesso: os dados do painel só carregam depois da senha nova */
   if (currentAdmin?.mustChangePassword) return true;
@@ -1461,6 +1555,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
   } catch (error) {
     remoteAdminAuthenticated = false;
     remoteStoreRevision = null;
+    remoteBaseData = null;
     currentAdmin = null;
     await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
     throw error;
@@ -1470,6 +1565,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
 export const adminLogout = async () => {
   remoteAdminAuthenticated = false;
   remoteStoreRevision = null;
+  remoteBaseData = null;
   currentAdmin = null;
   const response = await fetch('/api/admin/logout', {
     method: 'POST',

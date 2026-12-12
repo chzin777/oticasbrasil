@@ -359,6 +359,34 @@ export const registerAdminRoutes = (app, deps) => {
          RETURNING md5(data::text) AS revision`,
         [JSON.stringify(nextState)],
       );
+      // Histórico: guarda a versão anterior e registra quem ativou/inativou produtos neste salvamento
+      if (previousRows[0]?.data) {
+        await client.query(
+          `INSERT INTO store_state_history (data, actor_id, actor_name) VALUES ($1::jsonb, $2, $3)`,
+          [JSON.stringify(previousRows[0].data), req.admin?.id ?? null, req.admin?.name ?? 'Sistema'],
+        );
+        await client.query(
+          `DELETE FROM store_state_history
+            WHERE id < (SELECT id FROM store_state_history ORDER BY id DESC OFFSET 499 LIMIT 1)`,
+        );
+      }
+      const activeIds = (state) => new Set([
+        ...Object.values(state?.overrides && typeof state.overrides === 'object' ? state.overrides : {}),
+        ...(Array.isArray(state?.custom) ? state.custom : []),
+      ].filter((product) => product && product.active === true).map((product) => String(product.id)));
+      const wasActive = activeIds(previousRows[0]?.data);
+      const isActive = activeIds(nextState);
+      const activated = [...isActive].filter((id) => !wasActive.has(id));
+      const deactivated = [...wasActive].filter((id) => !isActive.has(id));
+      if (activated.length || deactivated.length) {
+        await client.query(
+          `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, details)
+           VALUES ($1, $2, 'catalog.active_changed', 'store_state', NULL, $3::jsonb)`,
+          [req.admin?.id ?? null, req.admin?.name ?? 'Sistema', JSON.stringify({
+            activated, deactivated, activeBefore: wasActive.size, activeAfter: isActive.size, ip: req.ip,
+          })],
+        );
+      }
       const previousPromotions = getStorePromotions(previousRows[0]?.data);
       const nextPromotions = getStorePromotions(nextState);
       if (JSON.stringify(previousPromotions) !== JSON.stringify(nextPromotions)) {
