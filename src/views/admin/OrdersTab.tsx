@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
-import { adminRequest, errorMessage } from '../../lib/adminApi';
+import { adminRequest, errorMessage, PACKING_OPEN_EVENT, PACKING_OPEN_KEY } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
 import { Pagination } from './ui';
 
@@ -98,11 +98,12 @@ const deliveryLabel = (order: OrderRecord) => {
   return service ? `Correios · ${service}` : 'Entrega';
 };
 
-/* Próximo passo sugerido para a equipe */
-const nextStep = (order: OrderRecord): { status: string; label: string; icon: string } | null => {
+/* Próximo passo sugerido para a equipe ("packing" abre a Conferência com o pedido) */
+const nextStep = (order: OrderRecord): { status: string; label: string; icon: string; hint?: string } | null => {
   switch (order.status) {
-    case 'payment_confirmed': return { status: 'processing', label: 'Iniciar preparação', icon: 'inventory_2' };
-    case 'processing': return isPickup(order)
+    case 'payment_confirmed': return { status: 'packing', label: 'Iniciar separação', icon: 'barcode_scanner', hint: 'Abre a Conferência com este pedido para bipar os produtos.' };
+    case 'processing': if (!order.checked_at) return { status: 'packing', label: 'Conferir pedido', icon: 'barcode_scanner', hint: 'Abre a Conferência com este pedido para bipar os produtos.' };
+      return isPickup(order)
       ? { status: 'shipped', label: 'Pronto para retirada', icon: 'storefront' }
       : { status: 'shipped', label: 'Marcar como enviado', icon: 'local_shipping' };
     case 'shipped': return { status: 'completed', label: isPickup(order) ? 'Cliente retirou' : 'Marcar como entregue', icon: 'task_alt' };
@@ -144,10 +145,12 @@ const Thumbs: React.FC<{ items: OrderRecord['items'] }> = ({ items }) => (
 /* ---------- Painel do pedido ---------- */
 
 const Section: React.FC<{ title: string; icon: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, icon, children, action }) => (
-  <section className="rounded-2xl border border-[#e9edf3] bg-white p-4">
-    <header className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#0b1736]">
-        <span className="material-symbols-outlined text-[18px] text-[#4156b8]">{icon}</span>
+  <section className="rounded-2xl border border-[#e9edf3] bg-white p-4 shadow-[0_1px_2px_rgba(11,23,54,0.04)] sm:p-5">
+    <header className="mb-3.5 flex items-center justify-between gap-2">
+      <h3 className="flex min-w-0 items-center gap-2.5 text-[13px] font-bold text-[#0b1736]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef1fc]">
+          <span className="material-symbols-outlined text-[18px] text-[#4156b8]">{icon}</span>
+        </span>
         {title}
       </h3>
       {action}
@@ -194,6 +197,63 @@ const Progress: React.FC<{ order: OrderRecord }> = ({ order }) => {
 };
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+interface TrackingEvent { code: string; description: string; detail: string; date: string | null; place: string; destination: string }
+
+/* Andamento da entrega lido dos Correios (o mesmo que o cliente vê em Minhas compras) */
+const TrackingTimeline: React.FC<{ orderId: string; code: string }> = ({ orderId, code }) => {
+  const [events, setEvents] = useState<TrackingEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setEvents(null);
+    setError(null);
+    adminRequest<{ tracking?: { events: TrackingEvent[] } | null }>(`/api/admin/orders/${orderId}/tracking`)
+      .then((result) => { if (active) setEvents(result.tracking?.events ?? []); })
+      .catch((err: unknown) => { if (active) setError(errorMessage(err, 'Não foi possível consultar o rastreio.')); });
+    return () => { active = false; };
+  }, [orderId, code]);
+  if (error) return <p className="text-[13px] text-red-700">{error}</p>;
+  if (!events) {
+    return (
+      <p className="flex items-center gap-2 text-[13px] text-[#8a93a8]">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#4156b8] border-t-transparent" />
+        Consultando os Correios...
+      </p>
+    );
+  }
+  if (!events.length) {
+    return <p className="text-[13px] text-[#8a93a8]">Ainda sem movimentação. Assim que o pedido for postado, o andamento aparece aqui.</p>;
+  }
+  const visible = showAll ? events : events.slice(0, 4);
+  return (
+    <>
+      <ol className="flex flex-col">
+        {visible.map((event, index) => (
+          <li key={`${event.code}-${event.date}-${index}`} className="relative flex gap-3 pb-4 last:pb-0">
+            {index < visible.length - 1 && <span className="absolute left-[7px] top-4 h-full w-0.5 bg-[#e5e8ef]" />}
+            <span className={`relative mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${index === 0 ? 'border-[#4156b8] bg-[#4156b8] ring-4 ring-[#4156b8]/15' : 'border-[#cfd5e1] bg-white'}`} />
+            <div className="min-w-0">
+              <p className={`text-[13px] break-words ${index === 0 ? 'font-bold text-[#0b1736]' : 'text-[#4a5671]'}`}>{event.description}</p>
+              <p className="text-[11px] text-[#8a93a8] break-words">
+                {event.date ? new Date(event.date).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
+                {event.place ? ` · ${event.place}` : ''}
+                {event.destination ? ` → ${event.destination}` : ''}
+              </p>
+              {event.detail && <p className="text-[11px] text-[#8a93a8] break-words">{event.detail}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {events.length > 4 && (
+        <button type="button" onClick={() => setShowAll((value) => !value)} className="mt-3 text-xs font-bold text-[#4156b8] hover:underline cursor-pointer">
+          {showAll ? 'Mostrar menos' : `Ver todas as ${events.length} movimentações`}
+        </button>
+      )}
+    </>
+  );
+};
 
 const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged: () => Promise<void> }> = ({ order, onClose, onChanged }) => {
   const toast = useToast();
@@ -309,6 +369,16 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
   const pickup = pickupStoreOf(order);
   const address = order.address || {};
   const needsTracking = step?.status === 'shipped' && !isPickup(order);
+  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const initials = order.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+
+  /* Abre a Conferência já com este pedido carregado */
+  const goToPacking = () => {
+    sessionStorage.setItem(PACKING_OPEN_KEY, order.id);
+    onClose();
+    window.dispatchEvent(new CustomEvent('admin:open-tab', { detail: 'packing' }));
+    window.dispatchEvent(new Event(PACKING_OPEN_EVENT));
+  };
 
   if (!mounted) return null;
 
@@ -319,27 +389,68 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
         role="dialog"
         aria-modal="true"
         aria-label={`Pedido #${shortId(order.id)}`}
-        className="relative flex h-full w-full max-w-[560px] flex-col bg-[#f6f7fb] shadow-2xl animate-[slideIn_.2s_ease-out]"
+        className="relative flex h-full w-full max-w-[620px] flex-col bg-[#f4f6fa] shadow-2xl animate-[slideIn_.2s_ease-out] sm:rounded-l-3xl sm:overflow-hidden"
       >
         <style>{'@keyframes slideIn{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}'}</style>
 
         {/* Cabeçalho */}
-        <header className="border-b border-[#e9edf3] bg-white px-6 pb-5 pt-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs text-[#8a93a8]">
-                {new Date(order.created_at).toLocaleString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-              </p>
-              <h2 className="mt-0.5 flex flex-wrap items-center gap-2.5 text-xl font-black tracking-tight text-[#0b1736]">
-                Pedido #{shortId(order.id)}
-                <StatusPill status={order.status} />
-              </h2>
+        <header className="relative overflow-hidden border-b border-[#e9edf3] bg-white">
+          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-br from-[#4156b8] via-[#3a4fae] to-[#1f2f78]" />
+          <div className="relative px-6 pt-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 text-white">
+                <p className="flex items-center gap-1.5 text-xs text-white/70">
+                  <span className="material-symbols-outlined text-[15px]">calendar_today</span>
+                  {new Date(order.created_at).toLocaleString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </p>
+                <h2 className="mt-1 flex items-center gap-2 text-2xl font-black tracking-tight">
+                  Pedido #{shortId(order.id)}
+                  <button
+                    type="button"
+                    onClick={() => { void navigator.clipboard?.writeText(shortId(order.id)); toast.success('Número do pedido copiado'); }}
+                    aria-label="Copiar número do pedido"
+                    title="Copiar número"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-white/70 transition hover:bg-white/15 hover:text-white cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                  </button>
+                </h2>
+              </div>
+              <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white cursor-pointer">
+                <span className="material-symbols-outlined text-[22px]">close</span>
+              </button>
             </div>
-            <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#6b7280] hover:bg-[#f2f4f6] cursor-pointer">
-              <span className="material-symbols-outlined text-[22px]">close</span>
-            </button>
+
+            {/* Resumo rápido */}
+            <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-[#e9edf3] bg-white p-1.5 shadow-[0_8px_24px_-12px_rgba(11,23,54,0.25)]">
+              <div className="min-w-0 rounded-xl px-3 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8a93a8]">Total</p>
+                <p className="mt-0.5 truncate text-[15px] font-black tabular-nums text-[#0b1736]">{currency(total)}</p>
+                <p className="truncate text-[11px] text-[#8a93a8]">{itemCount} {itemCount === 1 ? 'item' : 'itens'}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border-x border-[#f0f2f6] px-3 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8a93a8]">Pagamento</p>
+                <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-bold text-[#0b1736]">
+                  <span className="material-symbols-outlined text-[16px] text-[#4156b8]">{method.icon}</span>
+                  <span className="truncate">{method.label}{(order.installments || 1) > 1 ? ` ${order.installments}x` : ''}</span>
+                </p>
+                <p className={`truncate text-[11px] font-semibold ${payment.tone}`}>{payment.label}</p>
+              </div>
+              <div className="min-w-0 rounded-xl px-3 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8a93a8]">Entrega</p>
+                <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-bold text-[#0b1736]">
+                  <span className="material-symbols-outlined text-[16px] text-[#4156b8]">{isPickup(order) ? 'storefront' : 'local_shipping'}</span>
+                  <span className="truncate">{isPickup(order) ? 'Retirada' : (order.shipping_service ? SHIPPING_NAMES[order.shipping_service] || order.shipping_service : 'Correios')}</span>
+                </p>
+                <p className="truncate text-[11px] text-[#8a93a8]">{isPickup(order) ? pickup?.label || 'Na loja' : [address.city, address.state].filter(Boolean).join('/') || '—'}</p>
+              </div>
+            </div>
           </div>
-          <div className="mt-5">
+          <div className="relative px-6 pb-5 pt-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a93a8]">Andamento</span>
+              <StatusPill status={order.status} />
+            </div>
             <Progress order={order} />
           </div>
         </header>
@@ -375,17 +486,23 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                 />
               )}
               {step ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void update({ status: step.status }, `Pedido: ${STATUS[step.status].label.toLowerCase()}`)}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4156b8] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#3344a0] disabled:opacity-60 cursor-pointer"
-                >
-                  {busy
-                    ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    : <span className="material-symbols-outlined text-[18px]">{step.icon}</span>}
-                  {step.label}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => (step.status === 'packing'
+                      ? goToPacking()
+                      : void update({ status: step.status }, `Pedido: ${STATUS[step.status].label.toLowerCase()}`))}
+                    className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4156b8] to-[#3344a0] px-4 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(65,86,184,0.7)] transition hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                  >
+                    {busy
+                      ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      : <span className="material-symbols-outlined text-[19px]">{step.icon}</span>}
+                    {step.label}
+                    {step.status === 'packing' && <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-0.5">arrow_forward</span>}
+                  </button>
+                  {step.hint && <p className="mt-2 text-center text-[11px] text-[#8a93a8]">{step.hint}</p>}
+                </>
               ) : (
                 <p className="flex items-center gap-2 text-sm text-[#4a5671]">
                   <span className="material-symbols-outlined text-[18px] text-amber-600">hourglass_top</span>
@@ -396,9 +513,38 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
           )}
 
           {/* Cliente */}
+          {/* Rastreamento dos Correios */}
+          {!isPickup(order) && order.tracking_code && (
+            <Section
+              title="Rastreamento da entrega"
+              icon="travel_explore"
+              action={(
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-lg bg-[#f1f3fb] px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-[#0b1736]">{order.tracking_code}</span>
+                  <button
+                    type="button"
+                    onClick={() => { void navigator.clipboard?.writeText(order.tracking_code || ''); toast.success('Código de rastreio copiado'); }}
+                    aria-label="Copiar código de rastreio"
+                    title="Copiar"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-[#4156b8] transition hover:bg-[#eef1fc] cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                  </button>
+                </div>
+              )}
+            >
+              {order.status === 'canceled'
+                ? <p className="text-[13px] text-[#8a93a8]">Pedido cancelado: o envio nos Correios também foi cancelado.</p>
+                : <TrackingTimeline orderId={order.id} code={order.tracking_code} />}
+            </Section>
+          )}
+
           <Section title="Cliente" icon="person">
-            <p className="font-semibold text-[#0b1736] break-words">{order.name}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#eef1fc] to-[#dfe5fa] text-sm font-black text-[#4156b8]">{initials}</span>
+              <p className="min-w-0 font-semibold text-[#0b1736] break-words">{order.name}</p>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
               <a href={`mailto:${order.email}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e1e6f0] px-3 py-1.5 text-xs text-[#4a5671] hover:border-[#4156b8] hover:text-[#4156b8]">
                 <span className="material-symbols-outlined text-[15px]">mail</span>
                 <span className="truncate">{order.email}</span>

@@ -62,3 +62,7 @@ export const adminRequest = async <T>(path: string, init: { method?: string; bod
 
 export const errorMessage = (error: unknown, fallback = 'Tente novamente.') =>
   error instanceof Error ? error.message : fallback;
+
+/* Pedidos › "Iniciar separação": a Conferência abre já com este pedido */
+export const PACKING_OPEN_KEY = 'oticas_packing_open';
+export const PACKING_OPEN_EVENT = 'admin:packing-open';

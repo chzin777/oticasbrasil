@@ -96,7 +96,7 @@ const TABS: TabDef[] = [
 ];
 
 const NAV_GROUPS = [
-  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'packing', 'returns', 'customers'] },
+  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'showcases', 'tags', 'reviews', 'questions', 'insights'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'kits', 'banners', 'page-editor'] },
 ];
@@ -353,11 +353,11 @@ const AdminPage: React.FC = () => {
         <div className="px-5 pb-2 pt-6 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a0a8b6]">Workspace</div>
       )}
       <nav aria-label="Navegação administrativa" className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {(() => {
-          const overview = allowedTabs.find((item) => item.id === 'dashboard')!;
+        {['dashboard', 'packing'].map((id) => allowedTabs.find((item) => item.id === id)).filter((item): item is TabDef => Boolean(item)).map((overview) => {
           const active = overview.id === current?.id;
           return (
             <button
+              key={overview.id}
               type="button"
               title={sidebarCollapsed ? overview.label : undefined}
               aria-label={sidebarCollapsed ? overview.label : undefined}
@@ -375,7 +375,7 @@ const AdminPage: React.FC = () => {
               <span className={`truncate transition-opacity duration-200 ${sidebarCollapsed ? 'w-0 opacity-0' : 'opacity-100'}`}>{overview.label}</span>
             </button>
           );
-        })()}
+        })}
         {NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((id) => allowedTabs.some((entry) => entry.id === id)) })).filter((group) => group.items.length > 0).map((group) => {
           const expanded = expandedGroups.includes(group.id);
           const groupActive = group.items.includes(current?.id ?? '');

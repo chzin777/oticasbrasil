@@ -2317,6 +2317,20 @@ app.get('/api/orders/:id/tracking', requireCustomer, async (req, res, next) => {
   }
 });
 
+/* Rastreio do pedido no admin (mesmo andamento que o cliente vê) */
+app.get('/api/admin/orders/:id/tracking', requireAdmin('orders'), async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const { rows } = await pool.query('SELECT tracking_code FROM orders WHERE id = $1', [req.params.id]);
+    if (!rows[0]) return jsonError(res, 404, 'Pedido não encontrado.');
+    if (!rows[0].tracking_code || !correiosConfigured) return res.json({ tracking: null });
+    res.json({ tracking: await trackObject(redis, rows[0].tracking_code) });
+  } catch (error) {
+    if (error instanceof CorreiosError) return jsonError(res, 502, 'Os Correios não responderam agora. Tente de novo em instantes.');
+    next(error);
+  }
+});
+
 /* Etiqueta dos Correios: pedido pago para entrega gera a pré-postagem sozinho (rastreio no pedido, PDF no admin) */
 const LABEL_MAX_ATTEMPTS = 5;
 

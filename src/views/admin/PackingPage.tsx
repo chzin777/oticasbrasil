@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { adminRequest, errorMessage } from '../../lib/adminApi';
+import { adminRequest, errorMessage, PACKING_OPEN_EVENT, PACKING_OPEN_KEY } from '../../lib/adminApi';
 
 /* Página de Conferência: 1) escolher o pedido (lista ou bipando a etiqueta/número), 2) conferir cada produto
    (leitor de código de barras ou botão "Conferi" olhando a foto), 3) imprimir e colar a etiqueta e marcar o envio.
@@ -172,6 +172,21 @@ export const PackingPage: React.FC = () => {
       setBusy(false);
     }
   };
+
+  /* Pedidos › "Iniciar separação" abre a Conferência já com o pedido escolhido */
+  const openOrderRef = useRef(openOrder);
+  openOrderRef.current = openOrder;
+  useEffect(() => {
+    const takePending = () => {
+      const id = sessionStorage.getItem(PACKING_OPEN_KEY);
+      if (!id) return;
+      sessionStorage.removeItem(PACKING_OPEN_KEY);
+      void openOrderRef.current(id);
+    };
+    takePending();
+    window.addEventListener(PACKING_OPEN_EVENT, takePending);
+    return () => window.removeEventListener(PACKING_OPEN_EVENT, takePending);
+  }, []);
 
   const finish = async (current: PackingOrder, allScans: string[]) => {
     setBusy(true);
