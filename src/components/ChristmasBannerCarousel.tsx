@@ -199,7 +199,8 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
   }, [goTo, slides.length]);
 
   return (
-    <div className="px-3 pt-3">
+    <div className="px-3 pt-3 sm:px-0 sm:pt-4">
+      <div className="group/carousel relative">
       <div
         ref={rowRef}
         onScroll={(event) => {
@@ -227,7 +228,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
             aria-hidden={index === slides.length ? true : undefined}
             tabIndex={index === slides.length ? -1 : undefined}
             aria-label={`Banner ${(index % slides.length) + 1} de ${slides.length}`}
-            className="relative aspect-[16/9] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
+            className="relative aspect-[16/9] sm:aspect-[16/5] lg:aspect-[9/2] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
             style={{
               background: slide.background,
               ...(slide.photo ? { backgroundImage: `url("${slide.photo}")`, backgroundSize: 'cover', backgroundPosition: '70% center' } : {}),
@@ -246,14 +247,14 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
             {slide.decoration === 'stars' && <Stars />}
             {slide.decoration === 'gifts' && <Gifts />}
             {slide.image && (
-              <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className}`} />
+              <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className} sm:!right-[8%] sm:!w-[30%]`} />
             )}
-            <span className="relative flex h-full max-w-[64%] flex-col justify-center gap-1.5 p-4">
-              <span className={`text-[10px] font-bold uppercase tracking-[0.16em] ${slide.dark ? 'text-[#dbee2c]' : 'text-[#b3121f]'}`}>{slide.eyebrow}</span>
-              <span className={`text-lg font-black leading-tight ${slide.dark ? 'text-white' : 'text-[#061748]'}`}>{slide.title}</span>
-              {slide.subtitle && <span className="text-[11px] text-white/80">{slide.subtitle}</span>}
+            <span className="relative flex h-full max-w-[64%] sm:max-w-[55%] flex-col justify-center gap-1.5 p-4 sm:gap-2.5 sm:p-10 lg:px-16">
+              <span className={`text-[10px] sm:text-sm font-bold uppercase tracking-[0.16em] ${slide.dark ? 'text-[#dbee2c]' : 'text-[#b3121f]'}`}>{slide.eyebrow}</span>
+              <span className={`text-lg sm:text-4xl lg:text-[44px] font-black leading-tight ${slide.dark ? 'text-white' : 'text-[#061748]'}`}>{slide.title}</span>
+              {slide.subtitle && <span className="text-[11px] sm:text-base text-white/80">{slide.subtitle}</span>}
               <span
-                className="mt-1 inline-flex w-fit items-center gap-1 rounded-full px-3 py-1.5 text-xs font-black"
+                className="mt-1 inline-flex w-fit items-center gap-1 rounded-full px-3 py-1.5 text-xs font-black sm:mt-2 sm:px-6 sm:py-3 sm:text-base"
                 style={slide.dark ? { background: '#C4D600', color: '#061748' } : { background: '#061748', color: '#ffffff' }}
               >
                 {slide.cta}
@@ -263,7 +264,27 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
           </button>
         ))}
       </div>
-      <div className="mt-2 flex justify-center gap-1.5">
+      {/* Computador: setas sobre o banner */}
+      {[-1, 1].map((direction) => (
+        <button
+          key={direction}
+          type="button"
+          aria-label={direction < 0 ? 'Banner anterior' : 'Próximo banner'}
+          onClick={() => {
+            pausedUntil.current = Date.now() + 8000;
+            const row = rowRef.current;
+            if (!row) return;
+            const current = Math.round(row.scrollLeft / Math.max(1, row.clientWidth)) % slides.length;
+            goTo(direction < 0 ? (current - 1 + slides.length) % slides.length : current + 1);
+          }}
+          className={`absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#061748] opacity-0 shadow-md transition-opacity group-hover/carousel:opacity-100 sm:flex cursor-pointer ${direction < 0 ? 'left-4' : 'right-4'}`}
+          style={{ background: 'rgba(255,255,255,0.92)' }}
+        >
+          <span className="material-symbols-outlined text-[26px]">{direction < 0 ? 'chevron_left' : 'chevron_right'}</span>
+        </button>
+      ))}
+      </div>
+      <div className="mt-2 flex justify-center gap-1.5 sm:mt-3">
         {slides.map((slide, index) => (
           <button
             key={slide.id}

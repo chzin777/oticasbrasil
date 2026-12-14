@@ -4,7 +4,7 @@ import { useCatalogProducts } from '../lib/siteStore';
 import { MobileRowSkeleton } from '../components/ProductSkeleton';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
-import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
+import { type HeroTheme } from '../components/HeroCapa';
 import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
@@ -152,8 +152,8 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="w-full flex flex-col bg-white">
-      {/* Celular: banner no topo, atalhos em círculos e cards de produtos (o hero grande fica do tablet para cima) */}
-      <div style={{ order: sectionOrder('hero') }} className="sm:hidden">
+      {/* Topo da home (celular e computador): banners passando, vantagens, atalhos em círculos e fileiras de produtos */}
+      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
         <MobileHomeTop
           theme={heroTheme}
           christmasEnabled={storeSettings.seasonal.christmasEnabled}
@@ -163,58 +163,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           isLoggedIn={isLoggedIn}
           newestProducts={newestProducts}
           loading={catalogLoading && !hasProducts}
+          desktopBanner={activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} /> : undefined}
         />
       </div>
-
-      {/* 1. HERO SECTION — HeroCapa (estilo DAPS com parallax multicamada) */}
-      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')} className="hidden sm:block">
-        {activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? (
-          <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} />
-        ) : (
-          <HeroCapa
-            onSelectProduct={onSelectProduct}
-            onOpenCatalog={onOpenCatalog}
-            theme={heroTheme}
-            christmasEnabled={storeSettings.seasonal.christmasEnabled}
-          />
-        )}
-
-        {/* Botão de alternância de tema do Hero */}
-              </div>
-
-      {/* Maiores descontos — logo abaixo do hero (mesmo order, vem depois no DOM) */}
-      {topDiscountProducts.length > 0 && (
-        <section style={{ order: sectionOrder('hero') }} className="relative z-0 hidden overflow-hidden bg-white py-10 sm:block sm:py-14">
-          <SectionShapes variant="circles" bg="white" />
-          <HomeShelf
-            list={{
-              id: 'home-top-discounts',
-              title: 'Nossos maiores descontos',
-              subtitle: 'Encontre seus favoritos com ofertas especiais por tempo limitado.',
-              source: 'discounted',
-              productIds: [],
-              limit: 8,
-              active: true,
-              placement: 'featured',
-              rows: 1,
-            }}
-            products={topDiscountProducts}
-            pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-            onSelectProduct={onSelectProduct}
-            onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-          />
-          <div className="relative z-10 mt-2 text-center">
-            <button
-              type="button"
-              onClick={() => navigate('/todos-os-produtos')}
-              className="inline-flex items-center gap-2 rounded-full bg-[#061748] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#4156b8]"
-            >
-              Ver todos os produtos
-              <span className="material-symbols-outlined text-lg">arrow_forward</span>
-            </button>
-          </div>
-        </section>
-      )}
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
       <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">

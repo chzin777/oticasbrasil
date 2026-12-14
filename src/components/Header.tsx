@@ -116,17 +116,9 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [mobileMenuOpen]);
 
+  // A home não tem mais o hero de tela cheia (agora é banner em carrossel): o menu fica sempre visível, como nas outras páginas
   useLayoutEffect(() => {
-    if (!isHome(currentPage)) {
-      setScrolledPastHero(true);
-      return;
-    }
-    const onScroll = () => {
-      setScrolledPastHero(window.scrollY > window.innerHeight * 0.85);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    setScrolledPastHero(true);
   }, [currentPage]);
 
   /* Zona de hover no topo — revela a navbar quando o mouse entra nos primeiros 120px */

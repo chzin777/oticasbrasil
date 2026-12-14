@@ -6,12 +6,12 @@ const Bar: React.FC<{ className: string }> = ({ className }) => <div className={
 /* Fileira de arrastar do celular (mesma largura dos cards: 1 e meio na tela) */
 export const MobileRowSkeleton: React.FC<{ className?: string }> = ({ className = 'mt-5' }) => (
   <div className={`${className} animate-pulse`} aria-busy="true" aria-label="Carregando produtos">
-    <div className="flex items-center justify-between px-4">
+    <div className="flex items-center justify-between px-4 sm:px-0">
       <Bar className="h-5 w-36" />
       <Bar className="h-4 w-16" />
     </div>
-    <div className="mt-3 flex gap-3 overflow-hidden px-4">
-      {[0, 1].map((i) => (
+    <div className="mt-3 flex gap-3 overflow-hidden px-4 sm:gap-4 sm:px-0">
+      {[0, 1, 2, 3, 4, 5].map((i) => (
         <div key={i} className="w-[62vw] max-w-[280px] shrink-0 overflow-hidden rounded-2xl border border-[#e3e6ec] bg-white">
           <div className="aspect-[4/3] bg-[#eef0f3]" />
           <div className="space-y-2.5 p-3">

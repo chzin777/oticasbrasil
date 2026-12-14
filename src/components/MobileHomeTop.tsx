@@ -25,13 +25,13 @@ const BenefitsStrip: React.FC<{ pixDiscountPercent: number }> = ({ pixDiscountPe
     { icon: 'storefront', title: 'Retire grátis', text: 'em nossas lojas' },
   ].filter((item): item is { icon: string; title: string; text: string } => Boolean(item));
   return (
-    <div className="mx-3 mt-3 flex overflow-x-auto rounded-2xl border border-[#e3e6ec] bg-white py-2.5 shadow-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="mx-3 mt-3 sm:mx-0 sm:mt-4 sm:py-3 flex overflow-x-auto rounded-2xl border border-[#e3e6ec] bg-white py-2.5 shadow-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((item, index) => (
-        <div key={item.icon} className={`flex min-w-[42%] shrink-0 items-center gap-2 px-3 ${index ? 'border-l border-[#eceef0]' : ''}`}>
-          <span className="material-symbols-outlined text-[22px] text-[#4156b8]">{item.icon}</span>
+        <div key={item.icon} className={`flex min-w-[42%] shrink-0 items-center gap-2 px-3 sm:min-w-0 sm:flex-1 sm:justify-center sm:gap-3 ${index ? 'border-l border-[#eceef0]' : ''}`}>
+          <span className="material-symbols-outlined text-[22px] sm:text-[30px] text-[#4156b8]">{item.icon}</span>
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] font-black text-[#061748]">{item.title}</span>
-            <span className="text-[11px] text-[#5d6475]">{item.text}</span>
+            <span className="text-[12px] sm:text-sm font-black text-[#061748]">{item.title}</span>
+            <span className="text-[11px] sm:text-[13px] text-[#5d6475]">{item.text}</span>
           </span>
         </div>
       ))}
@@ -59,7 +59,9 @@ export const MobileHomeTop: React.FC<{
   isLoggedIn: boolean;
   newestProducts: EyewearProduct[];
   loading?: boolean;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false }) => {
+  /** Banner próprio do computador (banner personalizado do painel); sem ele usa o mesmo do celular */
+  desktopBanner?: React.ReactNode;
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -74,24 +76,27 @@ export const MobileHomeTop: React.FC<{
       : { eyebrow: config.brandBadge, title: `${config.headlineCom} ${config.headlinePercent} ${config.headlineOff}`, cta: config.primaryCta, path: '/rayban-meta' };
 
   return (
-    <div className="bg-[#f2f4f6] pb-4 pt-16 sm:hidden">
-      {/* Banner: no Natal, carrossel com 5 banners; fora dele, o banner do tema */}
+    <div className="bg-[#f2f4f6] pb-4 pt-16 sm:pb-10 sm:pt-[136px]">
+      {desktopBanner && <div className="hidden sm:block">{desktopBanner}</div>}
+      <div className="mx-auto max-w-[1440px] sm:px-8 md:px-12">
+      {/* Banner: no Natal, carrossel com os banners de Natal; fora dele, o banner do tema */}
+      <div className={desktopBanner ? 'sm:hidden' : ''}>
       {christmasEnabled ? (
         <ChristmasBannerCarousel maxDiscount={maxDiscount} />
       ) : (
-      <div className="px-3 pt-3">
+      <div className="px-3 pt-3 sm:px-0 sm:pt-4">
         <button
           type="button"
           onClick={() => navigate(banner.path)}
-          className="relative block aspect-[16/9] w-full overflow-hidden rounded-2xl text-left shadow-sm cursor-pointer"
+          className="relative block aspect-[16/9] sm:aspect-[16/5] lg:aspect-[9/2] w-full overflow-hidden rounded-2xl text-left shadow-sm cursor-pointer"
           // Fundo por style: o tema de Natal repinta botões com classe de fundo azul
           style={{ backgroundColor: '#061748', ...(background ? { backgroundImage: `url("${background}")`, backgroundSize: 'cover', backgroundPosition: '70% center' } : {}) }}
         >
           <span className="absolute inset-0 bg-gradient-to-r from-[#061748]/90 via-[#061748]/60 to-transparent" aria-hidden="true" />
-          <span className="relative flex h-full max-w-[70%] flex-col justify-center gap-1.5 p-4">
-            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#dbee2c]">{banner.eyebrow}</span>
-            <span className="text-xl font-black leading-tight text-white">{banner.title}</span>
-            <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-[#C4D600] px-3 py-1.5 text-xs font-black text-[#061748]">
+          <span className="relative flex h-full max-w-[70%] sm:max-w-[55%] flex-col justify-center gap-1.5 p-4 sm:gap-3 sm:p-12">
+            <span className="text-[10px] sm:text-sm font-bold uppercase tracking-[0.16em] text-[#dbee2c]">{banner.eyebrow}</span>
+            <span className="text-xl sm:text-4xl lg:text-5xl font-black leading-tight text-white">{banner.title}</span>
+            <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-[#C4D600] px-3 py-1.5 text-xs sm:px-6 sm:py-3 sm:text-base font-black text-[#061748]">
               {banner.cta}
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </span>
@@ -99,34 +104,35 @@ export const MobileHomeTop: React.FC<{
         </button>
       </div>
       )}
+      </div>
 
       <BenefitsStrip pixDiscountPercent={pixDiscountPercent} />
 
       {/* Atalhos em círculos */}
-      <nav aria-label="Atalhos" className="mt-4 flex justify-between gap-2 overflow-x-auto px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Atalhos" className="mt-4 flex justify-between gap-2 overflow-x-auto px-3 sm:mt-5 sm:justify-center sm:gap-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SHORTCUTS.map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => navigate(item.path)}
-            className="flex w-[64px] shrink-0 flex-col items-center gap-1.5 cursor-pointer"
+            className="group flex w-[64px] sm:w-[104px] shrink-0 flex-col items-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#e0e3e5] bg-white text-[#061748] shadow-sm active:scale-95 transition-transform">
-              <span className="material-symbols-outlined text-[26px]">{item.icon}</span>
+            <span className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border border-[#e0e3e5] bg-white text-[#061748] shadow-sm active:scale-95 transition-all sm:group-hover:border-[#4156b8] sm:group-hover:text-[#4156b8] sm:group-hover:shadow-md">
+              <span className="material-symbols-outlined text-[26px] sm:text-[30px]">{item.icon}</span>
             </span>
-            <span className="text-center text-[11px] font-semibold leading-tight text-[#45464f]">{item.label}</span>
+            <span className="text-center text-[11px] sm:text-sm font-semibold leading-tight text-[#45464f]">{item.label}</span>
           </button>
         ))}
       </nav>
 
       {/* Ofertas do dia */}
-      {loading && products.length === 0 && <MobileRowSkeleton />}
-      <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} />
+      {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
+      <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" />
 
       {/* Convite para criar conta (só para quem não entrou) */}
       {!isLoggedIn && (
-        <section className="mx-3 mt-4 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)]">
-          <div className="flex items-start gap-3">
+        <section className="mx-3 mt-4 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)] sm:mx-0 sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
+          <div className="flex items-start gap-3 sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eef1fb] text-[#4156b8]">
               <span className="material-symbols-outlined text-[24px]">person_add</span>
             </span>
@@ -135,7 +141,8 @@ export const MobileHomeTop: React.FC<{
               <p className="mt-1 text-xs leading-relaxed text-[#45464f]">Acompanhe seus pedidos, salve favoritos e endereços e receba ofertas antes de todo mundo.</p>
             </div>
           </div>
-          <div className="mt-3 flex gap-2">
+          <div className="sm:w-80 sm:shrink-0">
+          <div className="mt-3 flex gap-2 sm:mt-0">
             <button
               type="button"
               onClick={() => navigate('/login?modo=cadastro')}
@@ -146,12 +153,14 @@ export const MobileHomeTop: React.FC<{
             </button>
           </div>
           <p className="mt-2 text-center text-[11px] text-[#767680]">Leva menos de 1 minuto, também com sua conta Google.</p>
+          </div>
         </section>
       )}
 
       {/* Segunda fileira: novidades */}
-      {loading && newestProducts.length === 0 && <MobileRowSkeleton />}
-      <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} />
+      {loading && newestProducts.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
+      <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" />
+      </div>
     </div>
   );
 };

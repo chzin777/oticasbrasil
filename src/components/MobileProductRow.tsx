@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 import { EyewearProduct } from '../types';
@@ -11,30 +11,50 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
 }) => {
   const navigate = useNavigate();
   const [visibleCount, setVisibleCount] = useState(10);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Computador: setas para passar a fileira (no celular é só arrastar)
+  const slide = (direction: 1 | -1) => {
+    const row = rowRef.current;
+    if (row) row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: 'smooth' });
+  };
   if (!products.length) return null;
   return (
     <section className={className}>
       {(title || morePath) && (
-        <div className="flex items-end justify-between gap-3 px-4 pb-2">
+        <div className="flex items-end justify-between gap-3 px-4 pb-2 sm:px-0 sm:pb-3">
           <div className="min-w-0">
-            <h2 className="break-words text-base font-bold text-[#061748]">{title}</h2>
-            {subtitle && <p className="mt-0.5 line-clamp-2 break-words text-[11px] text-[#45464f]">{subtitle}</p>}
+            <h2 className="break-words text-base sm:text-2xl font-bold text-[#061748]">{title}</h2>
+            {subtitle && <p className="mt-0.5 line-clamp-2 break-words text-[11px] sm:text-sm text-[#45464f]">{subtitle}</p>}
           </div>
-          {morePath && (
-            <button type="button" onClick={() => navigate(morePath)} className="shrink-0 text-xs font-bold text-[#4156b8] cursor-pointer">
-              Ver todas
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {morePath && (
+              <button type="button" onClick={() => navigate(morePath)} className="shrink-0 text-xs sm:text-sm font-bold text-[#4156b8] cursor-pointer sm:mr-2 sm:hover:underline">
+                Ver todas
+              </button>
+            )}
+            {[-1, 1].map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                onClick={() => slide(direction as 1 | -1)}
+                aria-label={direction < 0 ? 'Produtos anteriores' : 'Próximos produtos'}
+                className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#dfe3ea] bg-white text-[#061748] shadow-sm transition-colors hover:border-[#4156b8] hover:text-[#4156b8] sm:flex cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[22px]">{direction < 0 ? 'chevron_left' : 'chevron_right'}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div
+        ref={rowRef}
         onScroll={(event) => {
           const row = event.currentTarget;
           if (visibleCount < products.length && row.scrollLeft + row.clientWidth > row.scrollWidth - row.clientWidth) {
             setVisibleCount((count) => Math.min(products.length, count + 10));
           }
         }}
-        className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 sm:scroll-px-0 sm:gap-4 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {products.slice(0, visibleCount).map((product) => (
           <div key={product.id} className="flex w-[62vw] max-w-[280px] shrink-0 snap-start">
