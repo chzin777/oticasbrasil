@@ -15,6 +15,8 @@ import { useNavigate } from '../lib/navigation';
 import '../components/HeroCapa.css';
 
 interface HomePageProps {
+  /** Cliente logado: o celular não mostra o convite para criar conta */
+  isLoggedIn?: boolean;
   heroTheme?: HeroTheme;
   onSetHeroTheme?: (theme: HeroTheme) => void;
   onSelectProduct: (product: EyewearProduct) => void;
@@ -25,6 +27,7 @@ interface HomePageProps {
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
+  isLoggedIn = false,
   heroTheme: externalHeroTheme,
   onSetHeroTheme,
   onSelectProduct,
@@ -50,6 +53,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
   const topDiscountProducts = useMemo(() => discountedProducts.slice(0, 8), [discountedProducts]);
   const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS), [CATALOG_PRODUCTS]);
+  /* Celular: segunda fileira com os ativados por último no painel */
+  const newestProducts = useMemo(
+    () => [...mobileFallbackProducts].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || '')),
+    [mobileFallbackProducts],
+  );
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   const shelves = homeLists
@@ -148,6 +156,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           products={discountedProducts.length >= 2 ? discountedProducts : mobileFallbackProducts}
           productsTitle={topDiscountProducts.length >= 2 ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+          isLoggedIn={isLoggedIn}
+          newestProducts={newestProducts}
         />
       </div>
 

@@ -948,6 +948,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         <SiteRoutesContext.Provider value={{
           home: (
             <HomePage
+              isLoggedIn={Boolean(account ?? (sessionChecked ? null : accountHint))}
               heroTheme={heroTheme}
               onSetHeroTheme={setHeroTheme}
               onSelectProduct={handleSelectProduct}

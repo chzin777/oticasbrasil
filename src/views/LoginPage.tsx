@@ -48,7 +48,8 @@ export const LoginPage: React.FC = () => {
   const from = searchParams.get('from');
   const redirectTo = isSafeReturnPath(from) ? from : '/';
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  // /login?modo=cadastro abre direto em "Crie sua conta" (ex.: card da home no celular)
+  const [mode, setMode] = useState<'login' | 'register'>(() => (searchParams.get('modo') === 'cadastro' ? 'register' : 'login'));
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
