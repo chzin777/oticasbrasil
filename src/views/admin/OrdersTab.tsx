@@ -618,12 +618,20 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
           <Section
             title="Pagamento"
             icon={method.icon}
-            action={order.payment_url ? (
-              <a href={order.payment_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-[#4156b8] hover:underline">
-                Ver no Asaas
-                <span className="material-symbols-outlined text-[15px]">open_in_new</span>
-              </a>
-            ) : undefined}
+            action={(
+              <span className="flex items-center gap-3">
+                <a href={`/comprovante/${order.id}?painel=1`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-[#4156b8] hover:underline">
+                  <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+                  Comprovante
+                </a>
+                {order.payment_url && (
+                  <a href={order.payment_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-[#4156b8] hover:underline">
+                    Ver no Asaas
+                    <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+                  </a>
+                )}
+              </span>
+            )}
           >
             <p className="text-[13px] text-[#4a5671]">
               {method.label}{(order.installments || 1) > 1 ? ` em ${order.installments}x` : order.payment_method === 'card' ? ' à vista' : ''}
@@ -731,7 +739,7 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
         {/* Rodapé */}
         {order.status !== 'canceled' && (
           <footer className="flex items-center justify-between gap-3 border-t border-[#e9edf3] bg-white px-6 py-3.5">
-            <a href={`/comprovante/${order.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#4a5671] hover:text-[#4156b8]">
+            <a href={`/comprovante/${order.id}?painel=1`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#4a5671] hover:text-[#4156b8]">
               <span className="material-symbols-outlined text-[17px]">receipt_long</span>
               Comprovante
             </a>

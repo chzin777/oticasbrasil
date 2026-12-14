@@ -87,11 +87,14 @@ export const ReceiptPage: React.FC = () => {
 
   useEffect(() => {
     if (!id) return;
-    fetch(`/api/orders/${encodeURIComponent(id)}/receipt`, { credentials: 'same-origin' })
+    // Aberto pelo painel (/admin/pedidos): usa a rota do painel, que vê o comprovante de qualquer pedido
+    const fromAdmin = new URLSearchParams(window.location.search).get('painel') === '1';
+    const url = fromAdmin ? `/api/admin/orders/${encodeURIComponent(id)}/receipt` : `/api/orders/${encodeURIComponent(id)}/receipt`;
+    fetch(url, { credentials: 'same-origin' })
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (response.status === 401) {
-          window.location.href = `/login?redirect=${encodeURIComponent(`/comprovante/${id}`)}`;
+          window.location.href = fromAdmin ? '/admin' : `/login?redirect=${encodeURIComponent(`/comprovante/${id}`)}`;
           return;
         }
         if (!response.ok || !result.receipt) throw new Error(result.error || 'Não foi possível carregar o comprovante.');

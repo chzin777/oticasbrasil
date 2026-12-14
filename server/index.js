@@ -2148,9 +2148,11 @@ app.get('/api/orders/:id/payment', requireCustomer, async (req, res, next) => {
 });
 
 /* Comprovante do pedido (página /comprovante/:id): pedido, itens, cliente, loja e dados da transação no Asaas */
-app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
+/* Comprovante do pedido: o cliente vê só os dele; o painel (permissão de pedidos) vê o de qualquer pedido */
+const sendOrderReceipt = (scope) => async (req, res, next) => {
   try {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const customerId = scope === 'admin' ? null : req.session.id;
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method, o.address, o.coupon_code,
               o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at, o.paid_at,
@@ -2167,9 +2169,9 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        LEFT JOIN order_items i ON i.order_id = o.id
-       WHERE o.id = $1 AND o.customer_id = $2
+       WHERE o.id = $1 AND ($2::uuid IS NULL OR o.customer_id = $2)
        GROUP BY o.id, c.id`,
-      [req.params.id, req.session.id],
+      [req.params.id, customerId],
     );
     const order = rows[0];
     if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
@@ -2216,7 +2218,10 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});
+};
+
+app.get('/api/orders/:id/receipt', requireCustomer, sendOrderReceipt('customer'));
+app.get('/api/admin/orders/:id/receipt', requireAdmin('orders'), sendOrderReceipt('admin'));
 
 app.get('/api/orders', requireCustomer, async (req, res, next) => {
   try {

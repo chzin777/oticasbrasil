@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
-import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
+import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
@@ -48,13 +48,79 @@ const BenefitsStrip: React.FC<{ pixDiscountPercent: number }> = ({ pixDiscountPe
 /* Topo da home no celular (estilo app de marketplace): banner no topo, atalhos em círculos e cards de produtos.
    No tablet/computador continua o hero grande (HeroCapa). */
 
-const SHORTCUTS = [
+const SHORTCUTS: { label: string; icon: string; path?: string }[] = [
   { label: 'Ofertas', icon: 'local_offer', path: '/todos-os-produtos?lista=ofertas' },
+  { label: 'Presentes', icon: 'redeem', path: '/todos-os-produtos?lista=presentes' },
   { label: 'Óculos de sol', icon: 'wb_sunny', path: '/oculos-de-sol' },
   { label: 'Armações', icon: 'eyeglasses', path: '/armacoes' },
+  { label: 'Até R$ 299', icon: 'savings', path: '/todos-os-produtos?ate=299' },
   { label: 'Mais vendidos', icon: 'trending_up', path: '/todos-os-produtos?lista=mais-vendidos' },
   { label: 'Novos', icon: 'new_releases', path: '/todos-os-produtos?lista=novos' },
+  { label: 'Ray-Ban Meta', icon: 'photo_camera', path: '/rayban-meta' },
+  { label: 'Masculino', icon: 'man', path: '/todos-os-produtos?genero=masculino' },
+  { label: 'Feminino', icon: 'woman', path: '/todos-os-produtos?genero=feminino' },
+  // Sem endereço: abre a lista de lojas
+  { label: 'Lojas', icon: 'storefront' },
 ];
+
+const titleCase = (text: string) => text.toLowerCase().replace(/(^|\s|-)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
+
+/* Uma bolinha por marca do catálogo (com a foto de um óculos dela), da marca com mais modelos para a com menos */
+const BrandsRow: React.FC = () => {
+  const navigate = useNavigate();
+  const { products } = useCatalogProducts();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const brands = useMemo(() => {
+    const byBrand = new Map<string, { brand: string; count: number; image: string }>();
+    products.forEach((product) => {
+      const brand = product.brand.trim();
+      // Ray-Ban Meta e Oakley Meta já têm atalho próprio
+      if (!brand || / META$/i.test(brand)) return;
+      const key = brand.toUpperCase();
+      const entry = byBrand.get(key);
+      if (entry) entry.count += 1;
+      else byBrand.set(key, { brand, count: 1, image: product.image });
+    });
+    return [...byBrand.values()].sort((a, b) => b.count - a.count || a.brand.localeCompare(b.brand));
+  }, [products]);
+  if (brands.length < 2) return null;
+  const slide = (direction: 1 | -1) => rowRef.current?.scrollBy({ left: direction * rowRef.current.clientWidth * 0.8, behavior: 'smooth' });
+  return (
+    <section className="mt-5 sm:mt-8">
+      <div className="flex items-end justify-between gap-3 px-4 pb-2 sm:px-0 sm:pb-3">
+        <h2 className="text-base font-bold text-[#061748] sm:text-2xl">Compre por marca</h2>
+        <div className="hidden items-center gap-2 sm:flex">
+          {[-1, 1].map((direction) => (
+            <button
+              key={direction}
+              type="button"
+              onClick={() => slide(direction as 1 | -1)}
+              aria-label={direction < 0 ? 'Marcas anteriores' : 'Próximas marcas'}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfe3ea] bg-white text-[#061748] shadow-sm transition-colors hover:border-[#4156b8] hover:text-[#4156b8] cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[22px]">{direction < 0 ? 'chevron_left' : 'chevron_right'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div ref={rowRef} className="flex gap-3 overflow-x-auto px-3 pb-2 pt-1 sm:gap-5 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {brands.map(({ brand, image }) => (
+          <button
+            key={brand}
+            type="button"
+            onClick={() => navigate(`/todos-os-produtos?marca=${encodeURIComponent(brand)}`)}
+            className="group flex w-[72px] shrink-0 flex-col items-center gap-1.5 sm:w-[104px] sm:gap-2 cursor-pointer"
+          >
+            <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white p-2 shadow-sm transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-[#4156b8] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.45)] sm:h-20 sm:w-20">
+              <img src={image} alt="" loading="lazy" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-110" />
+            </span>
+            <span className="line-clamp-2 text-center text-[11px] font-semibold leading-tight text-[#45464f] transition-colors group-hover:text-[#061748] sm:text-sm">{titleCase(brand)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 export const MobileHomeTop: React.FC<{
   theme: HeroTheme;
@@ -68,7 +134,8 @@ export const MobileHomeTop: React.FC<{
   /** Banner próprio do computador (banner personalizado do painel); sem ele usa o mesmo do celular */
   desktopBanner?: React.ReactNode;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct }) => {
+  onOpenStores?: () => void;
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -116,13 +183,13 @@ export const MobileHomeTop: React.FC<{
       <BenefitsStrip pixDiscountPercent={pixDiscountPercent} />
 
       {/* Atalhos em círculos */}
-      <nav aria-label="Atalhos" className="mt-4 flex justify-between gap-2 overflow-x-auto px-3 sm:mt-5 sm:justify-center sm:gap-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Atalhos" className="mt-4 flex justify-start gap-2 overflow-x-auto px-3 pt-1 sm:mt-5 sm:gap-4 sm:px-0 xl:justify-center [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SHORTCUTS.map((item) => (
           <button
             key={item.label}
             type="button"
-            onClick={() => navigate(item.path)}
-            className="group flex w-[64px] sm:w-[104px] shrink-0 flex-col items-center gap-1.5 sm:gap-2 cursor-pointer"
+            onClick={() => (item.path ? navigate(item.path) : onOpenStores?.())}
+            className="group flex w-[64px] sm:w-[92px] shrink-0 flex-col items-center gap-1.5 sm:gap-2 cursor-pointer"
           >
             {/* Ao passar o mouse: o círculo sobe, fica azul com anel verde-limão e o ícone gira de leve (só em aparelhos com mouse) */}
             <span className="relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white text-[#061748] shadow-sm ring-[#C4D600] ring-offset-[#f2f4f6] group-hover:ring-offset-2 group-focus-visible:ring-offset-2 transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-transparent group-hover:text-[#C4D600] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.6)] group-hover:ring-2 group-focus-visible:ring-2">
@@ -215,6 +282,8 @@ export const MobileHomeTop: React.FC<{
         </section>
         </>
       )}
+
+      <BrandsRow />
 
       {/* Segunda fileira: novidades */}
       {loading && newestProducts.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}

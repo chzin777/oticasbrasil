@@ -5,7 +5,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
 import { FilterSection, CheckboxItem } from '../components/FilterParts';
-import { getEditableFilterOptions, getHomeLists, resolveHomeList, useSiteData, useCatalogProducts } from '../lib/siteStore';
+import { getEditableFilterOptions, getHomeLists, getProductTags, resolveHomeList, useSiteData, useCatalogProducts } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
 import { useStoreSettings } from '../lib/storeSettings';
 import { productPath } from '../lib/productUrl';
@@ -17,13 +17,33 @@ interface FramesPageProps {
   showAll?: boolean;
 }
 
-/* Listas abertas pelos atalhos da home no celular: /todos-os-produtos?lista=ofertas | mais-vendidos | novos */
-type ListMode = 'ofertas' | 'mais-vendidos' | 'novos';
-const LIST_TITLES: Record<ListMode, string> = { ofertas: 'Ofertas', 'mais-vendidos': 'Mais vendidos', novos: 'Novidades' };
-const readListMode = (): ListMode | null => {
+/* Listas abertas pelos atalhos da home: /todos-os-produtos?lista=ofertas | mais-vendidos | novos | presentes,
+   ?marca=RAY BAN, ?genero=masculino|feminino (etiquetas "Masculino"/"Feminino"/"Unissex" do painel) e ?ate=299 */
+type ListMode = 'ofertas' | 'mais-vendidos' | 'novos' | 'presentes';
+const LIST_TITLES: Record<ListMode, string> = { ofertas: 'Ofertas', 'mais-vendidos': 'Mais vendidos', novos: 'Novidades', presentes: 'Ideias de presente' };
+interface UrlView { mode: ListMode | null; brand: string | null; gender: 'masculino' | 'feminino' | null; maxPrice: number | null }
+const readUrlView = (): UrlView | null => {
   if (typeof window === 'undefined') return null;
-  const value = new URLSearchParams(window.location.search).get('lista');
-  return value === 'ofertas' || value === 'mais-vendidos' || value === 'novos' ? value : null;
+  const params = new URLSearchParams(window.location.search);
+  const lista = params.get('lista');
+  const mode = lista === 'ofertas' || lista === 'mais-vendidos' || lista === 'novos' || lista === 'presentes' ? lista : null;
+  const brand = params.get('marca')?.trim() || null;
+  const generoParam = params.get('genero')?.toLowerCase();
+  const gender = generoParam === 'masculino' || generoParam === 'feminino' ? generoParam : null;
+  const maxPrice = Number(params.get('ate')) > 0 ? Number(params.get('ate')) : null;
+  return mode || brand || gender || maxPrice ? { mode, brand, gender, maxPrice } : null;
+};
+const titleCase = (text: string) => text.toLowerCase().replace(/(^|\s|-)(\S)/g, (_, space, letter) => space + letter.toUpperCase());
+const urlViewTitle = (view: UrlView) => view.mode ? LIST_TITLES[view.mode]
+  : view.brand ? titleCase(view.brand)
+  : view.gender ? (view.gender === 'masculino' ? 'Masculino' : 'Feminino')
+  : `Até R$ ${view.maxPrice}`;
+/* Produtos com a etiqueta do gênero (ou "Unissex") cadastrada em Produtos > Etiquetas */
+const genderProductIds = (gender: 'masculino' | 'feminino') => {
+  const wanted = new Set([gender, 'unissex']);
+  return new Set(getProductTags()
+    .filter((tag) => wanted.has(tag.name.trim().toLowerCase()))
+    .flatMap((tag) => tag.assignedProductIds ?? []));
 };
 const discountOf = (product: EyewearProduct) => (product.originalPrice && product.originalPrice > product.price
   ? (product.originalPrice - product.price) / product.originalPrice
@@ -72,18 +92,19 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showingTopDiscounts, setShowingTopDiscounts] = useState(false);
-  const [listMode, setListMode] = useState<ListMode | null>(null);
+  const [urlView, setUrlView] = useState<UrlView | null>(null);
+  const listMode = urlView?.mode ?? null;
   const monthSoldOf = useMonthSoldOf();
 
   // Lista vem do endereço (atalhos da home); lido depois de montar para não divergir da página gerada no servidor
   useEffect(() => {
-    const sync = () => setListMode(showAll ? readListMode() : null);
+    const sync = () => setUrlView(showAll ? readUrlView() : null);
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, [showAll]);
   const clearListMode = () => {
-    setListMode(null);
+    setUrlView(null);
     navigate('/todos-os-produtos', { replace: true });
   };
 
@@ -165,11 +186,21 @@ export const FramesPage: React.FC<FramesPageProps> = ({
 
   // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas do último mês; novos: ativados por último
   const listedProducts = useMemo(() => {
-    if (listMode === 'ofertas') return filteredProducts.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a));
-    if (listMode === 'mais-vendidos') return [...filteredProducts].sort((a, b) => monthSoldOf(b) - monthSoldOf(a));
-    if (listMode === 'novos') return [...filteredProducts].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || ''));
-    return filteredProducts;
-  }, [filteredProducts, listMode, monthSoldOf]);
+    let base = filteredProducts;
+    if (urlView?.brand) base = base.filter((p) => p.brand.trim().toLowerCase() === urlView.brand!.toLowerCase());
+    if (urlView?.maxPrice) base = base.filter((p) => p.price <= urlView.maxPrice!);
+    if (urlView?.gender) {
+      const ids = genderProductIds(urlView.gender);
+      base = base.filter((p) => ids.has(p.id));
+    }
+    if (listMode === 'ofertas') return base.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a));
+    if (listMode === 'mais-vendidos') return [...base].sort((a, b) => monthSoldOf(b) - monthSoldOf(a));
+    if (listMode === 'novos') return [...base].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || ''));
+    // Presentes: os mais vendidos primeiro, depois os com mais desconto
+    if (listMode === 'presentes') return [...base].sort((a, b) => (monthSoldOf(b) - monthSoldOf(a)) || (discountOf(b) - discountOf(a)));
+    if (urlView?.maxPrice) return [...base].sort((a, b) => b.price - a.price);
+    return base;
+  }, [filteredProducts, listMode, urlView, monthSoldOf, storeVersion]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -403,8 +434,8 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               <span>Início</span>
             </button>
             <span className="text-[#c6c5d0]">/</span>
-            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{listMode ? LIST_TITLES[listMode] : showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
-            {listMode && (
+            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{urlView ? urlViewTitle(urlView) : showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
+            {urlView && (
               <button
                 type="button"
                 onClick={clearListMode}
@@ -428,7 +459,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             </button>
           </div>
         </div>
-        {showAll && !listMode && discountPromoThreshold > 0 && !showingTopDiscounts && (
+        {showAll && !urlView && discountPromoThreshold > 0 && !showingTopDiscounts && (
           <div className="mx-auto mt-3 max-w-[1600px]">
             <button
               type="button"
@@ -499,7 +530,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
           {/* Product Grid */}
           <main id="catalog-products" className="flex-1 min-w-0 scroll-mt-48">
             {/* Vitrines do catálogo (lugar "Página Todos os produtos" em /admin/produtos); somem ao buscar/filtrar */}
-            {showAll && !catalogLoading && !searchQuery.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
+            {showAll && !urlView && !catalogLoading && !searchQuery.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
               <div className="mb-8 flex flex-col gap-8">
                 {catalogShelves.map(({ list, items }) => (
                   <HomeShelf
