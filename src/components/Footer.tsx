@@ -37,7 +37,7 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
 
             <p className="text-sm text-[#8b9dc3] leading-relaxed max-w-xs">
-              Excelência em óptica de precisão e curadoria de alta moda desde 1998.
+              Excelência em óptica de precisão e curadoria de alta moda desde 1964.
               Tecnologia oftálmica avançada com design atemporal.
             </p>
 

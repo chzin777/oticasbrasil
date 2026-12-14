@@ -6,8 +6,8 @@ interface AboutPageProps {
 }
 
 const STATS = [
-  { value: '1998', label: 'Fundação' },
-  { value: '+25', label: 'Anos de tradição' },
+  { value: '1964', label: 'Fundação em Goiânia' },
+  { value: '+60', label: 'Anos de tradição' },
   { value: '10x', label: 'Sem juros' },
   { value: '100%', label: 'Foco no cliente' },
 ];
@@ -42,7 +42,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenStores }) => {
             Enxergar bem é <span className="text-[#dbee2c]">viver melhor</span>.
           </h1>
           <p className="text-base sm:text-lg text-white/75 mt-5 leading-relaxed">
-            Excelência em óptica de precisão e curadoria de alta moda desde 1998. Unimos tecnologia, design e atendimento
+            Excelência em óptica de precisão e curadoria de alta moda desde 1964. Unimos tecnologia, design e atendimento
             próximo para transformar a forma como você enxerga o mundo.
           </p>
           <div className="flex flex-wrap gap-3 mt-8">
@@ -84,17 +84,17 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenStores }) => {
             </span>
             <div>
               <p className="text-sm font-bold text-[#061748] leading-tight">Óticas Brasil</p>
-              <p className="text-[11px] text-[#767680]">Desde 1998</p>
+              <p className="text-[11px] text-[#767680]">Desde 1964, em Goiânia</p>
             </div>
           </div>
         </div>
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#4156b8]">Nossa história</span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight mt-2">
-            Mais de duas décadas cuidando da sua visão
+            Mais de seis décadas cuidando da sua visão
           </h2>
           <p className="text-[#45464f] mt-4 leading-relaxed">
-            A Óticas Brasil nasceu com o propósito de oferecer óptica de qualidade com atendimento verdadeiramente humano.
+            A Óticas Brasil foi fundada em 1964, em Goiânia, com o propósito de oferecer óptica de qualidade com atendimento verdadeiramente humano.
             Ao longo dos anos, crescemos acompanhando as necessidades dos nossos clientes, sempre investindo em tecnologia
             e em marcas que valorizam estilo e conforto.
           </p>
