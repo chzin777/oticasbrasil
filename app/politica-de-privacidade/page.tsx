@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { SiteRoute } from '../../src/siteRoutes';
+import { SeoContent, SiteRoute } from '../../src/siteRoutes';
+import { PrivacyPolicyPage } from '../../src/views/PrivacyPolicyPage';
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade | Óticas Brasil',
@@ -8,5 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <SiteRoute name="privacy" />;
+  // Texto completo no HTML do servidor: o Google (Merchant Center) lê a política sem rodar a loja
+  return (
+    <>
+      <SeoContent>
+        <PrivacyPolicyPage />
+      </SeoContent>
+      <SiteRoute name="privacy" />
+    </>
+  );
 }
