@@ -5,6 +5,7 @@ import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
 import { ProductCardImage } from './ProductCardImage';
+import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
 
 /* Topo da home no celular (estilo app de marketplace): banner no topo, atalhos em círculos e cards de produtos.
    No tablet/computador continua o hero grande (HeroCapa). */
@@ -50,6 +51,9 @@ export const MobileHomeTop: React.FC<{
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
+  const maxDiscount = products.reduce((max, product) => (product.originalPrice && product.originalPrice > product.price
+    ? Math.max(max, Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100))
+    : max), 0);
   const background = christmasEnabled ? '/christmas-hero-bg.jpg' : SITE_CONFIG.images[theme].background;
   const banner = christmasEnabled
     ? { eyebrow: 'Natal 2026 · Óticas Brasil', title: 'Presenteie com um novo olhar.', cta: 'Encontrar meu presente', path: '/todos-os-produtos' }
@@ -59,7 +63,10 @@ export const MobileHomeTop: React.FC<{
 
   return (
     <div className="bg-[#f2f4f6] pb-4 pt-16 sm:hidden">
-      {/* Banner */}
+      {/* Banner: no Natal, carrossel com 5 banners; fora dele, o banner do tema */}
+      {christmasEnabled ? (
+        <ChristmasBannerCarousel maxDiscount={maxDiscount} />
+      ) : (
       <div className="px-3 pt-3">
         <button
           type="button"
@@ -79,6 +86,7 @@ export const MobileHomeTop: React.FC<{
           </span>
         </button>
       </div>
+      )}
 
       {/* Atalhos em círculos */}
       <nav aria-label="Atalhos" className="mt-4 flex justify-between gap-2 overflow-x-auto px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
