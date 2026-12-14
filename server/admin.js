@@ -1659,13 +1659,29 @@ export const registerAdminRoutes = (app, deps) => {
 
   /* ---------- Atividades ---------- */
 
-  app.get('/api/admin/audit', requireAdmin('audit'), async (_req, res, next) => {
+  /* Histórico paginado. q busca no nome de quem fez, no item afetado e nos detalhes;
+     actions traz as ações cujo nome traduzido (no painel) bate com a busca */
+  app.get('/api/admin/audit', requireAdmin('audit'), async (req, res, next) => {
     try {
-      const { rows } = await pool.query(
-        `SELECT id::text AS id, actor_name, action, entity, entity_id, details, created_at
-         FROM audit_log ORDER BY id DESC LIMIT 300`,
-      );
-      res.json({ entries: rows });
+      const pageSize = Math.min(100, Math.max(5, Number.parseInt(req.query.pageSize, 10) || 20));
+      const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+      const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+      const actions = typeof req.query.actions === 'string'
+        ? req.query.actions.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 100)
+        : [];
+      const where = q
+        ? `WHERE actor_name ILIKE $1 OR action ILIKE $1 OR entity_id ILIKE $1 OR details::text ILIKE $1 OR action = ANY($2::text[])`
+        : '';
+      const params = q ? [`%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`, actions] : [];
+      const [{ rows }, { rows: count }] = await Promise.all([
+        pool.query(
+          `SELECT id::text AS id, actor_name, action, entity, entity_id, details, created_at
+           FROM audit_log ${where} ORDER BY id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+          params,
+        ),
+        pool.query(`SELECT COUNT(*)::int AS total FROM audit_log ${where}`, params),
+      ]);
+      res.json({ entries: rows, total: count[0].total, page, pageSize });
     } catch (error) {
       next(error);
     }

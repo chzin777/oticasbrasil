@@ -29,6 +29,7 @@ COPY --from=build /app/server/engagement.js ./server/engagement.js
 COPY --from=build /app/server/asaas.js ./server/asaas.js
 COPY --from=build /app/server/shop-extras.js ./server/shop-extras.js
 COPY --from=build /app/server/promotions.js ./server/promotions.js
+COPY --from=build /app/server/referrals.js ./server/referrals.js
 COPY --from=build /app/server/correios.js ./server/correios.js
 COPY --from=build /app/server/productUrl.js ./server/productUrl.js
 EXPOSE 3000
