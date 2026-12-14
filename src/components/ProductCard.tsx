@@ -259,7 +259,7 @@ export const CompactProductCard: React.FC<{
       className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
       onClick={() => onSelectProduct(product)}
     >
-      <div className="relative aspect-square w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
+      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
         <ProductCardImage product={product} className="h-full w-full object-contain p-1" />
         <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
         {discountPct > 0 && (
