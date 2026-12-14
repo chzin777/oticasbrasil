@@ -245,16 +245,17 @@ const Sparkline: React.FC<{ values: number[] }> = ({ values }) => {
 const Kpi: React.FC<{
   icon: string; label: string; value: string; hint: string; delta: React.ReactNode; spark?: number[];
 }> = ({ icon, label, value, hint, delta, spark }) => (
-  <div className="group relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[#e9edf3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-[0_8px_24px_-12px_rgba(16,24,40,0.18)]">
+  <div className="@container group relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[#e9edf3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-[0_8px_24px_-12px_rgba(16,24,40,0.18)]">
     <div className="flex items-center gap-2.5">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eef1fc] text-[#4156b8]">
         <span className="material-symbols-outlined text-[18px]">{icon}</span>
       </span>
       <p className="truncate text-[13px] font-semibold text-[#4a5671]">{label}</p>
     </div>
-    <div className="flex items-end justify-between gap-3">
-      <div className="min-w-0">
-        <p className="truncate text-[26px] font-extrabold leading-none tracking-tight text-[#0b1736] tabular-nums">{value}</p>
+    {/* O valor nunca é cortado: a fonte acompanha a largura do card e, se faltar espaço, o minigráfico desce */}
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0 max-w-full">
+        <p className="whitespace-nowrap text-[clamp(15px,14cqi,26px)] font-extrabold leading-none tracking-tight text-[#0b1736] tabular-nums">{value}</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {delta}
           <span className="text-[11px] text-[#a3abbd]">{hint}</span>
