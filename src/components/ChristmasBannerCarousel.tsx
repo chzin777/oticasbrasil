@@ -16,6 +16,8 @@ interface Slide {
   background: string;
   image?: { src: string; className: string; alt: string };
   photo?: string;
+  /** Ponto da foto que fica sempre visível (rosto/óculos), em CSS background-position */
+  photoPosition?: string;
   decoration?: 'snow' | 'ribbon' | 'lights' | 'stars' | 'gifts';
   /** Escurece a foto da esquerda para a direita nesta cor (padrão: azul da marca) */
   shade?: string;
@@ -106,6 +108,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       path: '/todos-os-produtos',
       background: '#061748',
       photo: '/christmas-hero-bg.jpg',
+      photoPosition: '80% 22%',
       dark: true,
     },
     {
@@ -117,6 +120,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       path: '/todos-os-produtos',
       background: '#5c0a1d',
       photo: '/hero-bg.jpg',
+      photoPosition: '70% 40%',
       shade: '#5c0a1d',
       decoration: 'gifts',
       dark: true,
@@ -153,6 +157,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
         path: '/todos-os-produtos',
         background: '#061748',
         photo: '/assets/women1.jpg',
+        photoPosition: '50% 30%',
         decoration: 'lights',
         dark: true,
       }
@@ -164,6 +169,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
         path: '/todos-os-produtos',
         background: '#061748',
         photo: '/assets/women1.jpg',
+        photoPosition: '50% 30%',
         decoration: 'lights',
         dark: true,
       },
@@ -229,17 +235,27 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
             tabIndex={index === slides.length ? -1 : undefined}
             aria-label={`Banner ${(index % slides.length) + 1} de ${slides.length}`}
             className="relative aspect-[16/9] sm:aspect-[16/5] lg:aspect-[9/2] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
-            style={{
-              background: slide.background,
-              ...(slide.photo ? { backgroundImage: `url("${slide.photo}")`, backgroundSize: 'cover', backgroundPosition: '70% center' } : {}),
-            }}
+            style={{ background: slide.background }}
           >
+            {/* Foto: no celular ocupa o banner todo; no computador só a parte da direita (assim não corta o rosto) */}
             {slide.photo && (
-              <span
-                className="absolute inset-0"
-                style={{ background: `linear-gradient(90deg, ${slide.shade ?? '#061748'}e6 0%, ${slide.shade ?? '#061748'}99 45%, transparent 100%)` }}
-                aria-hidden="true"
-              />
+              <>
+                <span
+                  className="absolute inset-y-0 right-0 w-full sm:w-[62%]"
+                  style={{ backgroundImage: `url("${slide.photo}")`, backgroundSize: 'cover', backgroundPosition: slide.photoPosition ?? '70% center' }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="absolute inset-0 sm:hidden"
+                  style={{ background: `linear-gradient(90deg, ${slide.shade ?? '#061748'}e6 0%, ${slide.shade ?? '#061748'}99 45%, transparent 100%)` }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="absolute inset-0 hidden sm:block"
+                  style={{ background: `linear-gradient(90deg, ${slide.shade ?? '#061748'} 0%, ${slide.shade ?? '#061748'} 38%, ${slide.shade ?? '#061748'}b3 50%, transparent 70%)` }}
+                  aria-hidden="true"
+                />
+              </>
             )}
             {slide.decoration === 'snow' && <Snow />}
             {slide.decoration === 'ribbon' && <Ribbon />}

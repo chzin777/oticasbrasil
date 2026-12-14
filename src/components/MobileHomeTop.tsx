@@ -25,13 +25,19 @@ const BenefitsStrip: React.FC<{ pixDiscountPercent: number }> = ({ pixDiscountPe
     { icon: 'storefront', title: 'Retire grátis', text: 'em nossas lojas' },
   ].filter((item): item is { icon: string; title: string; text: string } => Boolean(item));
   return (
-    <div className="mx-3 mt-3 sm:mx-0 sm:mt-4 sm:py-3 flex overflow-x-auto rounded-2xl border border-[#e3e6ec] bg-white py-2.5 shadow-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div
+      className="mx-3 mt-3 sm:mx-0 sm:mt-4 sm:py-4 flex overflow-x-auto rounded-2xl py-3 shadow-[0_6px_18px_-8px_rgba(6,23,72,0.55)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
+      style={{ background: 'linear-gradient(100deg, #061748 0%, #1b2f86 100%)' }}
+    >
       {items.map((item, index) => (
-        <div key={item.icon} className={`flex min-w-[42%] shrink-0 items-center gap-2 px-3 sm:min-w-0 sm:flex-1 sm:justify-center sm:gap-3 ${index ? 'border-l border-[#eceef0]' : ''}`}>
-          <span className="material-symbols-outlined text-[22px] sm:text-[30px] text-[#4156b8]">{item.icon}</span>
+        <div key={item.icon} className={`flex min-w-[46%] shrink-0 items-center gap-2.5 px-3 sm:min-w-0 sm:flex-1 sm:justify-center sm:gap-3 ${index ? 'border-l border-white/15' : ''}`}>
+          <span className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full" style={{ background: '#C4D600', color: '#061748' }}>
+            <span className="material-symbols-outlined text-[20px] sm:text-[24px]">{item.icon}</span>
+          </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] sm:text-sm font-black text-[#061748]">{item.title}</span>
-            <span className="text-[11px] sm:text-[13px] text-[#5d6475]">{item.text}</span>
+            <span className="text-[13px] sm:text-base font-black text-white">{item.title}</span>
+            <span className="text-[11px] sm:text-[13px] font-medium text-[#dbee2c]">{item.text}</span>
           </span>
         </div>
       ))}
@@ -61,7 +67,8 @@ export const MobileHomeTop: React.FC<{
   loading?: boolean;
   /** Banner próprio do computador (banner personalizado do painel); sem ele usa o mesmo do celular */
   desktopBanner?: React.ReactNode;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner }) => {
+  onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -127,7 +134,7 @@ export const MobileHomeTop: React.FC<{
 
       {/* Ofertas do dia */}
       {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
-      <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" />
+      <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
 
       {/* Convite para criar conta (só para quem não entrou) */}
       {!isLoggedIn && (
@@ -159,7 +166,7 @@ export const MobileHomeTop: React.FC<{
 
       {/* Segunda fileira: novidades */}
       {loading && newestProducts.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
-      <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" />
+      <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
       </div>
     </div>
   );

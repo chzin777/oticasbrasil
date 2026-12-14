@@ -163,6 +163,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           isLoggedIn={isLoggedIn}
           newestProducts={newestProducts}
           loading={catalogLoading && !hasProducts}
+          onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
           desktopBanner={activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} /> : undefined}
         />
       </div>
