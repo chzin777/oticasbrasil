@@ -215,10 +215,13 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
         </h3>
         <CardStars value={product.rating || 0} />
         <VariantSwatches product={product} />
-        <div className="mt-auto flex flex-col gap-2 pt-1">
+        {/* Preço logo abaixo das cores; a sobra de altura (cards da mesma fileira) fica acima dos botões */}
+        <div className="flex flex-col gap-2 pt-1">
           <CardPrices {...props} />
           <CardPromoLines product={product} />
-          <div className="flex gap-2 pt-2">
+        </div>
+        <div className="mt-auto flex flex-col pt-2">
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
@@ -286,7 +289,7 @@ export const CompactProductCard: React.FC<{
             </span>
           ))}
         </span>
-        <div className="mt-auto flex flex-col gap-0.5 pt-1">
+        <div className="flex flex-col gap-0.5 pt-1">
           {discountPct > 0 && <span className="text-[11px] text-[#8a8d96] line-through">R$ {brl(original)}</span>}
           <span className="text-[17px] font-black leading-tight text-[#061748]">R$ {brl(product.price)}</span>
           {pixDiscountPercent > 0 && (
@@ -297,7 +300,7 @@ export const CompactProductCard: React.FC<{
           )}
           {plan && <span className="text-[10.5px] leading-tight text-[#45464f]">ou <strong className="text-[#061748]">{plan.count}x de R$ {plan.value}</strong></span>}
         </div>
-        <div className="mt-1.5 flex gap-1.5">
+        <div className="mt-auto flex gap-1.5 pt-1.5">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
