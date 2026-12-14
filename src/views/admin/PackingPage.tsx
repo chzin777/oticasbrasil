@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { adminRequest, errorMessage, PACKING_OPEN_EVENT, PACKING_OPEN_KEY } from '../../lib/adminApi';
+import { CameraScanner } from './CameraScanner';
 
 /* Página de Conferência: 1) escolher o pedido (lista ou bipando a etiqueta/número), 2) conferir cada produto
    (leitor de código de barras ou botão "Conferi" olhando a foto), 3) imprimir e colar a etiqueta e marcar o envio.
@@ -114,9 +115,13 @@ export const PackingPage: React.FC = () => {
   const [finished, setFinished] = useState<QueueOrder | null>(null);
   const [listTab, setListTab] = useState<'toCheck' | 'ready'>('toCheck');
   const [printedId, setPrintedId] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraOpenRef = useRef(false);
+  useEffect(() => { cameraOpenRef.current = cameraOpen; }, [cameraOpen]);
 
-  const focusInput = useCallback(() => { window.setTimeout(() => inputRef.current?.focus(), 0); }, []);
+  // Com a câmera aberta não foca o campo: no celular o teclado cobriria a câmera
+  const focusInput = useCallback(() => { window.setTimeout(() => { if (!cameraOpenRef.current) inputRef.current?.focus(); }, 0); }, []);
 
   const loadQueue = useCallback(async () => {
     try {
@@ -447,7 +452,18 @@ export const PackingPage: React.FC = () => {
                 />
               </div>
               <button type="submit" className="rounded-2xl bg-[#4156b8] px-6 text-sm font-bold text-white hover:bg-[#3344a0] cursor-pointer">OK</button>
+              <button
+                type="button"
+                onClick={() => setCameraOpen((open) => !open)}
+                aria-pressed={cameraOpen}
+                title="Ler pela câmera do celular"
+                className={`flex items-center gap-1.5 rounded-2xl border-2 px-4 text-sm font-bold cursor-pointer ${cameraOpen ? 'border-[#4156b8] bg-[#4156b8] text-white' : 'border-[#4156b8] bg-white text-[#4156b8] hover:bg-[#eef1fb]'}`}
+              >
+                <span className="material-symbols-outlined text-[22px]">photo_camera</span>
+                <span className="hidden sm:inline">Câmera</span>
+              </button>
             </div>
+            {cameraOpen && <CameraScanner onCode={handleScan} onClose={() => setCameraOpen(false)} />}
           </form>
         )}
 
