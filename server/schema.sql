@@ -286,6 +286,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS stock_alerts_pending_idx
   ON stock_alerts (LOWER(email), product_id)
   WHERE notified_at IS NULL;
 
+-- "Avise-me" também pelo WhatsApp: o cliente deixa e-mail, celular ou os dois
+ALTER TABLE stock_alerts ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE stock_alerts ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE stock_alerts ADD COLUMN IF NOT EXISTS name TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS stock_alerts_pending_phone_idx
+  ON stock_alerts (phone, product_id)
+  WHERE notified_at IS NULL AND phone IS NOT NULL AND email IS NULL;
+
 CREATE TABLE IF NOT EXISTS product_reviews (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id TEXT NOT NULL,

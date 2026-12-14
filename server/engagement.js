@@ -1,5 +1,6 @@
 import { loadFlashSold, loadPromotions, withFlashOffer } from './promotions.js';
 import { productPath } from './productUrl.js';
+import { enqueueIntegrationEvent } from './integration.js';
 
 /* Engajamento da loja: avaliações, "avise-me quando chegar", carrinho abandonado e avisos de pedido por e-mail */
 
@@ -348,14 +349,29 @@ export const registerEngagement = (app, deps) => {
       if (!(await limitByIp(req, res, 'stock-alert-attempts', 15, 3600))) return;
       const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 254);
       const productId = String(req.body?.productId || '').slice(0, 120);
-      if (!EMAIL.test(email)) return jsonError(res, 400, 'Informe um e-mail válido.');
+      // Celular com DDD (10 ou 11 dígitos, com ou sem o 55): o aviso também sai pelo WhatsApp
+      const digits = String(req.body?.phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+      const phone = digits.length === 10 || digits.length === 11 ? `55${digits}` : null;
+      const name = String(req.body?.name || '').trim().slice(0, 120) || null;
+      if (email && !EMAIL.test(email)) return jsonError(res, 400, 'Informe um e-mail válido.');
+      if (req.body?.phone && !phone) return jsonError(res, 400, 'Informe o celular com DDD.');
+      if (!email && !phone) return jsonError(res, 400, 'Informe seu WhatsApp ou e-mail.');
       const product = (await activeProducts()).find((item) => item.id === productId);
       if (!product) return jsonError(res, 404, 'Produto não encontrado.');
-      await pool.query(
-        `INSERT INTO stock_alerts (email, product_id) VALUES ($1, $2)
-         ON CONFLICT (LOWER(email), product_id) WHERE notified_at IS NULL DO NOTHING`,
-        [email, productId],
-      );
+      if (email) {
+        await pool.query(
+          `INSERT INTO stock_alerts (email, product_id, phone, name) VALUES ($1, $2, $3, $4)
+           ON CONFLICT (LOWER(email), product_id) WHERE notified_at IS NULL
+           DO UPDATE SET phone = COALESCE(EXCLUDED.phone, stock_alerts.phone), name = COALESCE(EXCLUDED.name, stock_alerts.name)`,
+          [email, productId, phone, name],
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO stock_alerts (product_id, phone, name) VALUES ($1, $2, $3)
+           ON CONFLICT (phone, product_id) WHERE notified_at IS NULL AND phone IS NOT NULL AND email IS NULL DO NOTHING`,
+          [productId, phone, name],
+        );
+      }
       res.status(201).json({ ok: true });
     } catch (error) {
       next(error);
@@ -575,7 +591,7 @@ export const registerEngagement = (app, deps) => {
   /* Produto voltou ao estoque (soma de todas as lojas no ERP): avisa quem pediu */
   const notifyBackInStock = async () => {
     const { rows } = await pool.query(
-      `SELECT id, email, product_id FROM stock_alerts WHERE notified_at IS NULL ORDER BY created_at LIMIT 500`,
+      `SELECT id, email, phone, name, product_id FROM stock_alerts WHERE notified_at IS NULL ORDER BY created_at LIMIT 500`,
     );
     if (!rows.length) return;
     const stock = await getCatalogStock();
@@ -590,6 +606,16 @@ export const registerEngagement = (app, deps) => {
         [alert.id],
       );
       if (!rowCount) continue;
+      // WhatsApp pelo CRM (modelo aprovado na Meta); falha no envio não segura o e-mail
+      if (alert.phone) {
+        await enqueueIntegrationEvent(pool, 'stock.back_in', {
+          alertId: alert.id,
+          name: alert.name || '',
+          phone: alert.phone,
+          product: { id: product.id, name: product.name, url: `${siteUrl}${productPath(product)}` },
+        }).catch((error) => console.error('[avise-me] Falha ao agendar o WhatsApp:', error.message));
+      }
+      if (!alert.email) continue;
       await sendEmail(
         alert.email,
         `Chegou: ${product.name}`,
