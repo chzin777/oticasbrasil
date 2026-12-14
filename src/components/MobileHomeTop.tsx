@@ -124,10 +124,12 @@ export const MobileHomeTop: React.FC<{
             onClick={() => navigate(item.path)}
             className="group flex w-[64px] sm:w-[104px] shrink-0 flex-col items-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <span className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border border-[#e0e3e5] bg-white text-[#061748] shadow-sm active:scale-95 transition-all sm:group-hover:border-[#4156b8] sm:group-hover:text-[#4156b8] sm:group-hover:shadow-md">
-              <span className="material-symbols-outlined text-[26px] sm:text-[30px]">{item.icon}</span>
+            {/* Ao passar o mouse: o círculo sobe, fica azul com anel verde-limão e o ícone gira de leve (só em aparelhos com mouse) */}
+            <span className="relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white text-[#061748] shadow-sm ring-[#C4D600] ring-offset-[#f2f4f6] group-hover:ring-offset-2 group-focus-visible:ring-offset-2 transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-transparent group-hover:text-[#C4D600] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.6)] group-hover:ring-2 group-focus-visible:ring-2">
+              <span className="absolute inset-0 scale-0 rounded-full transition-transform duration-300 ease-out group-hover:scale-100" style={{ background: '#061748' }} aria-hidden="true" />
+              <span className="material-symbols-outlined relative text-[26px] sm:text-[30px] transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-12">{item.icon}</span>
             </span>
-            <span className="text-center text-[11px] sm:text-sm font-semibold leading-tight text-[#45464f]">{item.label}</span>
+            <span className="text-center text-[11px] sm:text-sm font-semibold leading-tight text-[#45464f] transition-colors duration-300 group-hover:text-[#061748]">{item.label}</span>
           </button>
         ))}
       </nav>
@@ -138,7 +140,56 @@ export const MobileHomeTop: React.FC<{
 
       {/* Convite para criar conta (só para quem não entrou) */}
       {!isLoggedIn && (
-        <section className="mx-3 mt-4 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)] sm:mx-0 sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
+        <>
+        {/* Computador: faixa grande em azul com as vantagens da conta */}
+        <section
+          className="relative mt-10 hidden overflow-hidden rounded-3xl px-12 py-10 text-white shadow-[0_18px_40px_-20px_rgba(6,23,72,0.7)] sm:flex sm:items-center sm:justify-between sm:gap-10"
+          // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
+          style={{ background: 'linear-gradient(120deg, #061748 0%, #13276e 55%, #2a3fa0 100%)' }}
+        >
+          <span className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-20" style={{ background: '#C4D600' }} aria-hidden="true" />
+          <span className="pointer-events-none absolute -bottom-28 right-56 h-56 w-56 rounded-full opacity-10" style={{ background: '#ffffff' }} aria-hidden="true" />
+          <div className="relative min-w-0 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em]" style={{ background: 'rgba(196,214,0,0.15)', color: '#dbee2c' }}>
+              <span className="material-symbols-outlined text-[16px]">person_add</span>
+              Cadastro grátis
+            </span>
+            <h2 className="mt-4 text-3xl font-black leading-tight lg:text-4xl">
+              Crie sua conta e compre com <span className="text-[#dbee2c]">mais facilidade</span>
+            </h2>
+            <ul className="mt-6 grid grid-cols-1 gap-3 text-sm lg:grid-cols-3">
+              {[
+                ['local_shipping', 'Acompanhe seus pedidos'],
+                ['favorite', 'Salve favoritos e endereços'],
+                ['sell', 'Ofertas antes de todo mundo'],
+              ].map(([icon, text]) => (
+                <li key={icon} className="flex items-center gap-2.5 font-semibold text-white/90">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,0.1)', color: '#dbee2c' }}>
+                    <span className="material-symbols-outlined text-[20px]">{icon}</span>
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="relative flex w-80 shrink-0 flex-col items-stretch gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/login?modo=cadastro')}
+              className="group/cta flex items-center justify-center gap-2 rounded-full py-4 text-base font-black shadow-[0_10px_24px_-10px_rgba(196,214,0,0.8)] transition-transform hover:-translate-y-0.5 cursor-pointer"
+              style={{ background: '#C4D600', color: '#061748' }}
+            >
+              Criar minha conta
+              <span className="material-symbols-outlined text-[20px] transition-transform group-hover/cta:translate-x-1">arrow_forward</span>
+            </button>
+            <p className="text-center text-xs text-white/70">Leva menos de 1 minuto, também com sua conta Google.</p>
+            <button type="button" onClick={() => navigate('/login')} className="text-center text-sm font-bold text-white underline-offset-4 hover:underline cursor-pointer">
+              Já tenho conta · Entrar
+            </button>
+          </div>
+        </section>
+
+        <section className="sm:hidden mx-3 mt-4 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)] sm:mx-0 sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
           <div className="flex items-start gap-3 sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eef1fb] text-[#4156b8]">
               <span className="material-symbols-outlined text-[24px]">person_add</span>
@@ -162,6 +213,7 @@ export const MobileHomeTop: React.FC<{
           <p className="mt-2 text-center text-[11px] text-[#767680]">Leva menos de 1 minuto, também com sua conta Google.</p>
           </div>
         </section>
+        </>
       )}
 
       {/* Segunda fileira: novidades */}
