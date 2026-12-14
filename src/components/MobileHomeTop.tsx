@@ -142,6 +142,11 @@ export const MobileHomeTop: React.FC<{
   const maxDiscount = products.reduce((max, product) => (product.originalPrice && product.originalPrice > product.price
     ? Math.max(max, Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100))
     : max), 0);
+  // Contador das Ofertas do dia: só com oferta relâmpago de verdade na fileira (o fim mais próximo que ainda não passou)
+  const offersEndAt = products
+    .map((product) => product.flashOffer?.endsAt)
+    .filter((endsAt): endsAt is string => !!endsAt && Date.parse(endsAt) > Date.now())
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
   const background = christmasEnabled ? '/christmas-hero-bg.jpg' : SITE_CONFIG.images[theme].background;
   const banner = christmasEnabled
     ? { eyebrow: 'Natal 2026 · Óticas Brasil', title: 'Presenteie com um novo olhar.', cta: 'Encontrar meu presente', path: '/todos-os-produtos' }
@@ -203,7 +208,7 @@ export const MobileHomeTop: React.FC<{
 
       {/* Ofertas do dia */}
       {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
-      <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
+      <ProductRow title={productsTitle} products={products} endsAt={offersEndAt} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
 
       {/* Convite para criar conta (só para quem não entrou) */}
       {!isLoggedIn && (

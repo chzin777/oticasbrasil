@@ -74,7 +74,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="hidden sm:block max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10" aria-busy="true" aria-label="Carregando produtos">
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={`skeleton-${i}`} className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] rounded-2xl border border-[#eceef0] overflow-hidden animate-pulse">
+              <div key={`skeleton-${i}`} className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] rounded-2xl border border-[#eceef0] overflow-hidden animate-pulse">
                 <div className="aspect-[4/3] bg-[#eceef0]" />
                 <div className="p-4 space-y-3">
                   <div className="h-3 w-1/3 rounded bg-[#eceef0]" />

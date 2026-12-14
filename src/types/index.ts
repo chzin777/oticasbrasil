@@ -120,6 +120,8 @@ export interface EyewearProduct {
   variantPrimary?: boolean;
   /** Oferta relâmpago valendo agora (preenchida só na loja; o preço já vem com o desconto) */
   flashOffer?: { id: string; name: string; endsAt: string; remaining: number | null; units?: number; basePrice: number };
+  /** Só na loja: estoque atual do ERP entre 1 e 3 (selo "Últimas unidades"; calculado pelo servidor, não salvo) */
+  lowStock?: boolean;
   /** Só nas vitrines: quantas opções o grupo tem (calculado, não salvo) */
   variantCount?: number;
   /** Só nas vitrines: cores disponíveis (com estoque) do modelo, para os círculos do card (calculado, não salvo) */

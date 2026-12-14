@@ -469,18 +469,40 @@ app.get('/api/store/settings', async (_req, res, next) => {
   }
 });
 
+/* Nota média e quantidade de avaliações aprovadas por produto (estrelas dos cards), guardadas por 5 min */
+let reviewStatsCache = null;
+const loadReviewStats = async () => {
+  if (reviewStatsCache && Date.now() - reviewStatsCache.at < 5 * 60 * 1000) return reviewStatsCache.map;
+  const { rows } = await pool.query(
+    `SELECT product_id, ROUND(AVG(rating)::numeric, 1)::float AS average, COUNT(*)::int AS count
+       FROM product_reviews WHERE status = 'approved' GROUP BY product_id`,
+  );
+  const map = new Map(rows.map((row) => [row.product_id, row]));
+  reviewStatsCache = { at: Date.now(), map };
+  return map;
+};
+const LOW_STOCK_MAX = 3;
+/* Estrelas (avaliações aprovadas) e selo "Últimas unidades" (estoque atual do ERP entre 1 e 3) */
+const withReviewStats = (product, stats, stock) => {
+  const row = stats.get(product.id);
+  const total = stock?.get(String(product.sku || product.id).trim())?.total;
+  const lowStock = typeof total === 'number' && total > 0 && total <= LOW_STOCK_MAX;
+  return { ...product, ...(row ? { rating: row.average, reviewCount: row.count } : {}), lowStock };
+};
+
 app.get('/api/store/products', async (req, res, next) => {
   try {
     const state = await loadStoreState();
     const products = currentProducts(state);
+    const [stats, stock] = await Promise.all([loadReviewStats().catch(() => new Map()), getCatalogStock().catch(() => null)]);
     if (req.query.scope === 'active') {
-      return res.json({ products: products.filter((product) => product.active === true) });
+      return res.json({ products: products.filter((product) => product.active === true).map((product) => withReviewStats(product, stats, stock)) });
     }
 
     const [promotions, flashSold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
     const now = Date.now();
     // Preço da oferta relâmpago já aplicado (a sacola restaurada usa este preço)
-    res.json({ products: products.map((product) => withFlashOffer(product, promotions.flashOffers, flashSold, now)) });
+    res.json({ products: products.map((product) => withReviewStats(withFlashOffer(product, promotions.flashOffers, flashSold, now), stats, stock)) });
   } catch (error) {
     next(error);
   }

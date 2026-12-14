@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CardPromoLines } from './ProductPromotions';
 import { EyewearProduct } from '../types';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
@@ -7,16 +7,18 @@ import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
 
-/* Círculos das cores disponíveis do modelo + "N cores disponíveis" (em todo card) */
-export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: string }> = ({ product, className = '' }) => {
-  if (!product.variantSwatches?.length) return null;
+/* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só com 2 cores ou mais).
+   Mouse sobre a bolinha mostra a foto daquela cor no card (onPreview). */
+export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: string; onPreview?: (image: string | null) => void }> = ({ product, className = '', onPreview }) => {
+  if ((product.variantSwatches?.length ?? 0) < 2) return null;
   return (
-          <div className={`flex items-center gap-2 ${className}`} title={product.variantSwatches!.map((s) => s.name).join(', ')}>
+          <div className={`flex items-center gap-2 ${className}`} title={product.variantSwatches!.map((s) => s.name).join(', ')} onMouseLeave={() => onPreview?.(null)}>
             <div className="flex -space-x-1">
               {product.variantSwatches!.slice(0, 5).map((swatch) => (
                 <span
                   key={swatch.name}
-                  className="h-4 w-4 rounded-full border-2 border-white ring-1 ring-[#d5d9e2]"
+                  onMouseEnter={() => onPreview?.(swatch.image || null)}
+                  className="h-4 w-4 rounded-full border-2 border-white ring-1 ring-[#d5d9e2] transition-transform hover:z-10 hover:scale-125"
                   style={swatch.hex
                     ? { backgroundColor: swatch.hex }
                     : { backgroundImage: `url("${swatch.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
@@ -94,8 +96,15 @@ const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
     : null
 );
 
-/* Estrelas das avaliações (vazias quando ainda não há avaliação) */
-const CardStars: React.FC<{ value: number }> = ({ value }) => (
+/* Selo "Últimas unidades": estoque atual do ERP entre 1 e 3 (o servidor marca lowStock) */
+const LowStockBadge: React.FC<{ product: EyewearProduct; small?: boolean }> = ({ product, small = false }) => (
+  product.lowStock
+    ? <span className={`self-start rounded-md bg-[#d92d20] font-black uppercase tracking-wide text-white ${small ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'}`}>Últimas unidades</span>
+    : null
+);
+
+/* Estrelas das avaliações: só aparecem quando o produto já tem avaliação */
+const CardStars: React.FC<{ value: number; count: number }> = ({ value, count }) => (count > 0 ? (
   <span className="flex items-center" aria-label={`${value.toFixed(1)} de 5 estrelas`}>
     {[1, 2, 3, 4, 5].map((star) => (
       <span
@@ -108,7 +117,7 @@ const CardStars: React.FC<{ value: number }> = ({ value }) => (
       </span>
     ))}
   </span>
-);
+) : null);
 
 /* Preços: antigo riscado + % de desconto, preço atual, preço no Pix em verde e parcelamento */
 const CardPrices: React.FC<Pick<CardParts, 'product' | 'original' | 'pixPrice' | 'pixDiscountPercent' | 'discountPct' | 'plan'>> = ({
@@ -156,12 +165,13 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <BestSellerBadge product={product} />
           <PixBadge percent={parts.pixDiscountPercent} />
+          <LowStockBadge product={product} />
         </div>
         {product.badge && (
           <span className="self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
         )}
         <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#061748]">{product.name}</h3>
-        <CardStars value={product.rating || 0} />
+        <CardStars value={product.rating || 0} count={product.reviewCount || 0} />
         <CardPrices {...parts} />
         <CardPromoLines product={product} />
         <div className="mt-1.5 flex gap-2">
@@ -190,17 +200,19 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
 /* Card vertical (home e listagens a partir do tablet) */
 const GridCard: React.FC<CardParts & { showListActions: boolean; className: string }> = (props) => {
   const { product, onSelectProduct, showListActions, className } = props;
+  const [preview, setPreview] = useState<string | null>(null);
   return (
     <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
       <div className="aspect-[4/3] overflow-hidden bg-white relative cursor-pointer" onClick={() => onSelectProduct(product)}>
-        <ProductCardImage product={product} />
-        <WishlistButton productId={product.id} className="absolute top-2 right-2" />
-        {showListActions && <CompareButton productId={product.id} className="absolute bottom-2 right-2" />}
+        <ProductCardImage product={product} preview={preview} />
+        <WishlistButton productId={product.id} className="absolute top-2 right-2 z-[2]" />
+        {showListActions && <CompareButton productId={product.id} className="absolute bottom-2 right-2 z-[2]" />}
       </div>
       <div className="px-5 pb-5 pt-3 flex flex-col flex-1 gap-2">
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <BestSellerBadge product={product} />
           <PixBadge percent={props.pixDiscountPercent} />
+          <LowStockBadge product={product} />
         </div>
         {product.badge && (
           <span className="self-start bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full">
@@ -213,8 +225,8 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
         >
           {product.name}
         </h3>
-        <CardStars value={product.rating || 0} />
-        <VariantSwatches product={product} />
+        <CardStars value={product.rating || 0} count={product.reviewCount || 0} />
+        <VariantSwatches product={product} onPreview={setPreview} />
         {/* Preço logo abaixo das cores; a sobra de altura (cards da mesma fileira) fica acima dos botões */}
         <div className="flex flex-col gap-2 pt-1">
           <CardPrices {...props} />
@@ -275,8 +287,10 @@ export const CompactProductCard: React.FC<{
           {pixDiscountPercent > 0 && (
             <span className="self-start rounded bg-[#00a650] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">+{pixDiscountPercent}% OFF PIX</span>
           )}
+          <LowStockBadge product={product} small />
         </div>
         <h3 className="line-clamp-2 min-h-[2.1rem] break-words text-[13px] font-bold leading-tight text-[#061748]">{product.name}</h3>
+        {(product.reviewCount || 0) > 0 && (
         <span className="flex items-center">
           {[1, 2, 3, 4, 5].map((star) => (
             <span
@@ -289,6 +303,7 @@ export const CompactProductCard: React.FC<{
             </span>
           ))}
         </span>
+        )}
         <div className="flex flex-col gap-0.5 pt-1">
           {discountPct > 0 && <span className="text-[11px] text-[#8a8d96] line-through">R$ {brl(original)}</span>}
           <span className="text-[17px] font-black leading-tight text-[#061748]">R$ {brl(product.price)}</span>

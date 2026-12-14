@@ -97,7 +97,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 
       {rows > 1 ? (
         /* Grade de 2 ou 3 linhas: mostra só o que cabe nas linhas em cada largura de tela (2, 3 ou 4 por linha) */
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {products.slice(0, rows * 4).map((product, index) => (
             <div key={product.id} className={gridCellClass(index, rows)}>
               <ProductCard
@@ -122,7 +122,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
             pixDiscountPercent={pixDiscountPercent}
             onSelectProduct={onSelectProduct}
             onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-            className="flex-none w-[94vw] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] snap-start"
+            className="flex-none w-[94vw] sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] snap-start"
           />
         ))}
       </div>
@@ -146,6 +146,6 @@ const gridCellClass = (index: number, rows: number) =>
   [
     index < rows ? 'block' : 'hidden',
     index < rows * 2 ? 'sm:block' : 'sm:hidden',
-    index < rows * 3 ? 'xl:block' : 'xl:hidden',
-    index < rows * 4 ? '2xl:block' : '2xl:hidden',
+    index < rows * 3 ? 'lg:block' : 'lg:hidden',
+    index < rows * 4 ? 'xl:block' : 'xl:hidden',
   ].join(' ');

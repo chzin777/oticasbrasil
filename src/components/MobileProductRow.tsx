@@ -3,12 +3,13 @@ import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 import { EyewearProduct } from '../types';
 import { CompactProductCard, ProductCard } from './ProductCard';
+import { Countdown } from './ProductPromotions';
 
 /* Fileira que se arrasta para o lado: 1 card e meio na tela (o pedaço do segundo mostra que dá para arrastar);
    no computador usa o mesmo card (e tamanho) das outras vitrines da home, com troca de foto ao passar o mouse;
    carrega mais 10 quando chega perto do fim e termina com "Ver todas" */
-export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void }> = ({
-  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct,
+export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void; endsAt?: string | null }> = ({
+  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct, endsAt = null,
 }) => {
   const openProduct = (item: EyewearProduct) => navigate(productPath(item));
   const navigate = useNavigate();
@@ -25,7 +26,16 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
       {(title || morePath) && (
         <div className="flex items-end justify-between gap-3 px-4 pb-2 sm:px-0 sm:pb-3">
           <div className="min-w-0">
-            <h2 className="break-words text-base sm:text-2xl font-bold text-[#061748]">{title}</h2>
+            <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words text-base sm:text-2xl font-bold text-[#061748]">
+              {title}
+              {/* Prazo real da oferta relâmpago dos produtos da fileira (sem oferta com prazo, sem contador) */}
+              {endsAt && (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-[#d92d20] px-2 py-0.5 text-[11px] sm:text-sm font-bold text-white">
+                  <span className="material-symbols-outlined text-[14px] sm:text-[16px]">timer</span>
+                  Termina em <Countdown endsAt={endsAt} className="font-black" />
+                </span>
+              )}
+            </h2>
             {subtitle && <p className="mt-0.5 line-clamp-2 break-words text-[11px] sm:text-sm text-[#45464f]">{subtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -59,7 +69,7 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
         className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 sm:scroll-px-0 sm:gap-4 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {products.slice(0, visibleCount).map((product) => (
-          <div key={product.id} className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start">
+          <div key={product.id} className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start">
             <div className="flex w-full sm:hidden">
               <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} />
             </div>
@@ -72,7 +82,7 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
           <button
             type="button"
             onClick={() => navigate(morePath)}
-            className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer"
+            className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer"
           >
             <span className="material-symbols-outlined text-[28px]">arrow_forward</span>
             Ver todas
