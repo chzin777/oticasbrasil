@@ -18,7 +18,7 @@ interface Slide {
   photo?: string;
   /** Ponto da foto que fica sempre visível (rosto/óculos), em CSS background-position */
   photoPosition?: string;
-  decoration?: 'snow' | 'ribbon' | 'lights' | 'stars' | 'gifts';
+  decoration?: 'snow' | 'ribbon' | 'lights' | 'stars' | 'gifts' | 'party';
   /** Escurece a foto da esquerda para a direita nesta cor (padrão: azul da marca) */
   shade?: string;
   dark?: boolean;
@@ -58,6 +58,22 @@ const Lights: React.FC = () => (
         className="mt-1 h-2.5 w-2 rounded-b-full"
         style={{ background: color, boxShadow: `0 0 8px 2px ${color}`, marginTop: index % 2 ? 8 : 3 }}
       />
+    ))}
+  </span>
+);
+
+/* Balada: feixes de luz neon vindos do alto e confetes brilhando */
+const Party: React.FC = () => (
+  <span className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    {[['58%', '#ff2bd6', -24], ['74%', '#22e4ff', 8], ['90%', '#c4ff3a', 30]].map(([left, color, angle]) => (
+      <span
+        key={left as string}
+        className="absolute top-[-20%] h-[150%] w-[22%] origin-top blur-[2px]"
+        style={{ left: left as string, transform: `translateX(-50%) rotate(${angle}deg)`, background: `linear-gradient(180deg, ${color}aa 0%, ${color}33 45%, transparent 85%)`, clipPath: 'polygon(46% 0, 54% 0, 100% 100%, 0 100%)' }}
+      />
+    ))}
+    {[['8%', '18%', '#ff2bd6'], ['20%', '82%', '#22e4ff'], ['36%', '12%', '#c4ff3a'], ['48%', '70%', '#ffd34d'], ['62%', '88%', '#ff2bd6'], ['70%', '20%', '#ffffff'], ['84%', '64%', '#22e4ff'], ['94%', '30%', '#ffd34d'], ['54%', '40%', '#ffffff']].map(([left, top, color]) => (
+      <span key={`${left}-${top}`} className="absolute h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2" style={{ left, top, background: color, boxShadow: `0 0 8px 2px ${color}` }} />
     ))}
   </span>
 );
@@ -134,6 +150,18 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       background: 'linear-gradient(135deg, #7a0d16 0%, #b3121f 55%, #e0323b 100%)',
       image: { src: '/assets/glasses-aviator.png', className: 'right-[-6%] bottom-[8%] w-[52%] rotate-[-8deg]', alt: 'Óculos de sol aviador' },
       decoration: 'ribbon',
+      dark: true,
+    },
+    {
+      id: 'balada',
+      eyebrow: 'Réveillon na balada',
+      title: <>Brilhe na virada com <span className="whitespace-nowrap text-[#ff5ce1]">Ray-Ban</span></>,
+      subtitle: 'Modelos originais para curtir a noite toda.',
+      cta: 'Ver óculos de sol',
+      path: '/oculos-de-sol',
+      background: 'radial-gradient(120% 140% at 80% 0%, #4b0f7a 0%, #1a0633 55%, #0a0218 100%)',
+      image: { src: '/assets/glasses2.png', className: 'right-[-6%] bottom-[12%] w-[56%] rotate-[8deg] [filter:drop-shadow(0_0_18px_rgba(255,43,214,0.55))_drop-shadow(0_10px_18px_rgba(0,0,0,0.5))]', alt: 'Óculos Ray-Ban' },
+      decoration: 'party',
       dark: true,
     },
     {
@@ -262,6 +290,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
             {slide.decoration === 'lights' && <Lights />}
             {slide.decoration === 'stars' && <Stars />}
             {slide.decoration === 'gifts' && <Gifts />}
+            {slide.decoration === 'party' && <Party />}
             {slide.image && (
               <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className} sm:!right-[8%] sm:!w-[30%]`} />
             )}
