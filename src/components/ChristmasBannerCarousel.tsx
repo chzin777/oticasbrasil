@@ -16,7 +16,9 @@ interface Slide {
   background: string;
   image?: { src: string; className: string; alt: string };
   photo?: string;
-  decoration?: 'snow' | 'ribbon' | 'lights' | 'stars';
+  decoration?: 'snow' | 'ribbon' | 'lights' | 'stars' | 'gifts';
+  /** Escurece a foto da esquerda para a direita nesta cor (padrão: azul da marca) */
+  shade?: string;
   dark?: boolean;
 }
 
@@ -58,6 +60,20 @@ const Lights: React.FC = () => (
   </span>
 );
 
+const Gifts: React.FC = () => (
+  <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+    {[['70%', '10%', 30, 'redeem'], ['86%', '58%', 24, 'favorite'], ['62%', '66%', 16, 'favorite'], ['90%', '18%', 14, 'favorite']].map(([left, top, size, icon]) => (
+      <span
+        key={`${left}-${top}`}
+        className="material-symbols-outlined absolute text-[#ffd34d]"
+        style={{ left: left as string, top: top as string, fontSize: size as number, fontVariationSettings: "'FILL' 1", filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.35))' }}
+      >
+        {icon}
+      </span>
+    ))}
+  </span>
+);
+
 const Stars: React.FC = () => (
   <span className="pointer-events-none absolute inset-0" aria-hidden="true">
     {[['62%', '14%', 22], ['86%', '64%', 16], ['74%', '40%', 12], ['54%', '76%', 10]].map(([left, top, size]) => (
@@ -79,6 +95,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
   const rowRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const pausedUntil = useRef(0);
+  const settleTimer = useRef(0);
 
   const slides: Slide[] = [
     {
@@ -89,6 +106,19 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       path: '/todos-os-produtos',
       background: '#061748',
       photo: '/christmas-hero-bg.jpg',
+      dark: true,
+    },
+    {
+      id: 'amor',
+      eyebrow: 'Natal em boas mãos',
+      title: <>Presenteie <span className="text-[#ffd34d]">quem você ama</span></>,
+      subtitle: 'Óculos originais para todos os estilos.',
+      cta: 'Escolher o presente',
+      path: '/todos-os-produtos',
+      background: '#5c0a1d',
+      photo: '/hero-bg.jpg',
+      shade: '#5c0a1d',
+      decoration: 'gifts',
       dark: true,
     },
     {
@@ -161,8 +191,9 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       if (Date.now() < pausedUntil.current || document.hidden) return;
       const row = rowRef.current;
       if (!row) return;
+      // Sempre para a frente: depois do último vem a cópia do primeiro, e ao parar nela o carrossel pula (sem animação) para o primeiro de verdade
       const current = Math.round(row.scrollLeft / Math.max(1, row.clientWidth));
-      goTo((current + 1) % slides.length);
+      goTo(Math.min(current + 1, slides.length));
     }, 5000);
     return () => window.clearInterval(timer);
   }, [goTo, slides.length]);
@@ -173,29 +204,47 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
         ref={rowRef}
         onScroll={(event) => {
           const row = event.currentTarget;
-          setActive(Math.round(row.scrollLeft / Math.max(1, row.clientWidth)));
+          const index = Math.round(row.scrollLeft / Math.max(1, row.clientWidth));
+          setActive(index % slides.length);
+          window.clearTimeout(settleTimer.current);
+          settleTimer.current = window.setTimeout(() => {
+            if (Math.round(row.scrollLeft / Math.max(1, row.clientWidth)) >= slides.length) {
+              row.style.scrollSnapType = 'none';
+              row.scrollTo({ left: 0, behavior: 'instant' as ScrollBehavior });
+              row.style.scrollSnapType = '';
+            }
+          }, 150);
         }}
         onTouchStart={() => { pausedUntil.current = Date.now() + 8000; }}
         className="flex snap-x snap-mandatory overflow-x-auto rounded-2xl shadow-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-roledescription="carrossel"
       >
-        {slides.map((slide, index) => (
+        {[...slides, { ...slides[0], id: `${slides[0].id}-loop` }].map((slide, index) => (
           <button
             key={slide.id}
             type="button"
             onClick={() => navigate(slide.path)}
-            aria-label={`Banner ${index + 1} de ${slides.length}`}
+            aria-hidden={index === slides.length ? true : undefined}
+            tabIndex={index === slides.length ? -1 : undefined}
+            aria-label={`Banner ${(index % slides.length) + 1} de ${slides.length}`}
             className="relative aspect-[16/9] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
             style={{
               background: slide.background,
               ...(slide.photo ? { backgroundImage: `url("${slide.photo}")`, backgroundSize: 'cover', backgroundPosition: '70% center' } : {}),
             }}
           >
-            {slide.photo && <span className="absolute inset-0 bg-gradient-to-r from-[#061748]/90 via-[#061748]/60 to-transparent" aria-hidden="true" />}
+            {slide.photo && (
+              <span
+                className="absolute inset-0"
+                style={{ background: `linear-gradient(90deg, ${slide.shade ?? '#061748'}e6 0%, ${slide.shade ?? '#061748'}99 45%, transparent 100%)` }}
+                aria-hidden="true"
+              />
+            )}
             {slide.decoration === 'snow' && <Snow />}
             {slide.decoration === 'ribbon' && <Ribbon />}
             {slide.decoration === 'lights' && <Lights />}
             {slide.decoration === 'stars' && <Stars />}
+            {slide.decoration === 'gifts' && <Gifts />}
             {slide.image && (
               <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className}`} />
             )}
