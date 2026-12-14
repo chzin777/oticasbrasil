@@ -21,6 +21,7 @@ import { CheckoutPage } from './views/CheckoutPage';
 import { NotFoundPage } from './views/NotFoundPage';
 import { TaxasAsaasPage } from './views/TaxasAsaasPage';
 import { PrivacyPolicyPage } from './views/PrivacyPolicyPage';
+import { ReturnsPolicyPage } from './views/ReturnsPolicyPage';
 import { ReferralPage, REFERRAL_CODE_KEY, REFERRAL_PARAM } from './views/ReferralPage';
 import { RayBanMetaPage } from './views/RayBanMetaPage';
 import { SunglassesPage } from './views/SunglassesPage';
@@ -86,6 +87,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
   if (pathname === '/politica-de-privacidade') return 'privacy';
+  if (pathname === '/trocas-e-devolucoes') return 'returnsPolicy';
   if (pathname === '/indique-e-ganhe') return 'referral';
   // Sem estas, a página caía como 'home' e a navbar ficava escondida (ela só some na home)
   if (pathname === '/comparar') return 'compare';
@@ -534,6 +536,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       case 'checkout': path = '/checkout'; break;
       case 'taxas': path = '/taxas'; break;
       case 'privacy': path = '/politica-de-privacidade'; break;
+      case 'returnsPolicy': path = '/trocas-e-devolucoes'; break;
     }
     navigate(path);
   };
@@ -1110,6 +1113,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           ),
           taxas: <TaxasAsaasPage />,
           privacy: <PrivacyPolicyPage />,
+          returnsPolicy: <ReturnsPolicyPage />,
           referral: <ReferralPage isLoggedIn={Boolean(account ?? (sessionChecked ? null : accountHint))} />,
           login: <LoginPage />,
 

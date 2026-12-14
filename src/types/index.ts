@@ -2,7 +2,7 @@ export type PaymentMethod = 'pix' | 'card' | 'boleto';
 
 export type DeliveryMethod = 'sedex' | 'boutique';
 
-export type AppPage = 'home' | 'product' | 'checkout' | 'frames' | 'sunglasses' | 'lenses' | 'wishlist' | 'allProducts' | 'about' | 'profile' | 'orders' | 'taxas' | 'privacy' | 'compare' | 'raybanMeta' | 'quiz' | 'referral';
+export type AppPage = 'home' | 'product' | 'checkout' | 'frames' | 'sunglasses' | 'lenses' | 'wishlist' | 'allProducts' | 'about' | 'profile' | 'orders' | 'taxas' | 'privacy' | 'returnsPolicy' | 'compare' | 'raybanMeta' | 'quiz' | 'referral';
 
 export interface PrescriptionData {
   file: File | null;

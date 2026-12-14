@@ -264,9 +264,9 @@ export const Footer: React.FC<FooterProps> = ({
                   </span>
                 </li>
                 <li>
-                  <span className="hover:text-white hover:translate-x-1 transition-all cursor-default">
+                  <Link href="/trocas-e-devolucoes" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Trocas e Devoluções
-                  </span>
+                  </Link>
                 </li>
               </ul>
             </div>

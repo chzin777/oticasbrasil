@@ -17,6 +17,7 @@ export type SiteRouteName =
   | 'orders'
   | 'taxas'
   | 'privacy'
+  | 'returnsPolicy'
   | 'referral'
   | 'login'
   | 'checkout'

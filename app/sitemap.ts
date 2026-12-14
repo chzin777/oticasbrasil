@@ -14,6 +14,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: 'daily' |
   { path: '/quem-somos', priority: 0.4, changeFrequency: 'monthly' },
   { path: '/indique-e-ganhe', priority: 0.4, changeFrequency: 'monthly' },
   { path: '/politica-de-privacidade', priority: 0.2, changeFrequency: 'monthly' },
+  { path: '/trocas-e-devolucoes', priority: 0.2, changeFrequency: 'monthly' },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
