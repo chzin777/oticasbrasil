@@ -105,11 +105,11 @@ const InstallmentRulesFields: React.FC<{
 export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSave }) => {
   const toast = useToast();
   const source = useMemo(
-    () => ({ payment: settings.payment, delivery: settings.delivery, policies: settings.policies }),
-    [settings.payment, settings.delivery, settings.policies],
+    () => ({ payment: settings.payment, delivery: settings.delivery, policies: settings.policies, protection: settings.protection }),
+    [settings.payment, settings.delivery, settings.policies, settings.protection],
   );
   const { draft, setDraft, dirty } = useDraft(source);
-  const { payment, delivery, policies } = draft;
+  const { payment, delivery, policies, protection } = draft;
 
   const save = () => {
     if (!payment.pix.enabled && !payment.card.enabled && !payment.boleto.enabled) {
@@ -120,7 +120,7 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
       toast.error('Nenhuma forma de entrega ativa', 'Mantenha pelo menos uma forma de entrega.');
       return;
     }
-    void onSave({ ...settings, payment, delivery, policies }, 'Checkout atualizado');
+    void onSave({ ...settings, payment, delivery, policies, protection }, 'Checkout atualizado');
   };
 
   return (
@@ -208,6 +208,52 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
               checked={policies.exchangeFree}
               onChange={(exchangeFree) => setDraft({ ...draft, policies: { ...policies, exchangeFree } })}
             />
+          )}
+        </div>
+      </Card>
+      <Card title="Proteção contra quebra" subtitle="Opcional no checkout: o cliente paga um valor a mais e a loja conserta ou troca o óculos se quebrar.">
+        <div className="space-y-3">
+          <Toggle
+            label="Oferecer proteção contra quebra"
+            description="Aparece no resumo do pedido como uma opção para marcar. Fica registrada no pedido, com o prazo."
+            checked={protection.enabled}
+            onChange={(enabled) => setDraft({ ...draft, protection: { ...protection, enabled } })}
+          />
+          {protection.enabled && (
+            <div className="space-y-4 pl-1">
+              <div className="grid max-w-md gap-4 sm:grid-cols-2">
+                <Field label="Preço (% dos produtos)" hint="Ex.: 10% de um óculos de R$ 500 = R$ 50.">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    step={0.5}
+                    className={inputCls}
+                    value={protection.percent}
+                    onChange={(e) => setDraft({ ...draft, protection: { ...protection, percent: Number(e.target.value) } })}
+                  />
+                </Field>
+                <Field label="Validade (meses)" hint="De 1 a 36 meses após a compra.">
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    className={inputCls}
+                    value={protection.months}
+                    onChange={(e) => setDraft({ ...draft, protection: { ...protection, months: Math.round(Number(e.target.value) || 0) } })}
+                  />
+                </Field>
+              </div>
+              <Field label="O que a proteção cobre" hint="Aparece para o cliente no checkout e fica no comprovante.">
+                <textarea
+                  rows={3}
+                  maxLength={400}
+                  className={inputCls}
+                  value={protection.description}
+                  onChange={(e) => setDraft({ ...draft, protection: { ...protection, description: e.target.value } })}
+                />
+              </Field>
+            </div>
           )}
         </div>
       </Card>

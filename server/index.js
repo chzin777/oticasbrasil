@@ -11,7 +11,7 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
-import { loadSettings, maxInstallmentsFor } from './settings.js';
+import { loadSettings, maxInstallmentsFor, protectionCostFor } from './settings.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
@@ -326,7 +326,7 @@ const enqueueOrder = async (queryable, orderId) => {
   const { rows } = await queryable.query(
     `SELECT o.id, o.customer_id, o.status, o.payment_status, o.payment_method, o.delivery_method,
             o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.tracking_code, o.created_at, o.updated_at,
-            o.shipping_service, o.shipping_cost, o.installments,
+            o.shipping_service, o.shipping_cost, o.installments, o.protection_cost, o.protection_months,
             c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf,
             c.address AS customer_address, c.updated_at AS customer_updated_at,
             COALESCE(json_agg(json_build_object(
@@ -365,6 +365,8 @@ const enqueueOrder = async (queryable, orderId) => {
       // Usados no aviso de nova venda para a equipe (CRM)
       shippingService: order.shipping_service,
       shippingCost: Number(order.shipping_cost || 0),
+      protectionCost: Number(order.protection_cost || 0),
+      protectionMonths: order.protection_months ?? null,
       installments: Number(order.installments || 1),
       createdAt: order.created_at,
       updatedAt: order.updated_at,
@@ -1908,7 +1910,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       }
     }
     const shippingCost = shipping ? shipping.price : 0;
-    const total = Math.max(0, Math.round((subtotal - discount + shippingCost) * 100) / 100);
+    // Proteção contra quebra (opcional): % do valor dos produtos; o desconto do Pix não vale nela
+    const protectionCost = req.body?.protection === true ? protectionCostFor(subtotal, settings.protection) : 0;
+    const total = Math.max(0, Math.round((subtotal - discount + shippingCost + protectionCost) * 100) / 100);
 
     // Parcelas: o servidor confere contra as regras do painel (máximo, parcela mínima e valor mínimo do pedido)
     const installmentRules = paymentMethod === 'pix' ? null : settings.payment[paymentMethod];
@@ -1958,8 +1962,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     const { rows } = await client.query(
       `INSERT INTO orders
         (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping,
-         shipping_service, shipping_cost, shipping_days)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17)
+         shipping_service, shipping_cost, shipping_days, protection_cost, protection_months)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17, $18, $19)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
       [
         randomUUID(),
@@ -1980,6 +1984,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         shipping ? shipping.service : null,
         shippingCost,
         shipping ? shipping.days : null,
+        protectionCost,
+        protectionCost > 0 ? settings.protection.months : null,
       ],
     );
     const order = rows[0];
@@ -2148,7 +2154,7 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method, o.address, o.coupon_code,
               o.subtotal, o.discount, o.total, o.installments, o.created_at, o.asaas_payment_id, o.canceled_at, o.paid_at,
-              o.shipping_service, o.shipping_cost,
+              o.shipping_service, o.shipping_cost, o.protection_cost, o.protection_months,
               c.name AS customer_name, c.email AS customer_email, c.cpf AS customer_cpf,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
@@ -2189,6 +2195,8 @@ app.get('/api/orders/:id/receipt', requireCustomer, async (req, res, next) => {
         discount: Number(order.discount),
         shippingCost: Number(order.shipping_cost || 0),
         shippingService: order.shipping_service || null,
+        protectionCost: Number(order.protection_cost || 0),
+        protectionMonths: order.protection_months ?? null,
         total: Number(order.total),
         installments: order.installments,
         createdAt: order.created_at,
@@ -2216,7 +2224,7 @@ app.get('/api/orders', requireCustomer, async (req, res, next) => {
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
               o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
               o.installments, o.payment_url, o.coupon_code, o.canceled_at, o.checked_at,
-              o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping,
+              o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping, o.protection_cost, o.protection_months,
               COALESCE(json_agg(json_build_object(
                 'productId', i.product_id,
                 'product', i.product_snapshot,

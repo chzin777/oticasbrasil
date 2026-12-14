@@ -12,6 +12,18 @@ export const maxInstallmentsFor = (total: number, rules: InstallmentRules) => {
   return Math.max(1, Math.min(rules.maxInstallments, Math.floor(total / rules.minInstallmentValue)));
 };
 
+export interface ProtectionSettings {
+  enabled: boolean;
+  percent: number;
+  months: number;
+  description: string;
+}
+
+/* Preço da proteção contra quebra: % do valor dos produtos, sem descontos (espelha protectionCostFor em server/settings.js) */
+export const protectionCostFor = (subtotal: number, protection: ProtectionSettings) => (
+  protection.enabled && subtotal > 0 ? Math.round(subtotal * protection.percent) / 100 : 0
+);
+
 export interface StoreSettings {
   store: {
     name: string;
@@ -41,6 +53,7 @@ export interface StoreSettings {
     services: { pac: boolean; sedex: boolean; sedex12: boolean; sedex10: boolean };
   };
   policies: { exchangeDays: number; exchangeFree: boolean };
+  protection: ProtectionSettings;
   maintenance: { enabled: boolean; message: string };
   seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
   faq: { enabled: boolean; items: { question: string; answer: string }[] };
@@ -75,6 +88,12 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     services: { pac: true, sedex: true, sedex12: true, sedex10: true },
   },
   policies: { exchangeDays: 7, exchangeFree: true },
+  protection: {
+    enabled: false,
+    percent: 10,
+    months: 12,
+    description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
+  },
   maintenance: {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',

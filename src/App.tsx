@@ -38,7 +38,7 @@ import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { ADD_TO_BAG_EVENT } from './components/ProductCard';
 import { SpecialistChat } from './components/SpecialistChat';
-import { maxInstallmentsFor, useStoreSettings } from './lib/storeSettings';
+import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from './lib/storeSettings';
 import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
 import type { PaymentInfo } from './components/PaymentInstructions';
 import { readJsonResponse } from './lib/utils';
@@ -222,6 +222,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [prescription, setPrescription] = useState<PrescriptionData>(INITIAL_PRESCRIPTION);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [installments, setInstallments] = useState(1);
+  const [protection, setProtection] = useState(false);
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD);
   const [items, setItems] = useState<OrderItem[]>([]);
@@ -617,9 +618,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (settings.payment.pix.discountPercent / 100) : 0;
   // Frete dos Correios depois dos descontos (o desconto do Pix não vale no frete)
   const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
-  const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount + shippingCost;
+  // Proteção contra quebra (opcional): % dos produtos, sem desconto do Pix
+  const protectionCost = protection ? protectionCostFor(subtotal, settings.protection) : 0;
+  const totalAmount = baseSubtotalAfterDiscounts - pixDiscountAmount + shippingCost + protectionCost;
   // Parcelas válidas para a forma e o valor atuais (o servidor confere de novo)
-  const allowedInstallments = paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost, settings.payment[paymentMethod]);
+  const allowedInstallments = paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost + protectionCost, settings.payment[paymentMethod]);
   const chosenInstallments = Math.min(Math.max(1, installments), allowedInstallments);
 
   // Handlers
@@ -673,7 +676,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       const fingerprint = JSON.stringify([
         items.map((item) => [item.id, item.quantity, item.lensType]),
         deliveryMethod, deliveryMethod === 'boutique' ? pickupStoreId : address.cep,
-        paymentMethod, chosenInstallments, appliedCoupon,
+        paymentMethod, chosenInstallments, appliedCoupon, protectionCost > 0,
       ]);
       const attempt = checkoutAttempt?.fingerprint === fingerprint ? checkoutAttempt : { key: newAttemptKey(), fingerprint };
       if (attempt !== checkoutAttempt) {
@@ -701,6 +704,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           pickupStoreId: deliveryMethod === 'boutique' ? pickupStoreId : null,
           paymentMethod,
           installments: chosenInstallments,
+          protection: protectionCost > 0,
           idempotencyKey: attempt.key,
           savedCardId: paymentMethod === 'card' && cardData.savedCardId ? cardData.savedCardId : undefined,
           saveCard: paymentMethod === 'card' && !cardData.savedCardId && cardData.saveCard,
@@ -1108,6 +1112,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               policyDiscount={policyDiscount}
               shipping={shipping}
               onChangeShipping={setShipping}
+              protection={protection}
+              onToggleProtection={setProtection}
               onCheckout={handleCheckout}
               isSubmitting={isSubmitting}
               account={account}

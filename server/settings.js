@@ -28,6 +28,13 @@ export const defaultSettings = {
     handlingDays: 1,
     services: { pac: true, sedex: true, sedex12: true, sedex10: true },
   },
+  /* Proteção contra quebra vendida no checkout: preço = % dos produtos, vale pelos meses informados */
+  protection: {
+    enabled: false,
+    percent: 10,
+    months: 12,
+    description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
+  },
   /* Troca exibida perto do botão de compra; 0 dias = não exibe */
   policies: {
     exchangeDays: 7,
@@ -85,6 +92,7 @@ export const normalizeSettings = (input) => {
   const policies = object(source.policies);
   const seasonal = object(source.seasonal);
   const faq = object(source.faq);
+  const protection = object(source.protection);
   const base = defaultSettings;
 
   const settings = {
@@ -138,6 +146,12 @@ export const normalizeSettings = (input) => {
       exchangeDays: Math.round(number(policies.exchangeDays, base.policies.exchangeDays, 0, 90)),
       exchangeFree: flag(policies.exchangeFree, base.policies.exchangeFree),
     },
+    protection: {
+      enabled: flag(protection.enabled, base.protection.enabled),
+      percent: Math.round(number(protection.percent, base.protection.percent, 1, 50) * 100) / 100,
+      months: Math.round(number(protection.months, base.protection.months, 1, 36)),
+      description: text(protection.description, base.protection.description, 400) || base.protection.description,
+    },
     maintenance: {
       enabled: flag(maintenance.enabled, base.maintenance.enabled),
       message: text(maintenance.message, base.maintenance.message, 240) || base.maintenance.message,
@@ -166,6 +180,11 @@ export const maxInstallmentsFor = (total, rules) => {
   if (!rules || !Number.isFinite(total) || total <= 0 || total < rules.minOrderValue) return 1;
   return Math.max(1, Math.min(rules.maxInstallments, Math.floor(total / rules.minInstallmentValue)));
 };
+
+/* Preço da proteção contra quebra: % do valor dos produtos (sem descontos). Espelhada em src/lib/storeSettings.ts */
+export const protectionCostFor = (subtotal, protection) => (
+  protection?.enabled && subtotal > 0 ? Math.round(subtotal * protection.percent) / 100 : 0
+);
 
 export const loadSettings = async (pool) => {
   const { rows } = await pool.query('SELECT data FROM store_settings WHERE id = 1');

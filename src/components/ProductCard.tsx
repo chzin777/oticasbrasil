@@ -2,6 +2,7 @@ import React from 'react';
 import { CardPromoLines } from './ProductPromotions';
 import { EyewearProduct } from '../types';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
+import { useSalesBadge } from '../lib/salesStats';
 import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
@@ -78,6 +79,14 @@ const addToBag = (product: EyewearProduct) => {
   window.dispatchEvent(new CustomEvent<EyewearProduct>(ADD_TO_BAG_EVENT, { detail: product }));
 };
 
+/* Selo "Mais vendido" (top 10 do último mês, todas as cores do modelo somadas) */
+const BestSellerBadge: React.FC<{ product: EyewearProduct }> = ({ product }) => {
+  const { bestSeller } = useSalesBadge(product);
+  return bestSeller
+    ? <span className="self-start rounded-md bg-[#F7915E] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">Mais vendido</span>
+    : null;
+};
+
 /* Selo "+5% OFF PIX" acima do nome */
 const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
   percent > 0
@@ -144,7 +153,10 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <PixBadge percent={parts.pixDiscountPercent} />
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
+          <BestSellerBadge product={product} />
+          <PixBadge percent={parts.pixDiscountPercent} />
+        </div>
         {product.badge && (
           <span className="self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
         )}
@@ -186,7 +198,10 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
         {showListActions && <CompareButton productId={product.id} className="absolute bottom-2 right-2" />}
       </div>
       <div className="px-5 pb-5 pt-3 flex flex-col flex-1 gap-2">
-        <PixBadge percent={props.pixDiscountPercent} />
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
+          <BestSellerBadge product={product} />
+          <PixBadge percent={props.pixDiscountPercent} />
+        </div>
         {product.badge && (
           <span className="self-start bg-[#061748] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full">
             {product.badge}

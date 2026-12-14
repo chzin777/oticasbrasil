@@ -3,7 +3,7 @@ import { EMPTY_SHIPPING, type ShippingState } from './ShippingOptions';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
-import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
+import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
 
 const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
@@ -20,6 +20,9 @@ interface OrderSummaryProps {
   shippingState?: string | null;
   /** Frete dos Correios escolhido (sem valor configurado, aparece "Grátis" como antes) */
   shipping?: ShippingState;
+  /** Proteção contra quebra (opcional, configurada no painel) */
+  protection?: boolean;
+  onToggleProtection?: (next: boolean) => void;
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenLensCustomizer?: (item: OrderItem) => void;
@@ -37,6 +40,8 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   policyDiscount = 0,
   shippingState = null,
   shipping = EMPTY_SHIPPING,
+  protection = false,
+  onToggleProtection,
   onCheckout,
   isSubmitting,
   canCheckout = true,
@@ -54,13 +59,16 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const kitDiscount = Math.min(Math.max(0, subtotal - policyDiscount), kitPromo.discount);
   const totalAutomaticDiscount = couponDiscount + policyDiscount + kitDiscount;
   const baseSubtotalAfterDiscounts = Math.max(0, subtotal - totalAutomaticDiscount);
-  const { payment } = useStoreSettings();
+  const { payment, protection: protectionSettings } = useStoreSettings();
   const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
-  const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost, payment.card);
+  // Proteção contra quebra: preço em % dos produtos (o desconto do Pix não vale nela)
+  const protectionPrice = protectionCostFor(subtotal, protectionSettings);
+  const protectionCost = protection ? protectionPrice : 0;
+  const installmentsMax = maxInstallmentsFor(baseSubtotalAfterDiscounts + shippingCost + protectionCost, payment.card);
 
   const pixDiscount = paymentMethod === 'pix' ? baseSubtotalAfterDiscounts * (payment.pix.discountPercent / 100) : 0;
-  const finalTotal = baseSubtotalAfterDiscounts - pixDiscount + shippingCost;
-  const totalRegular = baseSubtotalAfterDiscounts + shippingCost;
+  const finalTotal = baseSubtotalAfterDiscounts - pixDiscount + shippingCost + protectionCost;
+  const totalRegular = baseSubtotalAfterDiscounts + shippingCost + protectionCost;
   const totalSavings = Math.min(subtotal, totalAutomaticDiscount) + pixDiscount;
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
@@ -251,7 +259,38 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               <span>- R$ {pixDiscount.toFixed(2).replace('.', ',')}</span>
             </div>
           )}
+          {protectionCost > 0 && (
+            <div className="flex justify-between items-center">
+              <span className="flex items-center gap-1 text-[#45464f]">
+                <span className="material-symbols-outlined text-[16px] text-[#4156b8]">verified_user</span>
+                Proteção contra quebra
+              </span>
+              <span className="font-semibold text-[#191c1e]">{formatBRL(protectionCost)}</span>
+            </div>
+          )}
         </div>
+
+        {/* Proteção contra quebra: opcional, como a garantia estendida dos marketplaces */}
+        {protectionPrice > 0 && onToggleProtection && (
+          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3.5 transition-colors ${protection ? 'border-[#4156b8] bg-[#eef1fb]' : 'border-[#e0e3e5] bg-white hover:border-[#4156b8]/50'}`}>
+            <input
+              type="checkbox"
+              checked={protection}
+              onChange={(event) => onToggleProtection(event.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#4156b8]"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                <span className="flex items-center gap-1.5 text-sm font-bold text-[#061748]">
+                  <span className="material-symbols-outlined text-[18px] text-[#4156b8]">verified_user</span>
+                  Proteção contra quebra · {protectionSettings.months} meses
+                </span>
+                <span className="text-sm font-extrabold text-[#061748] whitespace-nowrap">+ {formatBRL(protectionPrice)}</span>
+              </span>
+              <span className="mt-1 block break-words text-xs leading-relaxed text-[#45464f]">{protectionSettings.description}</span>
+            </span>
+          </label>
+        )}
 
         {/* Prominent Totals */}
         <div className="bg-[#f2f4f6] p-4 rounded-xl flex flex-col border border-[#e0e3e5]">

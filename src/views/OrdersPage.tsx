@@ -265,7 +265,8 @@ const OrderDetail: React.FC<{
   const discount = Number(order.discount || 0);
   const total = Number(order.total);
   const shippingCost = Number(order.shipping_cost || 0);
-  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost - total) * 100) / 100);
+  const protectionCost = Number(order.protection_cost || 0);
+  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost + protectionCost - total) * 100) / 100);
   const shippingName = SHIPPING_NAMES[order.shipping_service || ''] || '';
 
   return (
@@ -401,6 +402,12 @@ const OrderDetail: React.FC<{
                 <div className="flex justify-between gap-3">
                   <dt className="text-[#4b5563]">Frete{shippingName ? ` ${shippingName}` : ''}</dt>
                   <dd className={shippingCost > 0 ? 'text-[#191c1e]' : 'text-emerald-700'}>{shippingCost > 0 ? money(shippingCost) : 'Grátis'}</dd>
+                </div>
+              )}
+              {protectionCost > 0 && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-[#4b5563]">Proteção contra quebra{order.protection_months ? ` (${order.protection_months} meses)` : ''}</dt>
+                  <dd className="text-[#191c1e]">{money(protectionCost)}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-3 border-t border-[#eceef0] pt-3 mt-1 text-base font-bold">

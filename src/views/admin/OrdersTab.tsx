@@ -20,6 +20,8 @@ interface OrderRecord {
   free_shipping?: boolean;
   shipping_service?: string | null;
   shipping_cost?: string | number;
+  protection_cost?: string | number;
+  protection_months?: number | null;
   tracking_code: string | null;
   label_id?: string | null;
   label_error?: string | null;
@@ -361,8 +363,9 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
   const subtotal = Number(order.subtotal);
   const discount = Number(order.discount || 0);
   const shippingCost = Number(order.shipping_cost || 0);
+  const protectionCost = Number(order.protection_cost || 0);
   const total = Number(order.total);
-  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost - total) * 100) / 100);
+  const pixDiscount = Math.max(0, Math.round((subtotal - discount + shippingCost + protectionCost - total) * 100) / 100);
   const phone = (order.phone || '').replace(/\D/g, '');
   const method = METHOD[order.payment_method] || { label: order.payment_method, icon: 'payments' };
   const payment = PAYMENT[order.payment_status] || { label: order.payment_status, tone: 'text-slate-600' };
@@ -599,6 +602,12 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                 <div className="flex justify-between">
                   <dt className="text-[#4a5671]">Frete{order.shipping_service ? ` ${SHIPPING_NAMES[order.shipping_service] || order.shipping_service}` : ''}</dt>
                   <dd className={`tabular-nums ${shippingCost > 0 ? 'text-[#0b1736]' : 'text-emerald-700'}`}>{shippingCost > 0 ? currency(shippingCost) : 'Grátis'}</dd>
+                </div>
+              )}
+              {protectionCost > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-[#4a5671]">Proteção contra quebra{order.protection_months ? ` (${order.protection_months} meses)` : ''}</dt>
+                  <dd className="tabular-nums text-[#0b1736]">{currency(protectionCost)}</dd>
                 </div>
               )}
               <div className="flex justify-between pt-1.5 text-base font-black"><dt className="text-[#0b1736]">Total</dt><dd className="tabular-nums text-[#0b1736]">{currency(total)}</dd></div>

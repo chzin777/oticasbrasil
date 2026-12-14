@@ -611,7 +611,7 @@ export const registerEngagement = (app, deps) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
               o.subtotal::float AS subtotal, o.discount::float AS discount, o.total::float AS total,
-              o.shipping_cost::float AS shipping_cost, o.free_shipping, o.installments, o.shipping_days, o.checked_at,
+              o.shipping_cost::float AS shipping_cost, o.protection_cost::float AS protection_cost, o.protection_months, o.free_shipping, o.installments, o.shipping_days, o.checked_at,
               COALESCE(json_agg(json_build_object(
                 'name', i.product_snapshot->>'name',
                 'image', i.product_snapshot->>'image',
@@ -652,6 +652,7 @@ export const registerEngagement = (app, deps) => {
         { label: 'Produtos', value: money(order.subtotal) },
         ...(order.discount > 0 ? [{ label: 'Descontos', value: `- ${money(order.discount)}`, accent: true }] : []),
         { label: pickup ? 'Retirada' : 'Frete', value: shippingValue, accent: shippingValue.includes('rátis') },
+        ...(order.protection_cost > 0 ? [{ label: `Proteção contra quebra (${order.protection_months} meses)`, value: money(order.protection_cost) }] : []),
         { label: 'Total', value: money(order.total), strong: true },
       ]);
       const details = `${itemsTable(order.items || [])}${totals}${infoBlock(pickup ? 'Retirada' : 'Entrega', deliveryHtml)}${infoBlock('Pagamento', paymentLabel)}`;

@@ -8,7 +8,7 @@ import { StepDelivery } from '../components/StepDelivery';
 import { CardFormData, SavedCard, StepPayment } from '../components/StepPayment';
 import { usePickupStores } from '../components/StoreAvailability';
 import { OrderSummary } from '../components/OrderSummary';
-import { maxInstallmentsFor, useStoreSettings } from '../lib/storeSettings';
+import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { formatCpf, formatPhone, isCustomerComplete, isValidCpf } from '../lib/utils';
 import {
   CustomerData,
@@ -66,6 +66,9 @@ interface CheckoutPageProps {
   /** Frete dos Correios escolhido na entrega */
   shipping: ShippingState;
   onChangeShipping: (next: ShippingState) => void;
+  /** Proteção contra quebra marcada no resumo */
+  protection: boolean;
+  onToggleProtection: (next: boolean) => void;
   onCheckout: () => void;
   isSubmitting: boolean;
   onOpenCepModal: () => void;
@@ -101,6 +104,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   policyDiscount,
   shipping,
   onChangeShipping,
+  protection,
+  onToggleProtection,
   onCheckout,
   isSubmitting,
   onOpenCepModal,
@@ -115,7 +120,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   // Celular: resumo do pedido começa recolhido numa linha no topo (como ML/Shopee)
   const [summaryOpen, setSummaryOpen] = useState(false);
   const toast = useToast();
-  const { payment } = useStoreSettings();
+  const { payment, protection: protectionSettings } = useStoreSettings();
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const shippingState = deliveryMethod === 'sedex' ? address.state || null : null;
@@ -126,7 +131,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const pixDiscountAmount = paymentMethod === 'pix' ? baseSubtotalAfterCoupon * (payment.pix.discountPercent / 100) : 0;
   // Frete entra depois dos descontos (o desconto do Pix não vale no frete)
   const shippingCost = deliveryMethod === 'sedex' ? shipping.option?.price ?? 0 : 0;
-  const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount + shippingCost;
+  const protectionCost = protection ? protectionCostFor(subtotal, protectionSettings) : 0;
+  const totalAmount = baseSubtotalAfterCoupon - pixDiscountAmount + shippingCost + protectionCost;
 
   // Como no ML/Shopee: logado com dados completos começa direto na entrega.
   // Decide pelos dados salvos na conta (o formulário é preenchido logo depois), uma vez ao abrir
@@ -170,7 +176,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const pickupStores = usePickupStores();
   const pickupStore = pickupStores?.find((store) => store.id === pickupStoreId);
   const selectedSavedCard = savedCards.find((card) => card.id === cardData.savedCardId);
-  const chosenInstallments = Math.min(Math.max(1, installments), paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterCoupon + shippingCost, payment[paymentMethod]));
+  const chosenInstallments = Math.min(Math.max(1, installments), paymentMethod === 'pix' ? 1 : maxInstallmentsFor(baseSubtotalAfterCoupon + shippingCost + protectionCost, payment[paymentMethod]));
   const paymentSummary = paymentMethod === 'pix'
     ? 'Pix'
     : paymentMethod === 'card'
@@ -422,7 +428,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 billingAddress={deliveryMethod === 'sedex' ? { cep: address.cep, number: address.number } : { cep: '', number: '' }}
                 pixDiscountAmount={pixDiscountAmount}
                 totalWithPix={totalAmount}
-                totalRegular={baseSubtotalAfterCoupon + shippingCost}
+                totalRegular={baseSubtotalAfterCoupon + shippingCost + protectionCost}
               />
             )}
 
@@ -510,6 +516,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               policyDiscount={policyDiscount}
               shippingState={shippingState}
               shipping={shipping}
+              protection={protection}
+              onToggleProtection={onToggleProtection}
               onCheckout={finishOrder}
               isSubmitting={isSubmitting}
               onOpenLensCustomizer={onOpenLensCustomizer}

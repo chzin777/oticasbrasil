@@ -19,6 +19,7 @@ import { StockAlertForm } from '../components/StockAlertForm';
 import { StoreAvailability } from '../components/StoreAvailability';
 import { CompareButton, CompareToggle } from '../components/CompareContext';
 import { ProductMiniShelf, ProductQuestions, useProductDiscovery } from '../components/ProductExtras';
+import { MONTH_SOLD_MIN, useBoughtTogether, useSalesBadge } from '../lib/salesStats';
 
 interface ProductPageProps {
   product: EyewearProduct;
@@ -154,6 +155,23 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   // Variações: outros códigos do VM7 do mesmo modelo; cada um mantém o próprio código no pedido/NF
   const { products: catalogForVariants } = useCatalogProducts();
   const variants = useMemo(() => variantsOf(product, catalogForVariants), [product, catalogForVariants]);
+  // Selos de vendas do último mês e "quem comprou também comprou" (todas as cores/tamanhos do modelo)
+  const { monthSold, bestSeller } = useSalesBadge(product);
+  const boughtTogetherIds = useBoughtTogether(variants.map((variant) => variant.id));
+  const boughtTogetherProducts = useMemo(() => {
+    const variantIds = new Set(variants.map((variant) => variant.id));
+    const seen = new Set<string>();
+    return boughtTogetherIds
+      .map((id) => activeById.get(id))
+      .filter((p): p is EyewearProduct => {
+        if (!p || variantIds.has(p.id)) return false;
+        const group = variantKeyOf(p) ?? p.id;
+        if (seen.has(group)) return false;
+        seen.add(group);
+        return true;
+      })
+      .slice(0, 12);
+  }, [boughtTogetherIds, activeById, variants]);
   const hasVariants = variants.length > 1;
   const currentColor = variantColorOf(product);
   const currentSize = variantSizeOf(product);
@@ -535,7 +553,16 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </section>
             )}
 
-            {/* Quem viu este também viu / Vistos recentemente */}
+            {/* Quem comprou também comprou (pedidos pagos) / Quem viu este também viu / Vistos recentemente */}
+            <ProductMiniShelf
+              title="Quem comprou também comprou"
+              icon="shopping_bag"
+              products={boughtTogetherProducts}
+              pixDiscountPercent={pixDiscountPercent}
+              onSelectProduct={onSelectProduct}
+              onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+              style={{ order: sectionOrder('similar') }}
+            />
             <ProductMiniShelf
               title="Quem viu este também viu"
               icon="group"
@@ -604,6 +631,19 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <h1 className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">
                 {product.name}
               </h1>
+              {(bestSeller || monthSold >= MONTH_SOLD_MIN) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {bestSeller && (
+                    <span className="rounded-md bg-[#F7915E] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">Mais vendido</span>
+                  )}
+                  {monthSold >= MONTH_SOLD_MIN && (
+                    <span className="flex items-center gap-1 text-xs font-semibold text-[#45464f]">
+                      <span className="material-symbols-outlined text-[16px] text-[#F7915E]">local_fire_department</span>
+                      {monthSold} vendidos no último mês
+                    </span>
+                  )}
+                </div>
+              )}
               {reviewData.summary.count > 0 && (
                 <a href="#avaliacoes" className="flex items-center gap-1.5 mt-1 w-fit hover:underline">
                   <ReviewStars value={reviewData.summary.average} size={15} />

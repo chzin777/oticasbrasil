@@ -385,6 +385,49 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
+  /* Vendas pagas dos últimos 30 dias por produto: selos "Mais vendido" e "X vendidos no último mês" */
+  app.get('/api/store/sales-stats', async (_req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT oi.product_id, SUM(oi.quantity)::int AS sold
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         WHERE o.paid_at IS NOT NULL AND o.status <> 'canceled' AND o.paid_at > NOW() - INTERVAL '30 days'
+         GROUP BY oi.product_id
+         ORDER BY sold DESC
+         LIMIT 300`,
+      );
+      res.set('Cache-Control', 'public, max-age=600');
+      res.json({ products: rows.map((row) => ({ id: row.product_id, sold: row.sold })) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* "Quem comprou também comprou": outros produtos dos mesmos pedidos pagos (ids = este produto e suas variações) */
+  app.get('/api/store/bought-together', async (req, res, next) => {
+    try {
+      const ids = String(req.query.ids || '').split(',').map((id) => id.trim().slice(0, 120)).filter(Boolean).slice(0, 40);
+      if (!ids.length) return res.json({ productIds: [] });
+      const { rows } = await pool.query(
+        `SELECT other.product_id, COUNT(DISTINCT other.order_id)::int AS orders
+         FROM order_items mine
+         JOIN orders o ON o.id = mine.order_id AND o.paid_at IS NOT NULL AND o.status <> 'canceled'
+           AND o.created_at > NOW() - INTERVAL '365 days'
+         JOIN order_items other ON other.order_id = mine.order_id AND NOT (other.product_id = ANY($1::text[]))
+         WHERE mine.product_id = ANY($1::text[])
+         GROUP BY other.product_id
+         ORDER BY orders DESC
+         LIMIT 12`,
+        [ids],
+      );
+      res.set('Cache-Control', 'public, max-age=600');
+      res.json({ productIds: rows.map((row) => row.product_id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   /* Cancelamento pelo cliente: até a preparação (antes de sair para entrega ou ficar pronto para retirada).
      Estorno automático no cartão e no Pix. */
   const CANCELABLE = ['awaiting_payment', 'payment_confirmed', 'processing'];

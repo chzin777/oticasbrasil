@@ -24,6 +24,8 @@ interface Receipt {
   discount: number;
   shippingCost?: number;
   shippingService?: string | null;
+  protectionCost?: number;
+  protectionMonths?: number | null;
   total: number;
   installments: number;
   createdAt: string;
@@ -208,6 +210,9 @@ export const ReceiptPage: React.FC = () => {
           )}
           {(receipt.shippingCost ?? 0) > 0 && (
             <Row label={`Frete${receipt.shippingService ? ` ${({ pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' } as Record<string, string>)[receipt.shippingService] || ''}` : ''}`} value={brl(receipt.shippingCost ?? 0)} />
+          )}
+          {(receipt.protectionCost ?? 0) > 0 && (
+            <Row label={`Proteção contra quebra${receipt.protectionMonths ? ` (${receipt.protectionMonths} meses)` : ''}`} value={brl(receipt.protectionCost ?? 0)} />
           )}
           <div className="mt-1 border-t border-[#e6e8ee] pt-1">
             <Row label="Total" value={brl(receipt.total)} strong />

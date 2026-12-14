@@ -489,3 +489,7 @@ CREATE TABLE IF NOT EXISTS product_barcodes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS product_barcodes_product_idx ON product_barcodes (product_id);
+
+-- Proteção contra quebra comprada no checkout (valor cobrado e validade em meses; 0 = sem proteção)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS protection_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS protection_months INTEGER;

@@ -37,6 +37,8 @@ export interface CustomerOrder {
   shipping_service?: string | null;
   shipping_cost?: string | number;
   shipping_days?: number | null;
+  protection_cost?: string | number;
+  protection_months?: number | null;
   free_shipping?: boolean;
   items: OrderLine[];
 }
