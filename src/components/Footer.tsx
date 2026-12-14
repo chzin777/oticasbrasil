@@ -12,7 +12,6 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({
   onOpenCatalog,
   onOpenStores,
-  onOpenLensGuide,
   onOpenFaq
 }) => {
   const navigate = useNavigate();
@@ -134,24 +133,6 @@ export const Footer: React.FC<FooterProps> = ({
                 <li>
                   <button
                     type="button"
-                    onClick={onOpenLensGuide}
-                    className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
-                  >
-                    Enviar Receita
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenLensGuide}
-                    className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
-                  >
-                    Guia de Medidas
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     onClick={onOpenStores}
                     className="hover:text-white hover:translate-x-1 transition-all text-left cursor-pointer"
                   >
@@ -182,11 +163,6 @@ export const Footer: React.FC<FooterProps> = ({
                   </Link>
                 </li>
                 <li>
-                  <Link href="/descubra-seu-oculos" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
-                    Descubra seu óculos
-                  </Link>
-                </li>
-                <li>
                   <Link href="/politica-de-privacidade" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Política de Privacidade
                   </Link>
@@ -209,7 +185,7 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Bottom Bar */}
         <div className="mt-16 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-[#5a6d9e] text-xs">
-          <span>© Copyright 2022 - UNILENTES INDUSTRIAL COMERCIAL DE LENTES LTDA</span>
+          <span>© Copyright 2026 - UNILENTES INDUSTRIAL COMERCIAL DE LENTES LTDA</span>
 
           <div className="flex items-center gap-6">
             <span className="font-mono text-[10px] opacity-60">CNPJ 01.536.747/0001-21</span>
