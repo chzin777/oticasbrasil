@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useNavigate } from '../lib/navigation';
+import { useStoreSettings } from '../lib/storeSettings';
 
 interface FooterProps {
   onOpenCatalog?: (category: 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau') => void;
@@ -27,6 +28,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenFaq
 }) => {
   const navigate = useNavigate();
+  const referralEnabled = useStoreSettings().referral?.enabled === true;
 
   return (
     <footer className="w-full bg-[#061748] text-white mt-auto border-t border-white/5">
@@ -61,6 +63,7 @@ export const Footer: React.FC<FooterProps> = ({
             { title: 'Ajuda', links: [
               { label: 'Nossas Lojas', onClick: onOpenStores },
               { label: 'FAQ', onClick: onOpenFaq },
+              ...(referralEnabled ? [{ label: 'Indique e ganhe', onClick: () => navigate('/indique-e-ganhe') }] : []),
             ] },
             { title: 'Institucional', links: [
               { label: 'Quem Somos', onClick: () => navigate('/quem-somos') },
@@ -229,6 +232,13 @@ export const Footer: React.FC<FooterProps> = ({
                     FAQ
                   </button>
                 </li>
+                {referralEnabled && (
+                  <li>
+                    <Link href="/indique-e-ganhe" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
+                      Indique e ganhe
+                    </Link>
+                  </li>
+                )}
               </ul>
             </div>
 

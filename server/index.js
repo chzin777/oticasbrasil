@@ -12,6 +12,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor, protectionCostFor } from './settings.js';
+import { evaluateReferralCoupon, grantReferralRewards, referralInvite, referralSummary } from './referrals.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
@@ -445,10 +446,14 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
       return jsonError(res, 400, 'Informe um cupom válido.');
     }
     const couponState = await loadStoreState();
-    const result = evaluateCoupon(couponState, code, subtotal);
-    if (result.error) return jsonError(res, 400, result.error);
     const session = await getSession(req).catch(() => null);
-    const limitError = await couponLimitError(pool, couponState, code, session?.role === 'customer' ? session.id : null);
+    const customerId = session?.role === 'customer' ? session.id : null;
+    // Cupons do painel primeiro; senão, código de indicação ou crédito do Indique e ganhe
+    const result = couponState?.coupons?.[code]
+      ? evaluateCoupon(couponState, code, subtotal)
+      : (await evaluateReferralCoupon(pool, await loadSettings(pool), code, subtotal, customerId)) ?? evaluateCoupon(couponState, code, subtotal);
+    if (result.error) return jsonError(res, 400, result.error);
+    const limitError = couponState?.coupons?.[code] ? await couponLimitError(pool, couponState, code, customerId) : null;
     if (limitError) return jsonError(res, 400, limitError);
     res.json({ code, desc: String(result.coupon.desc || ''), discount: Math.round(result.discount * 100) / 100 });
   } catch (error) {
@@ -1885,7 +1890,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
 
     const normalizedCode = normalizeCouponCode(couponCode);
     if (normalizedCode) {
-      const result = evaluateCoupon(state, normalizedCode, subtotal);
+      const result = state?.coupons?.[normalizedCode]
+        ? evaluateCoupon(state, normalizedCode, subtotal)
+        : (await evaluateReferralCoupon(pool, settings, normalizedCode, subtotal, req.session.id)) ?? evaluateCoupon(state, normalizedCode, subtotal);
       if (result.error) {
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${result.error}`);
       }
@@ -1953,7 +1960,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
 
     await client.query('BEGIN');
     if (normalizedCode) {
-      const limitError = await couponLimitError(client, state, normalizedCode, req.session.id, { lock: true });
+      const limitError = state?.coupons?.[normalizedCode]
+        ? await couponLimitError(client, state, normalizedCode, req.session.id, { lock: true })
+        : (await evaluateReferralCoupon(client, settings, normalizedCode, subtotal, req.session.id, { lock: true }))?.error;
       if (limitError) {
         await client.query('ROLLBACK');
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${limitError}`);
@@ -2222,6 +2231,26 @@ const sendOrderReceipt = (scope) => async (req, res, next) => {
 
 app.get('/api/orders/:id/receipt', requireCustomer, sendOrderReceipt('customer'));
 app.get('/api/admin/orders/:id/receipt', requireAdmin('orders'), sendOrderReceipt('admin'));
+
+/* Indique e ganhe: painel do cliente e aviso para quem chega pelo link de indicação */
+app.get('/api/account/referral', requireCustomer, async (req, res, next) => {
+  try {
+    const settings = await loadSettings(pool);
+    await grantReferralRewards(pool, settings).catch((error) => console.warn('[indique] créditos:', error.message));
+    res.json({ referral: await referralSummary(pool, req.session.id, settings) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/store/referral/:code', async (req, res, next) => {
+  try {
+    const code = normalizeCouponCode(req.params.code);
+    res.json({ invite: await referralInvite(pool, await loadSettings(pool), code) });
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.get('/api/orders', requireCustomer, async (req, res, next) => {
   try {
@@ -2641,6 +2670,13 @@ const start = async () => {
   setInterval(() => void completeDeliveredOrders(), 30 * 60 * 1000);
   setTimeout(() => void createPendingLabels(), 90 * 1000);
   setInterval(() => void createPendingLabels(), 2 * 60 * 1000);
+  // Indique e ganhe: cupom de crédito de quem indicou assim que o pagamento do amigo é confirmado
+  const grantRewards = () => loadSettings(pool)
+    .then((settings) => grantReferralRewards(pool, settings))
+    .then((created) => { if (created) console.info(`[indique] ${created} crédito(s) de indicação criado(s).`); })
+    .catch((error) => console.warn('[indique] créditos:', error.message));
+  setTimeout(() => void grantRewards(), 60 * 1000);
+  setInterval(() => void grantRewards(), 5 * 60 * 1000);
   createServer(app).listen(port, '0.0.0.0', () => {
     console.info(`Óticas Brasil disponível na porta ${port}.`);
   });

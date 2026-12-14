@@ -493,3 +493,19 @@ CREATE INDEX IF NOT EXISTS product_barcodes_product_idx ON product_barcodes (pro
 -- Proteção contra quebra comprada no checkout (valor cobrado e validade em meses; 0 = sem proteção)
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS protection_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS protection_months INTEGER;
+
+-- Indique e ganhe: código de indicação de cada cliente e cupons de crédito de quem indicou
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS referral_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS customers_referral_code_idx ON customers (UPPER(referral_code));
+CREATE TABLE IF NOT EXISTS referral_rewards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  referred_order_id UUID NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  referred_customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+  coupon_code TEXT NOT NULL UNIQUE,
+  amount NUMERIC(12,2) NOT NULL,
+  min_subtotal NUMERIC(12,2) NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS referral_rewards_referrer_idx ON referral_rewards (referrer_id);

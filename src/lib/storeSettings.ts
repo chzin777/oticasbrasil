@@ -24,6 +24,15 @@ export const protectionCostFor = (subtotal: number, protection: ProtectionSettin
   protection.enabled && subtotal > 0 ? Math.round(subtotal * protection.percent) / 100 : 0
 );
 
+/* Indique e ganhe (espelha server/settings.js) */
+export interface ReferralSettings {
+  enabled: boolean;
+  friendPercent: number;
+  rewardAmount: number;
+  rewardMinSubtotal: number;
+  rewardValidDays: number;
+}
+
 export interface StoreSettings {
   store: {
     name: string;
@@ -54,6 +63,7 @@ export interface StoreSettings {
   };
   policies: { exchangeDays: number; exchangeFree: boolean };
   protection: ProtectionSettings;
+  referral: ReferralSettings;
   maintenance: { enabled: boolean; message: string };
   seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
   faq: { enabled: boolean; items: { question: string; answer: string }[] };
@@ -94,6 +104,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     months: 12,
     description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
   },
+  referral: { enabled: false, friendPercent: 10, rewardAmount: 30, rewardMinSubtotal: 150, rewardValidDays: 90 },
   maintenance: {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',

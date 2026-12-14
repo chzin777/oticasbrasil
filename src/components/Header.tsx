@@ -52,7 +52,9 @@ export const Header: React.FC<HeaderProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [bannerRotationIndex, setBannerRotationIndex] = useState(0);
-  const christmasEnabled = useStoreSettings().seasonal.christmasEnabled;
+  const storeSettings = useStoreSettings();
+  const christmasEnabled = storeSettings.seasonal.christmasEnabled;
+  const referralEnabled = storeSettings.referral?.enabled === true;
   const isBannerRotation = SITE_CONFIG.activeBannerId === '__rotation__';
   const activeCustomBanner = SITE_CONFIG.customBanners.find((banner) => banner.id === SITE_CONFIG.activeBannerId)
     ?? (isBannerRotation ? SITE_CONFIG.customBanners[bannerRotationIndex % Math.max(1, SITE_CONFIG.customBanners.length)] : undefined);
@@ -442,6 +444,17 @@ export const Header: React.FC<HeaderProps> = ({
                         <span className="material-symbols-outlined text-[18px]">receipt_long</span>
                         Minhas compras
                       </button>
+                      {referralEnabled && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setUserMenuOpen(false); navigate('/indique-e-ganhe'); }}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#45464f] hover:bg-[#f2f4f6] hover:text-[#061748] transition-colors cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">card_giftcard</span>
+                          Indique e ganhe
+                        </button>
+                      )}
                       <button
                         type="button"
                         role="menuitem"
@@ -527,6 +540,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
   onNavigate, onOpenCatalog, onOpenStores, onOpenSearch, onOpenCart, onOpenProfile, onOpenWishlist, onLogout,
 }) => {
   const navigate = useNavigate();
+  const referralEnabled = useStoreSettings().referral?.enabled === true;
   const go = (action?: () => void) => () => { onClose(); action?.(); };
   const initials = userName ? userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : '';
   const firstName = userName ? userName.split(/\s+/)[0] : '';
@@ -644,6 +658,17 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                 <span className="flex-1 text-sm font-bold text-[#061748]">Meus pedidos</span>
                 <span className="material-symbols-outlined text-[18px] text-[#c6c5d0]">chevron_right</span>
               </button>
+              {referralEnabled && (
+                <button
+                  type="button"
+                  onClick={go(() => navigate('/indique-e-ganhe'))}
+                  className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]"
+                >
+                  <span className="material-symbols-outlined text-[22px] text-[#4156b8]">card_giftcard</span>
+                  <span className="flex-1 text-sm font-bold text-[#061748]">Indique e ganhe</span>
+                  <span className="material-symbols-outlined text-[18px] text-[#c6c5d0]">chevron_right</span>
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={go(onOpenCart)} className="flex flex-col items-start gap-1 rounded-2xl border border-[#eceef0] p-3.5 text-left cursor-pointer hover:bg-[#f7f9fb]">
                   <span className="material-symbols-outlined text-[22px] text-[#4156b8]">shopping_bag</span>

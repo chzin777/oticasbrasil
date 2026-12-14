@@ -21,6 +21,7 @@ import { CheckoutPage } from './views/CheckoutPage';
 import { NotFoundPage } from './views/NotFoundPage';
 import { TaxasAsaasPage } from './views/TaxasAsaasPage';
 import { PrivacyPolicyPage } from './views/PrivacyPolicyPage';
+import { ReferralPage, REFERRAL_CODE_KEY, REFERRAL_PARAM } from './views/ReferralPage';
 import { RayBanMetaPage } from './views/RayBanMetaPage';
 import { SunglassesPage } from './views/SunglassesPage';
 import { LensesPage } from './views/LensesPage';
@@ -85,6 +86,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
   if (pathname === '/politica-de-privacidade') return 'privacy';
+  if (pathname === '/indique-e-ganhe') return 'referral';
   // Sem estas, a página caía como 'home' e a navbar ficava escondida (ela só some na home)
   if (pathname === '/comparar') return 'compare';
   if (pathname === '/rayban-meta') return 'raybanMeta';
@@ -186,6 +188,27 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = { pathname: usePathname() };
   const toast = useToast();
+
+  // Indique e ganhe: quem chega pelo link (?indicacao=CODIGO) guarda o código; ele entra sozinho como cupom na sacola
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get(REFERRAL_PARAM)?.trim().toUpperCase();
+    if (!code) return;
+    url.searchParams.delete(REFERRAL_PARAM);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    fetch(`/api/store/referral/${encodeURIComponent(code)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        const invite = result?.invite as { code: string; name: string; friendPercent: number } | null;
+        if (!invite) return;
+        try { localStorage.setItem(REFERRAL_CODE_KEY, invite.code); } catch { /* navegador sem storage */ }
+        toast.success(
+          `${invite.name ? `${invite.name} te indicou!` : 'Você foi indicado!'} Ganhe ${invite.friendPercent}% OFF`,
+          'O desconto entra sozinho na sua primeira compra.',
+        );
+      })
+      .catch(() => undefined);
+  }, [toast]);
   const settings = useStoreSettings();
   const currentPage = getPageFromPath(location.pathname);
 
@@ -753,6 +776,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       setCheckoutAttempt(null);
       setPaymentInfo(orderResult.order.paymentDemo ? null : orderResult.order);
       setOrderId(orderResult.order.id);
+      // Código de indicação vale só na primeira compra: depois dela não entra mais sozinho
+      try { localStorage.removeItem(REFERRAL_CODE_KEY); } catch { /* navegador sem storage */ }
       setIsSubmitting(false);
       setIsSuccessModalOpen(true);
     } catch (error) {
@@ -1085,6 +1110,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           ),
           taxas: <TaxasAsaasPage />,
           privacy: <PrivacyPolicyPage />,
+          referral: <ReferralPage isLoggedIn={Boolean(account ?? (sessionChecked ? null : accountHint))} />,
           login: <LoginPage />,
 
           notFound: <NotFoundPage />,

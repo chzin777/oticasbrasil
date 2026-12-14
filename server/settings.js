@@ -35,6 +35,15 @@ export const defaultSettings = {
     months: 12,
     description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
   },
+  /* Indique e ganhe: o amigo usa o código de quem indicou na 1ª compra e ganha friendPercent% de desconto;
+     quando o pagamento do amigo é confirmado, quem indicou ganha um cupom de rewardAmount reais */
+  referral: {
+    enabled: false,
+    friendPercent: 10,
+    rewardAmount: 30,
+    rewardMinSubtotal: 150,
+    rewardValidDays: 90,
+  },
   /* Troca exibida perto do botão de compra; 0 dias = não exibe */
   policies: {
     exchangeDays: 7,
@@ -93,6 +102,7 @@ export const normalizeSettings = (input) => {
   const seasonal = object(source.seasonal);
   const faq = object(source.faq);
   const protection = object(source.protection);
+  const referral = object(source.referral);
   const base = defaultSettings;
 
   const settings = {
@@ -151,6 +161,13 @@ export const normalizeSettings = (input) => {
       percent: Math.round(number(protection.percent, base.protection.percent, 1, 50) * 100) / 100,
       months: Math.round(number(protection.months, base.protection.months, 1, 36)),
       description: text(protection.description, base.protection.description, 400) || base.protection.description,
+    },
+    referral: {
+      enabled: flag(referral.enabled, base.referral.enabled),
+      friendPercent: Math.round(number(referral.friendPercent, base.referral.friendPercent, 1, 50) * 100) / 100,
+      rewardAmount: money(referral.rewardAmount, base.referral.rewardAmount, 1),
+      rewardMinSubtotal: money(referral.rewardMinSubtotal, base.referral.rewardMinSubtotal, 0),
+      rewardValidDays: Math.round(number(referral.rewardValidDays, base.referral.rewardValidDays, 7, 365)),
     },
     maintenance: {
       enabled: flag(maintenance.enabled, base.maintenance.enabled),

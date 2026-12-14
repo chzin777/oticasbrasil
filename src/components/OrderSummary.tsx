@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EMPTY_SHIPPING, type ShippingState } from './ShippingOptions';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
+import { REFERRAL_CODE_KEY } from '../views/ReferralPage';
 
 const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
 
@@ -89,6 +90,19 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
       setValidatingCoupon(false);
     }
   };
+
+  // Indique e ganhe: o código de quem indicou (guardado ao chegar pelo link) entra sozinho, uma vez, se não houver outro cupom
+  const referralTried = useRef(false);
+  useEffect(() => {
+    if (referralTried.current || appliedCoupon || subtotal <= 0) return;
+    let code = '';
+    try { code = localStorage.getItem(REFERRAL_CODE_KEY) || ''; } catch { /* navegador sem storage */ }
+    if (!code) return;
+    referralTried.current = true;
+    validateCoupon(code, subtotal)
+      .then((result) => onApplyCoupon(result.code, Math.min(result.discount, subtotal)))
+      .catch(() => undefined);
+  }, [appliedCoupon, subtotal, onApplyCoupon]);
 
   const handleRemoveCoupon = () => {
     onApplyCoupon(null, 0);

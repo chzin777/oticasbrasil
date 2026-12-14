@@ -12,6 +12,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: 'daily' |
   { path: '/rayban-meta', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/descubra-seu-oculos', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/quem-somos', priority: 0.4, changeFrequency: 'monthly' },
+  { path: '/indique-e-ganhe', priority: 0.4, changeFrequency: 'monthly' },
   { path: '/politica-de-privacidade', priority: 0.2, changeFrequency: 'monthly' },
 ];
 
