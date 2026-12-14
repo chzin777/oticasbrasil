@@ -138,7 +138,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar óculos de sol..."
-            className="w-full pl-9 pr-3 py-2.5 text-sm border border-[#eceef0] rounded-lg bg-white focus:outline-none focus:border-[#4156b8] focus:ring-1 focus:ring-[#4156b8]/30 transition-all placeholder:text-[#b0b3ba]"
+            className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-[#eceef0] rounded-lg bg-white focus:outline-none focus:border-[#4156b8] focus:ring-1 focus:ring-[#4156b8]/30 transition-all placeholder:text-[#b0b3ba]"
           />
         </div>
       </div>

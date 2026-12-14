@@ -583,7 +583,7 @@ export const OrdersPage: React.FC = () => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar por produto ou nº da compra"
-                  className="w-full rounded-full border border-[#dfe3ea] bg-white py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#4156b8]/30"
+                  className="w-full rounded-full border border-[#dfe3ea] bg-white py-2.5 pl-10 pr-4 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#4156b8]/30"
                 />
               </label>
             </div>

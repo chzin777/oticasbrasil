@@ -70,7 +70,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar armações, titânio, acetato, polarizados..."
-            className="flex-1 bg-transparent text-sm font-medium text-[#191c1e] focus:outline-none"
+            className="flex-1 bg-transparent text-base sm:text-sm font-medium text-[#191c1e] focus:outline-none"
           />
           {query && (
             <button

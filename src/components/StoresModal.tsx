@@ -167,7 +167,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por nome, cidade, bairro ou CEP..."
-                className="w-full pl-10 pr-3 py-2.5 text-sm rounded-xl border border-[#d5d8dc] bg-[#f8f9fa] focus:outline-none focus:ring-2 focus:ring-[#061748]/20 focus:border-[#061748] placeholder:text-[#8b8d97]"
+                className="w-full pl-10 pr-3 py-2.5 text-base sm:text-sm rounded-xl border border-[#d5d8dc] bg-[#f8f9fa] focus:outline-none focus:ring-2 focus:ring-[#061748]/20 focus:border-[#061748] placeholder:text-[#8b8d97]"
               />
             </div>
 
