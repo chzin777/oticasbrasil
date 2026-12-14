@@ -19,7 +19,6 @@ const ROLE_SLUG = (name) =>
 const ORDER_STATUSES = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed', 'canceled'];
 const PAYMENT_STATUSES = ['demo_unpaid', 'pending', 'partially_paid', 'paid', 'overdue', 'refunded', 'refund_pending', 'canceled'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* Usuário do CRM: permissões do cargo no CRM; usuário só do painel: permissões do cargo daqui */
 const publicUser = (user) => ({
@@ -136,8 +135,9 @@ export const registerAdminRoutes = (app, deps) => {
   };
 
   /* Login com o usuário do CRM: cria (ou atualiza) o usuário do painel ligado à conta do CRM */
-  const loginWithCrm = async (email, password) => {
-    const { status, data } = await crmAdminAuth({ email, password });
+  const loginWithCrm = async (email, password, provisionName = null) => {
+    // provisionName: usuário antigo só do painel com a senha já conferida aqui; o CRM cria a conta dele se não existir
+    const { status, data } = await crmAdminAuth(provisionName ? { email, password, name: provisionName, provision: true } : { email, password });
     if (status === 0) return { error: 'Não foi possível confirmar seu login no CRM agora. Tente de novo em instantes.', code: 503 };
     if (status !== 200 || !data?.user?.id) return { error: data?.error || 'E-mail ou senha incorretos.', code: status === 403 ? 403 : 401 };
     const permissions = normalizePermissions(data.permissions) ?? [];
@@ -217,16 +217,14 @@ export const registerAdminRoutes = (app, deps) => {
         [email],
       );
       let user = rows[0];
-      // Usuário só do painel (senha daqui); conta do CRM ou senha que não bate aqui: confere com o login do CRM
-      const localValid = user && !user.crm_user_id && user.password_hash !== '!crm' && (await verifyPassword(password, user.password_hash));
-      if (!localValid) {
-        if (!email || !password) return jsonError(res, 401, 'E-mail ou senha incorretos.');
-        const crm = await loginWithCrm(email, password);
-        if (crm.error) return jsonError(res, crm.code, crm.error);
-        user = crm.user;
-      } else if (!user.active || !user.role_name) {
-        return jsonError(res, 401, 'E-mail ou senha incorretos.');
-      }
+      if (!email || !password) return jsonError(res, 401, 'E-mail ou senha incorretos.');
+      // Usuários são gerenciados no CRM: o login sempre confere lá primeiro. Usuário antigo só do painel com a senha
+      // certa aqui passa a ser conta do CRM (criada lá com a mesma senha); se o CRM recusar ou estiver fora, entra pela senha daqui.
+      const localValid = Boolean(user) && !user.crm_user_id && user.password_hash !== '!crm' && user.active && Boolean(user.role_name)
+        && (await verifyPassword(password, user.password_hash));
+      const crm = await loginWithCrm(email, password, localValid ? user.name : null);
+      if (!crm.error) user = crm.user;
+      else if (!localValid) return jsonError(res, crm.code, crm.error);
       await req.resetLoginAttempts();
       await pool.query('UPDATE admin_users SET last_login_at = NOW() WHERE id = $1', [user.id]);
       await createSession(res, { id: user.id, email: user.email, name: user.name, role: 'admin' });
@@ -463,7 +461,7 @@ export const registerAdminRoutes = (app, deps) => {
   app.get('/api/admin/users', requireAdmin('team'), async (_req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT id, name, email, role, active, last_login_at, created_at
+        `SELECT id, name, email, role, active, last_login_at, created_at, crm_user_id IS NOT NULL AS from_crm
          FROM admin_users ORDER BY created_at ASC`,
       );
       res.json({ users: rows, roles: await listRoles() });
@@ -578,30 +576,9 @@ export const registerAdminRoutes = (app, deps) => {
     }
   });
 
-  app.post('/api/admin/users', requireSameOrigin, requireAdmin('team'), async (req, res, next) => {
-    try {
-      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-      const role = req.body?.role;
-      const password = typeof req.body?.password === 'string' ? req.body.password : '';
-      if (name.length < 2 || name.length > 120) return jsonError(res, 400, 'Informe um nome com 2 a 120 caracteres.');
-      if (!EMAIL.test(email) || email.length > 254) return jsonError(res, 400, 'Informe um e-mail válido.');
-      if (!(await roleExists(pool, role))) return jsonError(res, 400, 'Escolha um cargo válido.');
-      if (password.length < 12 || password.length > 256) {
-        return jsonError(res, 400, 'A senha deve ter pelo menos 12 caracteres.');
-      }
-      const { rows } = await pool.query(
-        `INSERT INTO admin_users (name, email, password_hash, role, must_change_password)
-         VALUES ($1, $2, $3, $4, TRUE)
-         RETURNING id, name, email, role, active, last_login_at, created_at`,
-        [name, email, await hashPassword(password), role],
-      );
-      await audit(req.admin, 'user.create', 'admin_user', rows[0].id, { email, role });
-      res.status(201).json({ user: rows[0] });
-    } catch (error) {
-      if (error?.code === '23505') return jsonError(res, 409, 'Já existe um usuário com este e-mail.');
-      next(error);
-    }
+  /* Usuários novos são cadastrados só no CRM (/usuarios); o login da loja usa a conta de lá */
+  app.post('/api/admin/users', requireSameOrigin, requireAdmin('team'), (_req, res) => {
+    jsonError(res, 410, 'Cadastre novos usuários no CRM, em Usuários. O login do CRM já vale para o painel da loja.');
   });
 
   /* Garante que a loja nunca fique sem um proprietário ativo */

@@ -15,7 +15,10 @@ interface TeamMember {
   active: boolean;
   last_login_at: string | null;
   created_at: string;
+  from_crm: boolean;
 }
+
+const CRM_USERS_URL = 'https://crm.oticasbrasil.com.br/usuarios';
 
 type MemberValues = { name: string; email: string; role: AdminRole; active: boolean; password: string };
 type SortField = 'name' | 'email' | 'role' | 'last_login_at';
@@ -155,6 +158,7 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
   }, [load]);
 
   const roleName = useCallback((id: string) => roles.find((item) => item.id === id)?.name ?? 'Sem cargo', [roles]);
+  const memberRole = useCallback((member: TeamMember) => (member.from_crm ? 'Conta do CRM' : roleName(member.role)), [roleName]);
 
   const handleSort = (field: SortField) => {
     setSort((current) => ({ field, order: current.field === field && current.order === 'asc' ? 'desc' : 'asc' }));
@@ -167,12 +171,12 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
       !term ||
       member.name.toLowerCase().includes(term) ||
       member.email.toLowerCase().includes(term) ||
-      roleName(member.role).toLowerCase().includes(term));
+      memberRole(member).toLowerCase().includes(term));
     const dir = sort.order === 'asc' ? 1 : -1;
     const value = (member: TeamMember) =>
-      sort.field === 'role' ? roleName(member.role) : sort.field === 'last_login_at' ? member.last_login_at ?? '' : member[sort.field];
+      sort.field === 'role' ? memberRole(member) : sort.field === 'last_login_at' ? member.last_login_at ?? '' : member[sort.field];
     return [...list].sort((a, b) => dir * value(a).localeCompare(value(b), 'pt-BR', { sensitivity: 'base' }));
-  }, [members, search, sort, roleName]);
+  }, [members, search, sort, memberRole]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -238,8 +242,8 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
   return (
     <Card
       title="Usuários"
-      subtitle="Gerencie os usuários do painel e seus cargos."
-      action={<button type="button" className={primaryBtn} onClick={() => setEditing('new')}><span className="material-symbols-outlined text-[18px]">person_add</span>Novo usuário</button>}
+      subtitle="Os usuários são cadastrados e gerenciados no CRM: o mesmo login vale aqui. Quem ainda é só da loja passa para o CRM no próximo acesso."
+      action={<a href={CRM_USERS_URL} target="_blank" rel="noopener noreferrer" className={primaryBtn}><span className="material-symbols-outlined text-[18px]">person_add</span>Cadastrar no CRM</a>}
     >
       <div className="relative mb-4 max-w-md">
         <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#8a8d96]">search</span>
@@ -289,8 +293,9 @@ export const TeamSection: React.FC<{ currentUser: AdminUser }> = ({ currentUser 
                     <td className="px-3 py-3">
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#eef1fb] px-2.5 py-0.5 text-xs font-semibold text-[#344da8]">
                         <span className="material-symbols-outlined text-[14px]">shield_person</span>
-                        {roleName(member.role)}
+                        {memberRole(member)}
                       </span>
+                      {!member.from_crm && <span className="ml-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Só da loja</span>}
                     </td>
                     <td className="px-3 py-3">
                       {member.active ? (
