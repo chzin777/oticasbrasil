@@ -274,30 +274,39 @@ export function ChristmasOrnaments({ enabled }: { enabled: boolean }) {
 
 /* Pisca-pisca no topo da navbar: fio em ondas com lâmpadas penduradas.
    As lâmpadas são elementos HTML (não esticam com a largura) e piscam só pela opacidade. */
-const NAV_SCALLOPS = 10;
 const NAV_BULB_COLORS = ['#e0414b', '#f1c75b', '#C4D600', '#5b8cff', '#fff1c2'];
-const NAV_BULBS = Array.from({ length: NAV_SCALLOPS * 2 }, (_, i) => {
+const navBulbs = (scallops: number) => Array.from({ length: scallops * 2 }, (_, i) => {
   const scallop = Math.floor(i / 2);
   const t = i % 2 === 0 ? 0.3 : 0.7;
   // Mesma curva do fio (quadrática de 2 a 16 a 2 no viewBox de 24 de altura)
   const y = 2 + 28 * t * (1 - t);
   return {
-    left: ((scallop + t) / NAV_SCALLOPS) * 100,
+    left: ((scallop + t) / scallops) * 100,
     top: (y / 24) * 100,
     color: NAV_BULB_COLORS[i % NAV_BULB_COLORS.length],
     tilt: i % 2 === 0 ? -14 : 14,
     late: i % 2 === 1,
   };
 });
-const NAV_WIRE = `M0 2 ${Array.from({ length: NAV_SCALLOPS }, (_, k) => `Q${k * 100 + 50} 16 ${(k + 1) * 100} 2`).join(' ')}`;
+const navWire = (scallops: number) => `M0 2 ${Array.from({ length: scallops }, (_, k) => `Q${k * 100 + 50} 16 ${(k + 1) * 100} 2`).join(' ')}`;
 
+/* Computador: 10 ondas; celular: 4 ondas, para cada onda ter o mesmo tamanho e as mesmas 2 lâmpadas do computador */
 export function ChristmasNavLights() {
   return (
-    <div className="christmas-nav-lights" aria-hidden="true">
-      <svg className="christmas-nav-lights-wire" viewBox="0 0 1000 24" preserveAspectRatio="none">
-        <path d={NAV_WIRE} fill="none" stroke="#101a33" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+    <>
+      <NavLightsString scallops={10} className="christmas-nav-lights christmas-nav-lights--desktop" />
+      <NavLightsString scallops={4} className="christmas-nav-lights christmas-nav-lights--mobile" />
+    </>
+  );
+}
+
+function NavLightsString({ scallops, className }: { scallops: number; className: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <svg className="christmas-nav-lights-wire" viewBox={`0 0 ${scallops * 100} 24`} preserveAspectRatio="none">
+        <path d={navWire(scallops)} fill="none" stroke="#101a33" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
       </svg>
-      {NAV_BULBS.map((bulb, index) => (
+      {navBulbs(scallops).map((bulb, index) => (
         <span
           key={index}
           className={`christmas-nav-bulb${bulb.late ? ' christmas-nav-bulb--late' : ''}`}

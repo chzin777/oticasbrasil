@@ -365,12 +365,18 @@
   }
 
   .christmas-nav-lights {
+    top: 3px;
     left: 1%;
     width: 98%;
   }
 
-  /* No celular metade das lâmpadas, para não amontoar */
-  .christmas-nav-bulb:nth-of-type(even) {
+  .christmas-nav-lights--desktop {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  .christmas-nav-lights--mobile {
     display: none;
   }
 }
