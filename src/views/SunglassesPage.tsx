@@ -1,5 +1,6 @@
 import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
 import { ProductCard } from '../components/ProductCard';
+import { ProductGridSkeleton } from '../components/ProductSkeleton';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -312,7 +313,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-sm text-[#767680] hidden sm:block">
-              {filteredProducts.length} {filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}
+              {catalogLoading ? 'Carregando produtos…' : <>{filteredProducts.length} {filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}</>}
             </span>
             <button
               className="lg:hidden p-2 bg-[#f2f4f6] rounded-lg text-[#061748]"
@@ -357,9 +358,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
           {/* Product Grid */}
           <main className="flex-1 min-w-0">
             {catalogLoading ? (
-              <div className="flex min-h-[60vh] items-center justify-center">
-                <span className="material-symbols-outlined text-[32px] text-[#9ca3af] animate-spin">progress_activity</span>
-              </div>
+              <ProductGridSkeleton className="-mx-4 grid grid-cols-1 border-t border-[#eceef0] sm:mx-0 sm:border-0 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-0 sm:gap-4 xl:gap-5" />
             ) : filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">search_off</span>

@@ -291,6 +291,45 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
           {/* LEFT: Product Gallery & Virtual Try-On (7 Cols) */}
           <div className="order-1 lg:col-span-7 lg:col-start-1 lg:row-start-1 flex flex-col gap-4">
+            {/* Celular: marca, referência e nome acima das fotos */}
+            <div className="sm:hidden">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#4156b8]">
+                  {product.brand}
+                </span>
+              </div>
+              {product.sku && (
+                <span className="inline-flex w-fit items-center rounded-md border border-[#d9e0ed] bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-[#52617a]">
+                  REF. {product.sku}
+                </span>
+              )}
+              <p className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">
+                {product.name}
+              </p>
+              {(bestSeller || monthSold >= MONTH_SOLD_MIN) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {bestSeller && (
+                    <span className="rounded-md bg-[#F7915E] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">Mais vendido</span>
+                  )}
+                  {monthSold >= MONTH_SOLD_MIN && (
+                    <span className="flex items-center gap-1 text-xs font-semibold text-[#45464f]">
+                      <span className="material-symbols-outlined text-[16px] text-[#F7915E]">local_fire_department</span>
+                      {monthSold} vendidos no último mês
+                    </span>
+                  )}
+                </div>
+              )}
+              {reviewData.summary.count > 0 && (
+                <a href="#avaliacoes" className="flex items-center gap-1.5 mt-1 w-fit hover:underline">
+                  <ReviewStars value={reviewData.summary.average} size={15} />
+                  <span className="text-xs font-bold text-[#061748]">{reviewData.summary.average.toFixed(1)}</span>
+                  <span className="text-xs text-[#767680]">
+                    ({reviewData.summary.count} {reviewData.summary.count === 1 ? 'avaliação' : 'avaliações'})
+                  </span>
+                </a>
+              )}
+            </div>
+
             {/* Celular: carrossel de fotos de deslizar, de ponta a ponta, com contador (como nos marketplaces) */}
             <div className="sm:hidden relative -mx-4 bg-white">
               <div
@@ -612,8 +651,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
           {/* RIGHT: Product Details & Configurator (5 Cols) */}
           <div className="order-2 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-24">
-            {/* Title & Brand */}
-            <div>
+            {/* Title & Brand (no celular fica acima das fotos) */}
+            <div className="hidden sm:block">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#4156b8]">
                   {product.brand}
@@ -686,6 +725,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <span className="text-[#9ca3af]"> · R$ {totalPrice.toFixed(2).replace('.', ',')}</span>
               </p>
               {!outOfStock && <PriceAlertButton productId={product.id} />}
+            </div>
+
+            {/* Celular: frete grátis e retirada na loja juntos, logo abaixo do preço */}
+            <div className="sm:hidden flex flex-col gap-2">
+              <ProductFreeShippingNote product={product} />
+              {!outOfStock && <StoreAvailability product={product} />}
             </div>
 
             {/* Color + Calibre */}
@@ -888,8 +933,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               {showShipping && <ProductShippingQuote productId={product.id} onClose={() => setShowShipping(false)} />}
             </div>
 
-            {!outOfStock && <StoreAvailability product={product} />}
-            <ProductFreeShippingNote product={product} />
+            <div className="hidden sm:flex flex-col gap-4">
+              {!outOfStock && <StoreAvailability product={product} />}
+              <ProductFreeShippingNote product={product} />
+            </div>
 
             {/* Purchase guarantees + comparison */}
             <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#45464f]">

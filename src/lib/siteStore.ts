@@ -1706,7 +1706,7 @@ export const useCatalogProducts = (
   const visibleProducts = () => (includeInactive ? mergedCatalog() : applyFlashOffers(mergedCatalog().filter(isProductActive)));
   const [state, setState] = useState<{ products: EyewearProduct[]; loading: boolean; error: boolean }>({
     products: visibleProducts(),
-    loading: catalogLoading,
+    loading: catalogLoading || catalogCache === null,
     error: catalogError,
   });
 
@@ -1719,7 +1719,8 @@ export const useCatalogProducts = (
       }
       setState({
         products: visibleProducts(),
-        loading: catalogLoading,
+        // Até a primeira resposta do catálogo conta como carregando (mostra esqueletos, não "nenhum produto")
+        loading: catalogLoading || catalogCache === null,
         error: catalogError,
       });
     };

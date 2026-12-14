@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { FlashOfferShelves } from '../components/ProductPromotions';
 import { useCatalogProducts } from '../lib/siteStore';
+import { MobileRowSkeleton } from '../components/ProductSkeleton';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
 import HeroCapa, { type HeroTheme } from '../components/HeroCapa';
@@ -68,7 +69,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   const renderShowcaseState = () => {
     if (catalogLoading && !hasProducts) {
       return (
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10" aria-busy="true" aria-label="Carregando produtos">
+        <>
+        <MobileRowSkeleton className="sm:hidden" />
+        <div className="hidden sm:block max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10" aria-busy="true" aria-label="Carregando produtos">
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={`skeleton-${i}`} className="flex-none w-[min(86vw,300px)] sm:w-[calc(50%_-_0.5rem)] xl:w-[calc(33.333%_-_0.667rem)] 2xl:w-[calc(25%_-_0.75rem)] rounded-2xl border border-[#eceef0] overflow-hidden animate-pulse">
@@ -82,6 +85,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             ))}
           </div>
         </div>
+        </>
       );
     }
     return (
@@ -158,6 +162,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
           isLoggedIn={isLoggedIn}
           newestProducts={newestProducts}
+          loading={catalogLoading && !hasProducts}
         />
       </div>
 
@@ -217,7 +222,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         {!hasProducts && (
           <>
-            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 text-center">
+            <div className={`max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 text-center ${catalogLoading ? 'hidden sm:block' : ''}`}>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">{homeLists.find((list) => list.placement === 'featured')?.title || 'Os Mais Desejados do Momento'}</h2>
             </div>
             {renderShowcaseState()}

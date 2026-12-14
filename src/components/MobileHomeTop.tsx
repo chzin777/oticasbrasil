@@ -5,7 +5,39 @@ import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
+import { MobileRowSkeleton } from './ProductSkeleton';
 import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
+import { usePromotions } from '../lib/promotions';
+import { useStoreSettings } from '../lib/storeSettings';
+
+const brl = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+/* Faixa de vantagens logo abaixo do banner (valores vêm das configurações da loja) */
+const BenefitsStrip: React.FC<{ pixDiscountPercent: number }> = ({ pixDiscountPercent }) => {
+  const { freeShipping } = usePromotions();
+  const { card } = useStoreSettings().payment;
+  const items = [
+    freeShipping.enabled && freeShipping.minSubtotal > 0
+      ? { icon: 'local_shipping', title: 'Frete grátis', text: `acima de R$ ${brl(freeShipping.minSubtotal)}` }
+      : null,
+    pixDiscountPercent > 0 ? { icon: 'qr_code_2', title: `${pixDiscountPercent}% OFF`, text: 'pagando no Pix' } : null,
+    card.enabled && card.maxInstallments > 1 ? { icon: 'credit_card', title: `Até ${card.maxInstallments}x`, text: 'sem juros' } : null,
+    { icon: 'storefront', title: 'Retire grátis', text: 'em nossas lojas' },
+  ].filter((item): item is { icon: string; title: string; text: string } => Boolean(item));
+  return (
+    <div className="mx-3 mt-3 flex overflow-x-auto rounded-2xl border border-[#e3e6ec] bg-white py-2.5 shadow-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map((item, index) => (
+        <div key={item.icon} className={`flex min-w-[42%] shrink-0 items-center gap-2 px-3 ${index ? 'border-l border-[#eceef0]' : ''}`}>
+          <span className="material-symbols-outlined text-[22px] text-[#4156b8]">{item.icon}</span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-[12px] font-black text-[#061748]">{item.title}</span>
+            <span className="text-[11px] text-[#5d6475]">{item.text}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 /* Topo da home no celular (estilo app de marketplace): banner no topo, atalhos em círculos e cards de produtos.
    No tablet/computador continua o hero grande (HeroCapa). */
@@ -26,7 +58,8 @@ export const MobileHomeTop: React.FC<{
   pixDiscountPercent: number;
   isLoggedIn: boolean;
   newestProducts: EyewearProduct[];
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts }) => {
+  loading?: boolean;
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -67,6 +100,8 @@ export const MobileHomeTop: React.FC<{
       </div>
       )}
 
+      <BenefitsStrip pixDiscountPercent={pixDiscountPercent} />
+
       {/* Atalhos em círculos */}
       <nav aria-label="Atalhos" className="mt-4 flex justify-between gap-2 overflow-x-auto px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SHORTCUTS.map((item) => (
@@ -85,6 +120,7 @@ export const MobileHomeTop: React.FC<{
       </nav>
 
       {/* Ofertas do dia */}
+      {loading && products.length === 0 && <MobileRowSkeleton />}
       <ProductRow title={productsTitle} products={products} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} />
 
       {/* Convite para criar conta (só para quem não entrou) */}
@@ -114,6 +150,7 @@ export const MobileHomeTop: React.FC<{
       )}
 
       {/* Segunda fileira: novidades */}
+      {loading && newestProducts.length === 0 && <MobileRowSkeleton />}
       <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} />
     </div>
   );
