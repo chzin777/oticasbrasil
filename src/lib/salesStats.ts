@@ -87,3 +87,10 @@ export const useBoughtTogether = (ids: string[]) => {
   }, [key]);
   return result;
 };
+
+/* Vendas do último mês de um produto (modelo inteiro), para ordenar listas por "mais vendidos" */
+export const useMonthSoldOf = () => {
+  useSyncExternalStore(subscribe, getVersion, () => 0);
+  const data = totals();
+  return (product: EyewearProduct) => data?.totals.get(groupOf(product)) ?? 0;
+};

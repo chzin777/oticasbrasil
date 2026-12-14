@@ -8,6 +8,7 @@ import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
+import { MobileHomeTop } from '../components/MobileHomeTop';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { useStoreSettings } from '../lib/storeSettings';
 import { useNavigate } from '../lib/navigation';
@@ -47,6 +48,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       .slice(0, 8),
     [CATALOG_PRODUCTS],
   );
+  const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS).slice(0, 6), [CATALOG_PRODUCTS]);
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   const shelves = homeLists
@@ -137,8 +139,19 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="w-full flex flex-col bg-white">
+      {/* Celular: banner no topo, atalhos em círculos e cards de produtos (o hero grande fica do tablet para cima) */}
+      <div style={{ order: sectionOrder('hero') }} className="sm:hidden">
+        <MobileHomeTop
+          theme={heroTheme}
+          christmasEnabled={storeSettings.seasonal.christmasEnabled}
+          products={topDiscountProducts.length >= 2 ? topDiscountProducts : mobileFallbackProducts}
+          productsTitle={topDiscountProducts.length >= 2 ? 'Ofertas do dia' : 'Destaques'}
+          pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+        />
+      </div>
+
       {/* 1. HERO SECTION — HeroCapa (estilo DAPS com parallax multicamada) */}
-      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
+      <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')} className="hidden sm:block">
         {activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? (
           <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} />
         ) : (
@@ -155,7 +168,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Maiores descontos — logo abaixo do hero (mesmo order, vem depois no DOM) */}
       {topDiscountProducts.length > 0 && (
-        <section style={{ order: sectionOrder('hero') }} className="relative z-0 overflow-hidden bg-white py-10 sm:py-14">
+        <section style={{ order: sectionOrder('hero') }} className="relative z-0 hidden overflow-hidden bg-white py-10 sm:block sm:py-14">
           <SectionShapes variant="circles" bg="white" />
           <HomeShelf
             list={{

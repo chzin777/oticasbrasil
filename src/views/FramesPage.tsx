@@ -8,12 +8,25 @@ import { getEditableFilterOptions, getHomeLists, resolveHomeList, useSiteData, u
 import { HomeShelf } from '../components/HomeShelf';
 import { useStoreSettings } from '../lib/storeSettings';
 import { productPath } from '../lib/productUrl';
+import { useMonthSoldOf } from '../lib/salesStats';
 
 interface FramesPageProps {
   onSelectProductForCheckout: (product: EyewearProduct, lensType: string) => void;
   onNavigateHome: () => void;
   showAll?: boolean;
 }
+
+/* Listas abertas pelos atalhos da home no celular: /todos-os-produtos?lista=ofertas | mais-vendidos | novos */
+type ListMode = 'ofertas' | 'mais-vendidos' | 'novos';
+const LIST_TITLES: Record<ListMode, string> = { ofertas: 'Ofertas', 'mais-vendidos': 'Mais vendidos', novos: 'Novidades' };
+const readListMode = (): ListMode | null => {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('lista');
+  return value === 'ofertas' || value === 'mais-vendidos' || value === 'novos' ? value : null;
+};
+const discountOf = (product: EyewearProduct) => (product.originalPrice && product.originalPrice > product.price
+  ? (product.originalPrice - product.price) / product.originalPrice
+  : 0);
 
 interface Filters {
   gender: string[];
@@ -58,6 +71,20 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showingTopDiscounts, setShowingTopDiscounts] = useState(false);
+  const [listMode, setListMode] = useState<ListMode | null>(null);
+  const monthSoldOf = useMonthSoldOf();
+
+  // Lista vem do endereço (atalhos da home); lido depois de montar para não divergir da página gerada no servidor
+  useEffect(() => {
+    const sync = () => setListMode(showAll ? readListMode() : null);
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [showAll]);
+  const clearListMode = () => {
+    setListMode(null);
+    navigate('/todos-os-produtos', { replace: true });
+  };
 
   useEffect(() => {
     if (!showAll) setShowingTopDiscounts(false);
@@ -134,6 +161,14 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       return true;
     }));
   }, [framesProducts, filters, searchQuery]);
+
+  // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas do último mês; novos: ativados por último
+  const listedProducts = useMemo(() => {
+    if (listMode === 'ofertas') return filteredProducts.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a));
+    if (listMode === 'mais-vendidos') return [...filteredProducts].sort((a, b) => monthSoldOf(b) - monthSoldOf(a));
+    if (listMode === 'novos') return [...filteredProducts].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || ''));
+    return filteredProducts;
+  }, [filteredProducts, listMode, monthSoldOf]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -367,12 +402,22 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               <span>Início</span>
             </button>
             <span className="text-[#c6c5d0]">/</span>
-            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{listMode ? LIST_TITLES[listMode] : showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
+            {listMode && (
+              <button
+                type="button"
+                onClick={clearListMode}
+                className="flex shrink-0 items-center gap-0.5 rounded-full bg-[#eef1fb] px-2.5 py-1 text-[11px] font-bold text-[#4156b8] cursor-pointer"
+              >
+                Ver todos
+                <span className="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-sm text-[#767680] hidden sm:block">
-              {filteredProducts.length} {filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}
+              {listedProducts.length} {listedProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}
             </span>
             <button
               className="lg:hidden p-2 bg-[#f2f4f6] rounded-lg text-[#061748]"
@@ -382,7 +427,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
             </button>
           </div>
         </div>
-        {showAll && discountPromoThreshold > 0 && !showingTopDiscounts && (
+        {showAll && !listMode && discountPromoThreshold > 0 && !showingTopDiscounts && (
           <div className="mx-auto mt-3 max-w-[1600px]">
             <button
               type="button"
@@ -444,7 +489,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                   onClick={() => setMobileFiltersOpen(false)}
                   className="w-full mt-6 bg-[#061748] text-white font-bold py-3 rounded-xl"
                 >
-                  Ver {filteredProducts.length} Resultados
+                  Ver {listedProducts.length} Resultados
                 </button>
               </div>
             </div>
@@ -473,7 +518,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               <div className="flex min-h-[60vh] items-center justify-center">
                 <span className="material-symbols-outlined text-[32px] text-[#9ca3af] animate-spin">progress_activity</span>
               </div>
-            ) : filteredProducts.length === 0 ? (
+            ) : listedProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">search_off</span>
                 <h3 className="text-xl font-bold text-[#061748] mb-2">Nenhum produto encontrado</h3>
@@ -484,7 +529,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               </div>
             ) : (
               <div className="-mx-4 grid grid-cols-1 border-t border-[#eceef0] sm:mx-0 sm:border-0 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-0 sm:gap-4 xl:gap-5">
-                {filteredProducts.map((prod) => (
+                {listedProducts.map((prod) => (
                   <ProductCard
                     key={prod.id}
                     product={prod}
