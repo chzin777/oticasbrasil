@@ -4,13 +4,11 @@ import { productPath } from '../lib/productUrl';
 import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
-import { ProductCardImage } from './ProductCardImage';
+import { CompactProductCard } from './ProductCard';
 import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
 
 /* Topo da home no celular (estilo app de marketplace): banner no topo, atalhos em círculos e cards de produtos.
    No tablet/computador continua o hero grande (HeroCapa). */
-
-const brl = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const SHORTCUTS = [
   { label: 'Ofertas', icon: 'local_offer', path: '/todos-os-produtos?lista=ofertas' },
@@ -19,27 +17,6 @@ const SHORTCUTS = [
   { label: 'Mais vendidos', icon: 'trending_up', path: '/todos-os-produtos?lista=mais-vendidos' },
   { label: 'Novos', icon: 'new_releases', path: '/todos-os-produtos?lista=novos' },
 ];
-
-const MiniCard: React.FC<{ product: EyewearProduct; pixDiscountPercent: number; onOpen: () => void }> = ({ product, pixDiscountPercent, onOpen }) => {
-  const original = product.originalPrice && product.originalPrice > product.price ? product.originalPrice : 0;
-  const discount = original ? Math.round(((original - product.price) / original) * 100) : 0;
-  return (
-    <button type="button" onClick={onOpen} className="flex min-w-0 flex-col gap-1.5 rounded-xl p-2 text-left active:bg-[#f2f4f6] cursor-pointer">
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-white">
-        <ProductCardImage product={product} className="h-full w-full object-contain" />
-      </div>
-      <p className="line-clamp-2 min-h-[2.25rem] break-words text-xs leading-snug text-[#45464f]">{product.name}</p>
-      {original > 0 && <span className="text-[11px] text-[#8a8d96] line-through">R$ {brl(original)}</span>}
-      <span className="flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-base font-black leading-none text-[#061748]">R$ {brl(product.price)}</span>
-        {discount > 0 && <span className="text-xs font-bold text-[#00a650]">{discount}% OFF</span>}
-      </span>
-      {pixDiscountPercent > 0 && (
-        <span className="text-[11px] font-semibold text-[#00a650]">R$ {brl(product.price * (1 - pixDiscountPercent / 100))} no Pix</span>
-      )}
-    </button>
-  );
-};
 
 export const MobileHomeTop: React.FC<{
   theme: HeroTheme;
@@ -107,16 +84,16 @@ export const MobileHomeTop: React.FC<{
 
       {/* Cards de produtos */}
       {products.length > 0 && (
-        <section className="mx-3 mt-4 rounded-2xl bg-white p-2 shadow-sm">
-          <div className="flex items-center justify-between px-2 pb-1 pt-2">
+        <section className="mx-3 mt-5">
+          <div className="flex items-center justify-between px-1 pb-2">
             <h2 className="text-base font-bold text-[#061748]">{productsTitle}</h2>
             <button type="button" onClick={() => navigate('/todos-os-produtos?lista=ofertas')} className="text-xs font-bold text-[#4156b8] cursor-pointer">
               Ver todas
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-1">
+          <div className="grid grid-cols-2 gap-2.5">
             {products.slice(0, 6).map((product) => (
-              <MiniCard key={product.id} product={product} pixDiscountPercent={pixDiscountPercent} onOpen={() => navigate(productPath(product))} />
+              <CompactProductCard key={product.id} product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={(item) => navigate(productPath(item))} />
             ))}
           </div>
         </section>

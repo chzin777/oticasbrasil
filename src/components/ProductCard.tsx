@@ -241,3 +241,80 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
     </div>
   );
 };
+
+/* Card compacto (2 por linha no celular, home): mesmo visual do card do computador em tamanho menor —
+   contorno, selos, estrelas, preço antigo com %, preço, preço no Pix, parcelas e os botões de compra */
+export const CompactProductCard: React.FC<{
+  product: EyewearProduct;
+  pixDiscountPercent: number;
+  onSelectProduct: (product: EyewearProduct) => void;
+}> = ({ product, pixDiscountPercent, onSelectProduct }) => {
+  const cardPlan = useCardInstallmentPlan();
+  const original = product.originalPrice && product.originalPrice > product.price ? product.originalPrice : product.price;
+  const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
+  const pixPrice = product.price * (1 - pixDiscountPercent / 100);
+  const plan = cardPlan(product.price);
+  return (
+    <div
+      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
+      onClick={() => onSelectProduct(product)}
+    >
+      <div className="relative aspect-square w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
+        <ProductCardImage product={product} className="h-full w-full object-contain p-1" />
+        <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
+        {discountPct > 0 && (
+          <span className="absolute left-1.5 top-1.5 rounded-md bg-[#C4D600] px-1.5 py-0.5 text-[10px] font-black text-[#061748]">-{discountPct}%</span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-2.5">
+        <div className="flex flex-wrap gap-1 empty:hidden">
+          <BestSellerBadge product={product} />
+          {pixDiscountPercent > 0 && (
+            <span className="self-start rounded bg-[#00a650] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">+{pixDiscountPercent}% OFF PIX</span>
+          )}
+        </div>
+        <h3 className="line-clamp-2 min-h-[2.1rem] break-words text-[13px] font-bold leading-tight text-[#061748]">{product.name}</h3>
+        <span className="flex items-center">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <span
+              key={star}
+              aria-hidden="true"
+              className="material-symbols-outlined text-[#f5b301]"
+              style={{ fontSize: 13, fontVariationSettings: `'FILL' ${(product.rating || 0) >= star - 0.5 ? 1 : 0}` }}
+            >
+              star
+            </span>
+          ))}
+        </span>
+        <div className="mt-auto flex flex-col gap-0.5 pt-1">
+          {discountPct > 0 && <span className="text-[11px] text-[#8a8d96] line-through">R$ {brl(original)}</span>}
+          <span className="text-[17px] font-black leading-tight text-[#061748]">R$ {brl(product.price)}</span>
+          {pixDiscountPercent > 0 && (
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="rounded border border-[#00a650]/40 bg-[#e8f8ee] px-1.5 py-px text-[12px] font-black text-[#00a650]">R$ {brl(pixPrice)}</span>
+              <span className="text-[10px] text-[#45464f]">no Pix</span>
+            </span>
+          )}
+          {plan && <span className="text-[10.5px] leading-tight text-[#45464f]">ou <strong className="text-[#061748]">{plan.count}x de R$ {plan.value}</strong></span>}
+        </div>
+        <div className="mt-1.5 flex gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
+            className="flex-1 rounded-lg bg-[#061748] py-2 text-[12px] font-bold text-white active:scale-95 transition-all cursor-pointer"
+          >
+            Comprar
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); addToBag(product); }}
+            aria-label={`Adicionar ${product.name} à sacola`}
+            className="flex items-center justify-center rounded-lg border border-[#061748] px-2 text-[#061748] active:scale-95 transition-all cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[17px]">shopping_bag</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
