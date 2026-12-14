@@ -256,7 +256,7 @@ export const CompactProductCard: React.FC<{
   const plan = cardPlan(product.price);
   return (
     <div
-      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
+      className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
       onClick={() => onSelectProduct(product)}
     >
       <div className="relative aspect-square w-full overflow-hidden border-b border-[#f0f1f3] bg-white">

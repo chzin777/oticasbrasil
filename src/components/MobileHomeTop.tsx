@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
@@ -27,6 +27,9 @@ export const MobileHomeTop: React.FC<{
 }> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent }) => {
   const navigate = useNavigate();
   useSiteData();
+  // Lista que se arrasta para o lado: carrega mais 10 cards quando chega perto do fim
+  const [visibleCount, setVisibleCount] = useState(10);
+  const visibleProducts = products.slice(0, visibleCount);
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
   const maxDiscount = products.reduce((max, product) => (product.originalPrice && product.originalPrice > product.price
     ? Math.max(max, Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100))
@@ -84,17 +87,38 @@ export const MobileHomeTop: React.FC<{
 
       {/* Cards de produtos */}
       {products.length > 0 && (
-        <section className="mx-3 mt-5">
-          <div className="flex items-center justify-between px-1 pb-2">
+        <section className="mt-5">
+          <div className="flex items-center justify-between px-4 pb-2">
             <h2 className="text-base font-bold text-[#061748]">{productsTitle}</h2>
             <button type="button" onClick={() => navigate('/todos-os-produtos?lista=ofertas')} className="text-xs font-bold text-[#4156b8] cursor-pointer">
               Ver todas
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            {products.slice(0, 6).map((product) => (
-              <CompactProductCard key={product.id} product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={(item) => navigate(productPath(item))} />
+          {/* 2 cards e meio na tela: o pedaço do terceiro mostra que dá para arrastar */}
+          <div
+            onScroll={(event) => {
+              const row = event.currentTarget;
+              if (visibleCount < products.length && row.scrollLeft + row.clientWidth > row.scrollWidth - row.clientWidth) {
+                setVisibleCount((count) => Math.min(products.length, count + 10));
+              }
+            }}
+            className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {visibleProducts.map((product) => (
+              <div key={product.id} className="flex w-[38vw] max-w-[190px] shrink-0 snap-start">
+                <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={(item) => navigate(productPath(item))} />
+              </div>
             ))}
+            {visibleCount >= products.length && (
+              <button
+                type="button"
+                onClick={() => navigate('/todos-os-produtos?lista=ofertas')}
+                className="flex w-[38vw] max-w-[190px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[28px]">arrow_forward</span>
+                Ver todas
+              </button>
+            )}
           </div>
         </section>
       )}

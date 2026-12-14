@@ -38,17 +38,18 @@ export const HomePage: React.FC<HomePageProps> = ({
   /* Vitrine mostra apenas produtos ativados no painel */
   const { products: CATALOG_PRODUCTS, loading: catalogLoading, error: catalogError } = useCatalogProducts();
   const hasProducts = CATALOG_PRODUCTS.length > 0;
-  const topDiscountProducts = useMemo(
+  /* Todos com desconto, do maior para o menor (o celular rola a lista inteira; o computador mostra os 8 primeiros) */
+  const discountedProducts = useMemo(
     () => collapseVariants(CATALOG_PRODUCTS.filter((product) => product.originalPrice && product.originalPrice > product.price))
       .sort((a, b) => {
         const discountA = (1 - a.price / (a.originalPrice ?? a.price)) * 100;
         const discountB = (1 - b.price / (b.originalPrice ?? b.price)) * 100;
         return discountB - discountA;
-      })
-      .slice(0, 8),
+      }),
     [CATALOG_PRODUCTS],
   );
-  const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS).slice(0, 6), [CATALOG_PRODUCTS]);
+  const topDiscountProducts = useMemo(() => discountedProducts.slice(0, 8), [discountedProducts]);
+  const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS), [CATALOG_PRODUCTS]);
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   const shelves = homeLists
@@ -144,7 +145,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <MobileHomeTop
           theme={heroTheme}
           christmasEnabled={storeSettings.seasonal.christmasEnabled}
-          products={topDiscountProducts.length >= 2 ? topDiscountProducts : mobileFallbackProducts}
+          products={discountedProducts.length >= 2 ? discountedProducts : mobileFallbackProducts}
           productsTitle={topDiscountProducts.length >= 2 ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
         />
