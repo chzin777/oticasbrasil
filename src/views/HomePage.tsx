@@ -212,8 +212,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
-      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-white py-16 sm:py-20 relative z-0">
-        <SectionShapes variant="diamonds" bg="white" />
+      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">
+        <SectionShapes variant="diamonds" bg="white" className="hidden sm:block" />
 
         {!hasProducts && (
           <>
@@ -225,7 +225,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         )}
 
         {hasProducts && (
-          <div className="flex flex-col gap-16 sm:gap-20">
+          <div className="flex flex-col gap-6 sm:gap-20">
             {/* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago) */}
             <FlashOfferShelves
               products={CATALOG_PRODUCTS}
@@ -253,7 +253,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         )}
 
-        <div className="mt-12 text-center">
+        <div className="mt-6 text-center sm:mt-12">
           <button
             type="button"
             onClick={() => navigate('/todos-os-produtos')}
@@ -266,9 +266,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
-      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-white py-16 sm:py-20 relative">
-        <SectionShapes variant="circles" bg="white" />
-        <div className="flex flex-col gap-16 sm:gap-20">
+      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
+        <SectionShapes variant="circles" bg="white" className="hidden sm:block" />
+        <div className="flex flex-col gap-6 sm:gap-20">
           {shelvesFor('exclusive').map(({ list, items }) => (
             <HomeShelf
               key={list.id}
@@ -341,9 +341,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* 6. MAIS PRODUTOS — Nova seção após newsletter */}
-      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection') || shelvesFor('collection').length === 0} className="bg-white py-16 sm:py-20 relative">
-        <SectionShapes variant="mixed" bg="white" />
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-10 relative z-10">
+      <section style={{ order: sectionOrder('collection') }} hidden={sectionHidden('collection') || shelvesFor('collection').length === 0} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
+        <SectionShapes variant="mixed" bg="white" className="hidden sm:block" />
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 mb-4 sm:mb-10 relative z-10">
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold text-[#061748] tracking-tight">
               Explore Nossa Coleção Completa
@@ -355,7 +355,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
       {/* Fileiras = vitrines com lugar "Explore a coleção" em /admin/produtos */}
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-6 sm:gap-10">
         {shelvesFor('collection').map(({ list, items }) => (
           <HomeShelf
             key={list.id}

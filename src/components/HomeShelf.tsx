@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
 import { ProductCard } from './ProductCard';
+import { MobileProductRow } from './MobileProductRow';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -50,10 +51,16 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   if (products.length === 0) return null;
   const isRow = variant === 'row';
   const rows = Math.min(3, Math.max(1, list.rows ?? 1));
+  const morePath = MORE_PATHS[list.source] ?? '/todos-os-produtos';
 
   return (
-    // w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos
-    <div className={`relative z-10 w-full max-w-[1440px] mx-auto ${flush ? '' : 'px-4 sm:px-8 md:px-12'}`}>
+    <>
+    {/* Celular: fileira de cards compactos que se arrasta para o lado (igual às Ofertas do dia do topo) */}
+    <div className="relative z-10 w-full sm:hidden">
+      <MobileProductRow title={list.title} subtitle={list.subtitle} products={products} morePath={morePath} pixDiscountPercent={pixDiscountPercent} className="" />
+    </div>
+    {/* w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos */}
+    <div className={`relative z-10 hidden w-full max-w-[1440px] mx-auto sm:block ${flush ? '' : 'px-4 sm:px-8 md:px-12'}`}>
       <div className={isRow ? 'mb-4 flex flex-wrap items-center justify-between gap-3' : 'mb-8 flex flex-col items-center text-center gap-2'}>
         {isRow ? (
           <div className="min-w-0">
@@ -121,7 +128,17 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
       </div>
       )}
     </div>
+    </>
   );
+};
+
+/* "Ver todas" da fileira do celular conforme a origem da vitrine */
+const MORE_PATHS: Partial<Record<HomeProductList['source'], string>> = {
+  discounted: '/todos-os-produtos?lista=ofertas',
+  armacoes: '/armacoes',
+  'oculos-de-sol': '/oculos-de-sol',
+  'lentes-de-grau': '/lentes-de-grau',
+  'rayban-meta': '/rayban-meta',
 };
 
 /* Visível se o card cabe nas linhas: 1 por linha (celular), 2 (tablet), 3 (xl), 4 (2xl). Classes literais para o Tailwind. */

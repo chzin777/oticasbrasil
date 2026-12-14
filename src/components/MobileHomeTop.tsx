@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
-import { CompactProductCard } from './ProductCard';
+import { MobileProductRow as ProductRow } from './MobileProductRow';
 import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
 
 /* Topo da home no celular (estilo app de marketplace): banner no topo, atalhos em círculos e cards de produtos.
@@ -17,51 +17,6 @@ const SHORTCUTS = [
   { label: 'Mais vendidos', icon: 'trending_up', path: '/todos-os-produtos?lista=mais-vendidos' },
   { label: 'Novos', icon: 'new_releases', path: '/todos-os-produtos?lista=novos' },
 ];
-
-/* Fileira que se arrasta para o lado: 2 cards e meio na tela (o pedaço do terceiro mostra que dá para arrastar);
-   carrega mais 10 quando chega perto do fim e termina com "Ver todas" */
-const ProductRow: React.FC<{ title: string; products: EyewearProduct[]; morePath: string; pixDiscountPercent: number }> = ({
-  title, products, morePath, pixDiscountPercent,
-}) => {
-  const navigate = useNavigate();
-  const [visibleCount, setVisibleCount] = useState(10);
-  if (!products.length) return null;
-  return (
-    <section className="mt-5">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <h2 className="text-base font-bold text-[#061748]">{title}</h2>
-        <button type="button" onClick={() => navigate(morePath)} className="text-xs font-bold text-[#4156b8] cursor-pointer">
-          Ver todas
-        </button>
-      </div>
-      <div
-        onScroll={(event) => {
-          const row = event.currentTarget;
-          if (visibleCount < products.length && row.scrollLeft + row.clientWidth > row.scrollWidth - row.clientWidth) {
-            setVisibleCount((count) => Math.min(products.length, count + 10));
-          }
-        }}
-        className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {products.slice(0, visibleCount).map((product) => (
-          <div key={product.id} className="flex w-[38vw] max-w-[190px] shrink-0 snap-start">
-            <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={(item) => navigate(productPath(item))} />
-          </div>
-        ))}
-        {visibleCount >= products.length && (
-          <button
-            type="button"
-            onClick={() => navigate(morePath)}
-            className="flex w-[38vw] max-w-[190px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[28px]">arrow_forward</span>
-            Ver todas
-          </button>
-        )}
-      </div>
-    </section>
-  );
-};
 
 export const MobileHomeTop: React.FC<{
   theme: HeroTheme;
