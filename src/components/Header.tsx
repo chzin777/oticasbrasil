@@ -373,19 +373,21 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 <NotificationBell path={currentPage} />
-
-                <button
-                  onClick={onOpenCart}
-                  aria-label="Sacola de Compras"
-                  className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#061748] sm:text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[22px]">shopping_bag</span>
-                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#dbee2c] text-[#061748] text-[11px] font-bold leading-none flex items-center justify-center shadow-sm">
-                    {cartCount}
-                  </span>
-                </button>
               </>
             ) : null}
+
+            {/* Sacola: aparece com ou sem login (dá para comprar sem conta) */}
+            <button
+              type="button"
+              onClick={onOpenCart}
+              aria-label="Sacola de Compras"
+              className="relative w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#061748] sm:text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[22px]">shopping_bag</span>
+              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#dbee2c] text-[#061748] text-[11px] font-bold leading-none flex items-center justify-center shadow-sm">
+                {cartCount}
+              </span>
+            </button>
 
             {!userName ? (
               <button
