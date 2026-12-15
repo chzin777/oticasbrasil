@@ -99,9 +99,12 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
 }) => {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
+  // Ativos primeiro: o catálogo do ERP tem milhares de inativos, que ocupavam todas as vagas da lista
   const results = q
-    ? products.filter((product) => !exclude.includes(product.id)
-      && matchesProduct(product, q)).slice(0, 8)
+    ? products
+      .filter((product) => !exclude.includes(product.id) && matchesProduct(product, q))
+      .sort((a, b) => Number(b.active === true) - Number(a.active === true))
+      .slice(0, 20)
     : [];
   return (
     <div className="relative">
