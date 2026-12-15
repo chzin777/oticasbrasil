@@ -84,6 +84,17 @@ export const loadPoliciesWithProducts = async (queryable) => {
   }));
 };
 
+/* Referência do fabricante, tirada do nome do VM7: "OCS RAY BAN  REF-3016 1145O5" -> "3016 1145O5";
+   sem "REF" no nome, vale o que vem depois da marca: "ARM TOM FORD FT5420 074" -> "FT5420 074" */
+export const productReference = (erpName, brand = '') => {
+  const name = String(erpName || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const marked = name.match(/\bREF(?=[\s\-_.\d])[\s\-_.]*(.+)$/);
+  if (marked) return marked[1];
+  const prefix = name.match(/^(?:ARM|OCS) (.+)$/);
+  const label = String(brand || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  return prefix && label && prefix[1].startsWith(`${label} `) && /\d/.test(prefix[1]) ? prefix[1].slice(label.length + 1) : '';
+};
+
 export const registerAdminRoutes = (app, deps) => {
   const {
     pool,
@@ -103,6 +114,7 @@ export const registerAdminRoutes = (app, deps) => {
     enqueueHistoricalSync,
     integrationConfigured,
     mediaDirectory,
+    getCatalogStock = async () => null,
   } = deps;
 
   const findActiveAdmin = async (id) => {
@@ -838,6 +850,19 @@ export const registerAdminRoutes = (app, deps) => {
          ORDER BY o.created_at DESC
          LIMIT 500`,
       );
+      // O nome do produto pode ter sido trocado na loja: a referência sai do nome atual no VM7 ou, sem ele, do que ficou salvo no pedido
+      const catalog = await getCatalogStock().catch(() => null);
+      for (const order of rows) {
+        for (const item of order.items) {
+          const product = item.product || {};
+          const brand = product.brand;
+          const savedName = String(product.description || '').replace(/ - .*$/, '');
+          item.sku = String(product.sku || item.productId);
+          item.reference = productReference(catalog?.get(item.sku)?.name, brand)
+            || productReference(product.name, brand)
+            || (/^(?:ARM|OCS) /i.test(savedName) ? productReference(savedName, brand) : '');
+        }
+      }
       res.json({ orders: rows });
     } catch (error) {
       next(error);

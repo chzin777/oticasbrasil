@@ -739,7 +739,7 @@ const getCatalogStock = async () => {
     const quantity = isClosedStore(store) ? 0 : Number(row.QTDE_EST_DISP) || 0;
     let entry = map.get(sku);
     if (!entry) {
-      entry = { total: 0, byStore: new Map() };
+      entry = { total: 0, byStore: new Map(), name: String(row.PRODUTO || '').trim() };
       map.set(sku, entry);
     }
     entry.total += quantity;
@@ -1653,6 +1653,7 @@ const { requireAdmin } = registerAdminRoutes(app, {
   loadStoreState,
   mediaDirectory: path.join(root, 'media'),
   currentProducts,
+  getCatalogStock,
   enqueueOrderEvent: enqueueOrder,
   enqueueIntegrationEvent,
   enqueueHistoricalSync,

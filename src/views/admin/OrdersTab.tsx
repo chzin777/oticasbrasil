@@ -36,6 +36,9 @@ interface OrderRecord {
   phone: string | null;
   items: Array<{
     productId: string;
+    sku?: string;
+    /* Referência do fabricante, tirada do nome do produto no VM7 */
+    reference?: string;
     product: { name?: string; image?: string; selectedOptions?: { color?: string; size?: string } };
     quantity: number;
     unitPrice: string;
@@ -584,6 +587,12 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                         {item.product.name || item.productId}
                       </a>
                       <p className="text-[11px] text-[#8a93a8]">{[variant, `${item.quantity} × ${currency(item.unitPrice)}`].filter(Boolean).join(' · ')}</p>
+                      <p className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-[#8a93a8]">
+                        <span>SKU <span className="select-all font-mono font-semibold text-[#34415a]">{item.sku || item.productId}</span></span>
+                        {item.reference && (
+                          <span>Ref. <span className="select-all font-mono font-semibold text-[#34415a]">{item.reference}</span></span>
+                        )}
+                      </p>
                     </div>
                     <span className="shrink-0 text-[13px] font-bold tabular-nums text-[#0b1736]">{currency(Number(item.unitPrice) * item.quantity)}</span>
                   </li>
