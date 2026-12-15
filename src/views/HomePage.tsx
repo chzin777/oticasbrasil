@@ -174,10 +174,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* Seção conceitual da Ray-Ban, logo depois do topo (mesma posição dele) */}
-      <div style={{ order: sectionOrder('hero') }} className="bg-[#f2f4f6] pt-2 pb-2 sm:pt-0 sm:pb-14">
-        <div className="mx-auto max-w-[1440px] sm:px-8 md:px-12">
-          <RayBanEditorial products={CATALOG_PRODUCTS} />
-        </div>
+      <div style={{ order: sectionOrder('hero') }} className="relative z-[1]">
+        <RayBanEditorial products={CATALOG_PRODUCTS} />
       </div>
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}

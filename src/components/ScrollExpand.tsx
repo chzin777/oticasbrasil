@@ -8,6 +8,8 @@ const smoothstep = (edge0: number, edge1: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+const noOffset = () => 0;
+
 type ConfigKey =
   | 'startWidth'
   | 'startHeight'
@@ -19,7 +21,10 @@ type ConfigKey =
   | 'smoothing'
   | 'overlayScrim'
   | 'useWindowScroll'
-  | 'enabled';
+  | 'enabled'
+  | 'mobileStartWidth'
+  | 'mobileStartHeight'
+  | 'topOffset';
 
 export interface ScrollExpandProps {
   src?: string;
@@ -40,6 +45,17 @@ export interface ScrollExpandProps {
   overlayScrim?: number;
   useWindowScroll?: boolean;
   enabled?: boolean;
+  /** Tamanho inicial do quadro em telas com menos de 640px (sem ele, vale startWidth/startHeight) */
+  mobileStartWidth?: number;
+  mobileStartHeight?: number;
+  /** Altura do cabeçalho fixo que cobre o topo da tela (só com useWindowScroll) */
+  topOffset?: () => number;
+  /** Classes extras da foto (ex.: object-position por tamanho de tela) */
+  mediaClassName?: string;
+  /** Fundo do véu sobre a foto aberta; o padrão é branco */
+  scrimBackground?: string;
+  /** Esmaece a base para branco no fim do efeito */
+  bottomFade?: boolean;
   children?: ReactNode;
   background?: ReactNode;
   overlayAlign?: 'center' | 'left';
@@ -68,6 +84,12 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   overlayScrim = 0.45,
   useWindowScroll = false,
   enabled = true,
+  mobileStartWidth = startWidth,
+  mobileStartHeight = startHeight,
+  topOffset = noOffset,
+  mediaClassName = '',
+  scrimBackground,
+  bottomFade = true,
   children,
   background,
   overlayAlign = 'center',
@@ -101,7 +123,10 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     smoothing,
     overlayScrim,
     useWindowScroll,
-    enabled
+    enabled,
+    mobileStartWidth,
+    mobileStartHeight,
+    topOffset
   };
 
   const applyProgress = useCallback((p: number) => {
@@ -112,8 +137,11 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     const c = propsRef.current;
     const e = smoothstep(0, 1, p);
 
-    const w = c.startWidth + (100 - c.startWidth) * e;
-    const h = c.startHeight + (100 - c.startHeight) * e;
+    const narrow = window.innerWidth < 640;
+    const fromWidth = narrow ? c.mobileStartWidth : c.startWidth;
+    const fromHeight = narrow ? c.mobileStartHeight : c.startHeight;
+    const w = fromWidth + (100 - fromWidth) * e;
+    const h = fromHeight + (100 - fromHeight) * e;
     const ix = Math.max(0, (100 - w) / 2);
     const iy = Math.max(0, (100 - h) / 2);
     const r = c.startRadius + (c.endRadius - c.startRadius) * e;
@@ -138,6 +166,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     if (overlayRef.current) {
       const inn = smoothstep(0.68, 1, p);
       overlayRef.current.style.opacity = `${inn}`;
+      // Invisível também não recebe clique nem foco do teclado
+      overlayRef.current.style.visibility = inn > 0.05 ? 'visible' : 'hidden';
       overlayRef.current.style.transform = `translate3d(0, ${18 * (1 - inn)}px, 0)`;
     }
 
@@ -165,6 +195,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     let current = 0;
     let target = 0;
     let stageH = 0;
+    let offset = 0;
+    let width = 0;
     let running = false;
 
     const measure = () => {
@@ -172,14 +204,19 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       // In window-scroll mode, the stage height is the viewport height (full-screen expand).
       // The root itself gets sized to provide enough scroll runway for the animation.
       if (c.useWindowScroll) {
-        stageH = window.innerHeight;
+        offset = c.topOffset();
+        stage.style.top = `${offset}px`;
+        // lvh não muda quando a barra de endereço do celular some/aparece: a seção não dá tranco durante a rolagem
+        stage.style.height = `${window.innerHeight - offset}px`;
+        stage.style.height = `calc(100lvh - ${offset}px)`;
+        stageH = stage.clientHeight;
         const runway = stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance));
         root.style.height = `${runway}px`;
       } else {
         stageH = root.clientHeight;
       }
       if (stageH <= 0) return;
-      stage.style.height = `${stageH}px`;
+      if (!c.useWindowScroll) stage.style.height = `${stageH}px`;
       track.style.height = `${stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance))}px`;
       const w = root.clientWidth || stageH;
       stage.style.setProperty('--se-title-size', `${clamp(w * 0.075, 20, 84)}px`);
@@ -191,7 +228,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       const span = stageH * Math.max(0.01, c.scrollDistance);
       if (c.useWindowScroll) {
         const top = track.getBoundingClientRect().top;
-        return clamp(-top / span, 0, 1);
+        return clamp((offset - top) / span, 0, 1);
       }
       return clamp(root.scrollTop / span, 0, 1);
     };
@@ -225,7 +262,15 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     };
 
     const onResize = () => {
+      const previousHeight = stageH;
+      const previousWidth = width;
       measure();
+      width = root.clientWidth;
+      // Só a barra de endereço do celular mudou: segue a animação sem pular
+      if (stageH === previousHeight && width === previousWidth) {
+        onScroll();
+        return;
+      }
       target = readProgress();
       current = target;
       applyProgress(current);
@@ -265,9 +310,11 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     ) : (
       <img
         ref={mediaRef}
-        className="absolute inset-0 w-full h-full object-cover origin-center select-none [will-change:transform]"
+        className={`absolute inset-0 w-full h-full object-cover origin-center select-none [will-change:transform] ${mediaClassName}`}
         src={src}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         draggable={false}
       />
     );
@@ -286,10 +333,12 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
               {background}
             </div>
           ) : null}
-          <div
-            className="absolute bottom-0 left-0 right-0 h-32 z-[5] pointer-events-none bg-gradient-to-t from-white to-transparent opacity-0 [will-change:opacity]"
-            data-se-bottom-fade="true"
-          />
+          {bottomFade ? (
+            <div
+              className="absolute bottom-0 left-0 right-0 h-32 z-[5] pointer-events-none bg-gradient-to-t from-white to-transparent opacity-0 [will-change:opacity]"
+              data-se-bottom-fade="true"
+            />
+          ) : null}
           <div
             ref={frameRef}
             className="absolute inset-0 [clip-path:inset(21%_29%_21%_29%_round_24px)] [will-change:clip-path] z-[1]"
@@ -298,6 +347,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
             <div
               ref={scrimRef}
               className="absolute inset-0 opacity-0 pointer-events-none bg-[linear-gradient(to_top,rgba(255,255,255,0.92),rgba(255,255,255,0.4)_45%,rgba(255,255,255,0.18))]"
+              style={scrimBackground ? { background: scrimBackground } : undefined}
             />
             {children ? (
               <>
