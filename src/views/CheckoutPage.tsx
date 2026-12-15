@@ -8,11 +8,13 @@ import { StepDelivery } from '../components/StepDelivery';
 import { CardFormData, SavedCard, StepPayment } from '../components/StepPayment';
 import { usePickupStores } from '../components/StoreAvailability';
 import { OrderSummary } from '../components/OrderSummary';
+import { AddOnOffer, useAddOn } from '../components/AddOnOffer';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { formatCpf, formatPhone, isCustomerComplete, isValidCpf } from '../lib/utils';
 import {
   CustomerData,
   AddressData,
+  EyewearProduct,
   OrderItem,
   PaymentMethod,
   DeliveryMethod
@@ -70,6 +72,7 @@ interface CheckoutPageProps {
   /** Etapa "Seus dados" concluída */
   onIdentified: () => void;
   onUpdateQuantity: (id: string, delta: number) => void;
+  onAddItem: (product: EyewearProduct) => void;
   isSubmitting: boolean;
   onOpenCepModal: () => void;
   onOpenSupportModal: () => void;
@@ -108,6 +111,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onCheckout,
   onIdentified,
   onUpdateQuantity,
+  onAddItem,
   isSubmitting,
   onOpenCepModal,
   onOpenSupportModal,
@@ -121,6 +125,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   // Celular: resumo do pedido começa recolhido numa linha no topo (como ML/Shopee)
   const [summaryOpen, setSummaryOpen] = useState(false);
   const toast = useToast();
+  const addOn = useAddOn(items);
   const { payment, protection: protectionSettings } = useStoreSettings();
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -507,6 +512,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </button>
               )}
             </div>
+            {/* Celular: sugestão abaixo da etapa (no computador fica dentro do resumo) */}
+            {addOn && !isSubmitting && (
+              <AddOnOffer
+                product={addOn}
+                items={items}
+                productsTotal={baseSubtotalAfterCoupon}
+                pixPercent={paymentMethod === 'pix' ? payment.pix.discountPercent : 0}
+                onAdd={onAddItem}
+                className="lg:hidden"
+              />
+            )}
           </div>
 
           {/* RIGHT COLUMN: Sticky Order Summary (4 Cols). No celular aparece no topo só quando aberto */}
@@ -514,6 +530,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <OrderSummary
               items={items}
               onUpdateQuantity={onUpdateQuantity}
+              onAddItem={onAddItem}
               paymentMethod={paymentMethod}
               deliveryMethod={deliveryMethod}
               appliedCoupon={appliedCoupon}

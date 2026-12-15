@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
+import { AddOnOffer, useAddOn } from './AddOnOffer';
 import { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
 import { photo } from '../lib/photo';
@@ -42,6 +43,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const total = items.reduce((acc, i) => acc + i.price * i.quantity, 0);
   const { products } = useCatalogProducts();
+  const addOn = useAddOn(items);
   const { kits } = useCartPromotions(items);
   const [bestSellers, setBestSellers] = useState<string[]>(bestSellersCache ?? []);
 
@@ -157,7 +159,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ))}
 
             {/* Sugestão: o mais vendido da loja; sem vendas, o produto ativado mais recentemente */}
-            {suggestion && (
+            {addOn && <AddOnOffer product={addOn} items={items} productsTotal={Math.max(0, total - kits.discount)} onAdd={onAddSuggestion} />}
+            {!addOn && suggestion && (
               <div className="mt-4 pt-4 border-t border-[#eceef0]">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="material-symbols-outlined text-[#C4D600] text-[14px]">lightbulb</span>

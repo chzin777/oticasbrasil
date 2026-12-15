@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { startTransition, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { ProductShippingQuote } from '../components/ShippingOptions';
 import { BuyTogether, FlashOfferBanner, PriceAlertButton, ProductFreeShippingNote, useFreeShippingBadge } from '../components/ProductPromotions';
 import { usePromotions, withOffer } from '../lib/promotions';
@@ -96,6 +96,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     .filter((p): p is EyewearProduct => !!p && p.id !== product.id)
     .slice(0, 12);
 
+  // Vitrines do fim da página (dezenas de cards) entram logo depois da parte de cima: o clique no produto abre mais rápido
+  const [shelvesReady, setShelvesReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => startTransition(() => setShelvesReady(true)), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Infinite scroll: use fixed card dimensions to avoid layout-dependent jumps
   useEffect(() => {
     const container = similarRef.current;
@@ -128,7 +135,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [similarProducts]);
+  }, [similarProducts, shelvesReady]);
 
   const scrollSimilar = (direction: 'left' | 'right') => {
     const container = similarRef.current;
@@ -586,8 +593,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   </div>
                 </div>
 
-                <div ref={similarRef} className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {[...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => (
+                <div ref={similarRef} className={`flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${shelvesReady ? '' : 'min-h-[400px]'}`}>
+                  {shelvesReady && [...similarProducts, ...similarProducts, ...similarProducts].map((simProduct, idx) => (
                     <ProductCard
                       key={`similar-${simProduct.id}-${idx}`}
                       product={simProduct}

@@ -129,6 +129,18 @@ const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
   );
 };
 
+/* Bloco do formulário do produto: campos do mesmo assunto juntos, com título */
+const FormSection: React.FC<{ icon: string; title: string; hint?: string; children: React.ReactNode }> = ({ icon, title, hint, children }) => (
+  <section className="rounded-xl border border-[#e6eaf1] p-4 sm:p-5">
+    <header className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <span className="material-symbols-outlined text-[18px] text-[#4156b8]">{icon}</span>
+      <h5 className="text-[13px] font-bold text-[#142344]">{title}</h5>
+      {hint && <span className="text-[11px] text-[#767680]">{hint}</span>}
+    </header>
+    <div className="grid grid-cols-2 items-start gap-4 md:grid-cols-12">{children}</div>
+  </section>
+);
+
 const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
   useSiteData();
   const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
@@ -397,7 +409,28 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
           <p className="mt-1 text-xs text-[#7b8497]">{sectionInfo?.description}</p>
         </div>
         <div className={stepCls('basics')}>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-12">
+          <div className="space-y-4">
+            <label className={`flex cursor-pointer select-none items-center justify-between gap-3 rounded-xl border px-4 py-3 ${p.active === true ? 'border-emerald-200 bg-emerald-50' : 'border-[#e6eaf1] bg-[#fafbfd]'}`}>
+              <span>
+                <span className={`block text-sm font-bold ${p.active === true ? 'text-emerald-700' : 'text-[#24324b]'}`}>
+                  {p.active === true ? 'Produto ativo na loja' : 'Produto inativo'}
+                </span>
+                <span className="block text-[11px] text-[#767680]">
+                  {p.active === true ? 'O cliente vê e pode comprar.' : 'Não aparece na loja. Ligue para publicar.'}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                className="peer sr-only"
+                checked={p.active === true}
+                onChange={(e) => set('active', e.target.checked)}
+              />
+              <div className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-emerald-500 peer-focus:ring-2 peer-focus:ring-emerald-300">
+                <div className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${p.active === true ? 'translate-x-5' : 'translate-x-0'}`} />
+              </div>
+            </label>
+
+            <FormSection icon="badge" title="Identificação">
             <Field label="Nome na loja" hint="O cliente vê este nome" required className="col-span-2 md:col-span-6">
               <input
                 autoFocus
@@ -423,7 +456,10 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
             <Field label="Marca" className="col-span-2 md:col-span-4">
               <input className={inputCls} placeholder="Marca do produto" value={p.brand} onChange={(e) => set('brand', e.target.value)} />
             </Field>
-            <Field label="Categoria" className="col-span-1 md:col-span-3">
+            </FormSection>
+
+            <FormSection icon="category" title="Classificação">
+            <Field label="Categoria" className="col-span-1 md:col-span-4">
               <CustomSelect
                 searchable
                 className={inputCls}
@@ -432,10 +468,16 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 options={CATEGORIES}
               />
             </Field>
-            <Field label="Subcategoria" className="col-span-1 md:col-span-3">
+            <Field label="Subcategoria" className="col-span-1 md:col-span-4">
               <input className={inputCls} placeholder="Ex.: ARM ACETATO" value={p.subcategory ?? ''} onChange={(e) => set('subcategory', e.target.value)} />
             </Field>
-            <Field label="Preço (R$)" hint="Preço cheio, antes do desconto" required className="col-span-1 md:col-span-3">
+            <Field label="Selo" className="col-span-2 md:col-span-4">
+              <input className={inputCls} placeholder="Ex.: Mais Vendido (opcional)" value={p.badge ?? ''} onChange={(e) => set('badge', e.target.value)} />
+            </Field>
+            </FormSection>
+
+            <FormSection icon="sell" title="Preço">
+            <Field label="Preço (R$)" hint="Preço cheio, antes do desconto" required className="col-span-1 md:col-span-4">
               <input
                 type="text"
                 inputMode="decimal"
@@ -493,26 +535,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 }}
               />
             </Field>
-            {p.erpOfferPrice != null && p.erpOfferPrice > 0 && (
-              <Field label="Preço Oferta VM7 (só consulta)" hint="Não é usado na loja: o preço de venda é sempre o Preço" className="col-span-1 md:col-span-3">
-                <input className={inputCls} disabled value={fmtBRL(p.erpOfferPrice)} />
-              </Field>
-            )}
-            <Field label="Custo (R$)" className="col-span-1 md:col-span-3">
-              <input type="number" min={0} step="0.01" className={inputCls} placeholder="Custo unitário" value={p.cost ?? ''} onChange={(e) => set('cost', e.target.value === '' ? undefined : num(e.target.value))} />
-            </Field>
-            <Field label="Estoque" className="col-span-1 md:col-span-2">
-              <input type="number" min={0} step="1" className={inputCls} placeholder="Qtd. disponível" value={p.stock ?? ''} onChange={(e) => set('stock', e.target.value === '' ? undefined : num(e.target.value))} />
-            </Field>
-            {(p.stockByStore?.length ?? 0) > 0 && (
-              <Field label="Estoque por loja (ERP)" className="col-span-2 md:col-span-12 md:order-last">
-                <StoreStockList product={p} />
-              </Field>
-            )}
-            <Field label="Preço final (R$)" hint="Preço com o desconto: é o que o cliente paga" className="col-span-1 md:col-span-3">
-              <input className={`${inputCls} font-bold`} disabled value={fmtBRL(p.price)} />
-            </Field>
-            <Field label="Desconto (%)" className="col-span-1 md:col-span-2">
+            <Field label="Desconto (%)" className="col-span-1 md:col-span-4">
               <input
                 type="number"
                 min={0}
@@ -524,32 +547,38 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 onChange={(e) => applyPercent(e.target.value === '' ? 0 : Number(e.target.value))}
               />
             </Field>
-            <Field label="Selo" className="col-span-2 md:col-span-4">
-              <input className={inputCls} placeholder="Ex.: Mais Vendido (opcional)" value={p.badge ?? ''} onChange={(e) => set('badge', e.target.value)} />
+            <Field label="Preço final (R$)" hint="É o que o cliente paga" className="col-span-2 md:col-span-4">
+              <input className={`${inputCls} font-bold`} disabled value={fmtBRL(p.price)} />
             </Field>
-            <div className="col-span-2 md:col-span-4 flex items-center gap-3 pt-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-                <input
-                  type="checkbox"
-                  className="peer sr-only"
-                  checked={p.active === true}
-                  onChange={(e) => set('active', e.target.checked)}
-                />
-                <div className="relative h-6 w-11 rounded-full bg-slate-200 transition peer-checked:bg-emerald-500 peer-focus:ring-2 peer-focus:ring-emerald-300">
-                  <div className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${p.active === true ? 'translate-x-5' : 'translate-x-0'}`} />
-                </div>
-                <span className={`text-sm font-bold ${p.active === true ? 'text-emerald-700' : 'text-slate-500'}`}>
-                  {p.active === true ? 'Produto ativo na loja' : 'Produto inativo'}
-                </span>
-              </label>
-            </div>
+            <Field label="Custo (R$)" className="col-span-1 md:col-span-4">
+              <input type="number" min={0} step="0.01" className={inputCls} placeholder="Custo unitário" value={p.cost ?? ''} onChange={(e) => set('cost', e.target.value === '' ? undefined : num(e.target.value))} />
+            </Field>
+            {p.erpOfferPrice != null && p.erpOfferPrice > 0 && (
+              <Field label="Preço Oferta VM7" hint="Só consulta, não é usado na loja" className="col-span-1 md:col-span-4">
+                <input className={inputCls} disabled value={fmtBRL(p.erpOfferPrice)} />
+              </Field>
+            )}
+            </FormSection>
+
+            <FormSection icon="inventory_2" title="Estoque">
+            <Field label="Quantidade" className="col-span-2 md:col-span-4">
+              <input type="number" min={0} step="1" className={inputCls} placeholder="Qtd. disponível" value={p.stock ?? ''} onChange={(e) => set('stock', e.target.value === '' ? undefined : num(e.target.value))} />
+            </Field>
+            {(p.stockByStore?.length ?? 0) > 0 && (
+              <div className="col-span-2 md:col-span-8">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#596276]">Por loja (VM7)</p>
+                <div className="max-h-64 overflow-y-auto"><StoreStockList product={p} /></div>
+              </div>
+            )}
+            </FormSection>
+
             {!isNew && (() => {
               const siblings = variantsOf(p, catalogProducts).filter((v) => v.id !== p.id);
               const manual = !!p.variantGroup && p.variantGroup !== 'none';
               return (
-                <div className="col-span-2 md:col-span-12 mt-2 rounded-xl border border-[#e1e5ec] bg-[#fafbfd] p-3 sm:p-4">
+                <div className="rounded-xl border border-[#e6eaf1] p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[13px] font-bold text-[#142344]">Variações no site</p>
+                    <p className="flex items-center gap-2 text-[13px] font-bold text-[#142344]"><span className="material-symbols-outlined text-[18px] text-[#4156b8]">palette</span>Variações no site</p>
                     <span className="text-[11px] text-[#767680]">
                       {p.variantGroup === 'none' ? 'Separado: aparece sozinho na loja'
                         : siblings.length === 0 ? 'Sem outras cores/tamanhos do mesmo modelo'
@@ -688,23 +717,24 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
           )}
         </div>
 
-        <div className={`grid gap-5 md:grid-cols-6 ${stepCls('details')}`}>
-          <Field label="Cor principal" className="md:col-span-2">
+        <div className={`space-y-4 ${stepCls('details')}`}>
+          <FormSection icon="palette" title="Características">
+          <Field label="Cor principal" className="col-span-1 md:col-span-4">
             <input className={inputCls} value={p.colorName} onChange={(e) => set('colorName', e.target.value)} />
           </Field>
-          <Field label="Cor (código)" className="md:col-span-2">
+          <Field label="Cor (código)" className="col-span-1 md:col-span-4">
             <div className="flex gap-2">
               <input type="color" className="h-[42px] w-14 rounded-xl border border-[#c6c5d0] bg-white p-1 cursor-pointer" value={p.colorHex} onChange={(e) => set('colorHex', e.target.value)} />
               <input className={inputCls} value={p.colorHex} onChange={(e) => set('colorHex', e.target.value)} />
             </div>
           </Field>
-          <Field label="Formato" className="md:col-span-2">
+          <Field label="Formato" className="col-span-2 md:col-span-4">
             <input className={inputCls} value={p.shape} onChange={(e) => set('shape', e.target.value)} />
           </Field>
-          <Field label="Material" className="md:col-span-3">
+          <Field label="Material" className="col-span-2 md:col-span-6">
             <input className={inputCls} value={p.material} onChange={(e) => set('material', e.target.value)} />
           </Field>
-          <Field label="Calibres disponíveis" hint="Separados por vírgula" className="md:col-span-3">
+          <Field label="Calibres disponíveis" hint="Separados por vírgula" className="col-span-2 md:col-span-6">
             <input
               className={inputCls}
               value={p.availableCalibres.join(', ')}
@@ -714,14 +744,19 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
               }}
             />
           </Field>
-          <Field label="Descrição curta" className="md:col-span-6">
+          </FormSection>
+
+          <FormSection icon="notes" title="Textos da página do produto">
+          <Field label="Descrição curta" className="col-span-2 md:col-span-12">
             <textarea rows={2} className={inputCls} value={p.description} onChange={(e) => set('description', e.target.value)} />
           </Field>
-          <Field label="História completa" className="md:col-span-6">
-            <textarea rows={3} className={inputCls} value={p.fullStory ?? ''} onChange={(e) => set('fullStory', e.target.value)} />
+          <Field label="História completa" className="col-span-2 md:col-span-12">
+            <textarea rows={4} className={inputCls} value={p.fullStory ?? ''} onChange={(e) => set('fullStory', e.target.value)} />
           </Field>
-          <div className="md:col-span-6">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#596276]">Tags do produto</p>
+          </FormSection>
+
+          <FormSection icon="label" title="Tags do produto">
+          <div className="col-span-2 md:col-span-12">
             {getProductTags().length === 0 ? (
               <p className="rounded-lg border border-dashed border-[#d9deea] px-3 py-3 text-xs text-[#8992a4]">
                 Nenhuma tag cadastrada. Crie tags na seção Tags do painel.
@@ -752,11 +787,11 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
               </div>
             )}
           </div>
+          </FormSection>
         </div>
 
         <div className={stepCls('specs')}>
-          <h4 className="text-sm font-bold text-[#061748] mb-3">Especificações técnicas</h4>
-          <div className="grid md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             <Field label="Largura da lente"><input className={inputCls} value={p.specs.lensWidth} onChange={(e) => setSpec('lensWidth', e.target.value)} /></Field>
             <Field label="Ponte"><input className={inputCls} value={p.specs.bridgeWidth} onChange={(e) => setSpec('bridgeWidth', e.target.value)} /></Field>
             <Field label="Haste"><input className={inputCls} value={p.specs.templeLength} onChange={(e) => setSpec('templeLength', e.target.value)} /></Field>
@@ -768,12 +803,9 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
         </div>
 
         <div className={`${stepCls('seo')} space-y-5`}>
-          <div>
-            <h4 className="text-sm font-bold text-[#061748]">SEO da página do produto</h4>
-            <p className="mt-1 text-xs text-[#767680]">
-              Campos opcionais. Se ficarem vazios, o título e a descrição do produto serão usados automaticamente.
-            </p>
-          </div>
+          <p className="text-xs text-[#767680]">
+            Campos opcionais. Se ficarem vazios, o título e a descrição do produto serão usados automaticamente.
+          </p>
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="Título para buscadores" hint="Ideal: até 60 caracteres">
               <input
@@ -809,19 +841,6 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
       </div>
 
       <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-[#edf0f5] bg-[#fafbfc] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          {!isNew && (
-            <button
-              type="button"
-              onClick={() => {
-                const nextActive = p.active !== true;
-                set('active', nextActive);
-              }}
-              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer sm:mr-auto ${p.active === true ? 'text-amber-700 border-amber-200 hover:bg-amber-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
-            >
-              <span className="material-symbols-outlined text-[18px]">{p.active === true ? 'visibility_off' : 'visibility'}</span>
-              {p.active === true ? 'Inativar produto' : 'Ativar produto'}
-            </button>
-          )}
           <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
             <button type="button" onClick={onClose} className={ghostBtn}>Cancelar</button>
             {isNew && step > 0 && (

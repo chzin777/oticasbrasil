@@ -9,9 +9,10 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { withOffer } from './lib/promotions';
 import { useCartPromotions } from './components/CartPromotions';
 import { EMPTY_SHIPPING, type ShippingState } from './components/ShippingOptions';
-import { useParams, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
-import { SiteRoutesContext } from './siteRoutes';
+import { clientRouteName, clientRouteTitle, productSlugFromPath } from './lib/clientRoutes';
+import { SiteRoutesContext, type SiteRouteName } from './siteRoutes';
 import { Header } from './components/Header';
 import {
   AboutPage,
@@ -152,10 +153,9 @@ function ProductPageRoute({
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   onAddToCart: (item: OrderItem) => void;
 }) {
-  const { slug } = useParams<{ slug: string }>();
+  const rawSlug = productSlugFromPath(usePathname());
   // Assina o catálogo: no acesso direto ao link o produto só existe depois que a API responde
   const { products, loading, error } = useCatalogProducts();
-  const rawSlug = slug || '';
   // Link com nome (/produto/nome-do-produto-123) ou só o código (/produto/123)
   const candidates = [rawSlug, ...productIdCandidates(rawSlug)];
   const product = candidates.map((id) => products.find(p => p.id === id)).find(Boolean)
@@ -163,6 +163,13 @@ function ProductPageRoute({
       const fallback = candidates.map((id) => CATALOG_PRODUCTS.find(p => p.id === id && p.active === true)).find(Boolean);
       return fallback ? withOffer(fallback) : undefined;
     })();
+
+  // Título da aba (mesma regra de app/produto/[slug]/page.tsx)
+  const tabTitle = product && (product.seoTitle?.trim()
+    || `${product.name}${product.name.toLowerCase().includes(product.brand.toLowerCase()) ? '' : ` ${product.brand}`} | Óticas Brasil`);
+  useEffect(() => {
+    if (tabTitle) document.title = tabTitle;
+  }, [tabTitle]);
 
   if (!product) {
     if (loading || (products.length === 0 && !error)) {
@@ -182,6 +189,19 @@ function ProductPageRoute({
       onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
       onAddToCart={onAddToCart}
     />
+  );
+}
+
+/* Página que a loja monta sozinha (clientRoutes) é escolhida pelo endereço e aparece na hora do clique;
+   a versão do servidor (children) fica montada sem exibir nada. Nas outras rotas vale a do servidor. */
+const HIDDEN_ROUTES: Partial<Record<SiteRouteName, React.ReactNode>> = { notFound: null };
+function ActiveRoute({ name, children }: { name: SiteRouteName | null; children: React.ReactNode }) {
+  const routes = React.useContext(SiteRoutesContext);
+  return (
+    <>
+      {name && <React.Fragment key={name}>{routes[name]}</React.Fragment>}
+      <SiteRoutesContext.Provider value={name ? HIDDEN_ROUTES : routes}>{children}</SiteRoutesContext.Provider>
+    </>
   );
 }
 
@@ -230,8 +250,9 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const poppedRef = React.useRef(false);
   useEffect(() => {
     const onPop = () => { poppedRef.current = true; };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    // Na captura: precisa rodar antes do Next trocar a página, senão a marca sobrava para o próximo clique (que abria no meio da tela)
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
   }, []);
   useEffect(() => {
     if (poppedRef.current) {
@@ -239,6 +260,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       return;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
+  useEffect(() => {
+    const title = clientRouteTitle(location.pathname);
+    if (title) document.title = title;
   }, [location.pathname]);
 
   const [customer, setCustomer] = useState<CustomerData>({ name: '', cpf: '', email: '', phone: '' });
@@ -1219,6 +1244,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onCheckout={handleCheckout}
               onIdentified={saveGuestBag}
               onUpdateQuantity={handleUpdateItemQuantity}
+              onAddItem={handleAddSuggestion}
               isSubmitting={isSubmitting}
               account={account}
               authLoading={authLoading}
@@ -1233,7 +1259,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
             />
           ),
         }}>
-          {children}
+          <ActiveRoute name={clientRouteName(location.pathname)}>{children}</ActiveRoute>
         </SiteRoutesContext.Provider>
       </main>
 

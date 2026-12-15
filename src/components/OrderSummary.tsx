@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EMPTY_SHIPPING, type ShippingState } from './ShippingOptions';
 import { deliveryDateLabel } from '../lib/deliveryDate';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
-import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
+import { AddOnOffer, useAddOn } from './AddOnOffer';
+import { EyewearProduct, OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
@@ -14,6 +15,8 @@ const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').re
 interface OrderSummaryProps {
   items: OrderItem[];
   onUpdateQuantity?: (id: string, delta: number) => void;
+  /** Adiciona a sugestão "Leve também" (no celular ela fica abaixo da etapa, em CheckoutPage) */
+  onAddItem?: (product: EyewearProduct) => void;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
   appliedCoupon: string | null;
@@ -37,6 +40,7 @@ interface OrderSummaryProps {
 export const OrderSummary: React.FC<OrderSummaryProps> = ({
   items,
   onUpdateQuantity,
+  onAddItem,
   paymentMethod,
   deliveryMethod,
   appliedCoupon,
@@ -59,6 +63,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
+  const addOn = useAddOn(items);
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const { kits: kitPromo, freeShipping } = useCartPromotions(items, shippingState);
   const kitDiscount = Math.min(Math.max(0, subtotal - policyDiscount), kitPromo.discount);
@@ -189,6 +194,17 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             </div>
           ))}
         </div>
+
+        {addOn && onAddItem && !isSubmitting && (
+          <AddOnOffer
+            product={addOn}
+            items={items}
+            productsTotal={baseSubtotalAfterDiscounts}
+            pixPercent={paymentMethod === 'pix' ? payment.pix.discountPercent : 0}
+            onAdd={onAddItem}
+            className="hidden lg:block"
+          />
+        )}
 
         {/* Coupon Accordion/Input */}
         <form onSubmit={handleApplyCoupon} className="flex flex-col gap-1.5 pt-1">

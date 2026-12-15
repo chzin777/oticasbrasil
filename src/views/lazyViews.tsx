@@ -81,7 +81,7 @@ export const preloadViews = () => {
     if (cancelled || !loader) return;
     void loader().catch(() => {}).then(() => idle(next));
   };
-  const timer = window.setTimeout(() => idle(next), 3500);
+  const timer = window.setTimeout(() => idle(next), 1200);
   return () => {
     cancelled = true;
     window.clearTimeout(timer);
