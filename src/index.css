@@ -5,6 +5,11 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* Loja sempre em tema claro: o "only" impede o navegador de escurecer a página em aparelhos no modo escuro */
+:root {
+  color-scheme: only light;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

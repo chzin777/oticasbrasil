@@ -55,7 +55,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, colorScheme: 'only light' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
