@@ -31,7 +31,7 @@ export const CheckoutContext: React.FC<CheckoutContextProps> = ({ onOpenSupportM
             onClick={onOpenSupportModal}
             className="text-xs font-bold text-[#4156b8] hover:underline cursor-pointer flex items-center gap-1"
           >
-            WhatsApp (11) 98765-4321
+            WhatsApp (62) 99374-7027
           </button>
         </div>
       </div>

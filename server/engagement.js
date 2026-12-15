@@ -540,7 +540,7 @@ export const registerEngagement = (app, deps) => {
   /* Carrinho parado há mais de 3 horas (até 3 dias), sem pedido depois dele: um lembrete a cada 7 dias */
   const remindAbandonedCarts = async () => {
     const { rows } = await pool.query(
-      `SELECT c.customer_id, c.items, c.updated_at, cu.name, cu.email
+      `SELECT DISTINCT ON (cu.email) c.customer_id, c.items, c.updated_at, c.recovery_token, cu.name, cu.email, cu.guest
        FROM carts c JOIN customers cu ON cu.id = c.customer_id
        WHERE jsonb_array_length(c.items) > 0
          AND c.updated_at < NOW() - INTERVAL '3 hours'
@@ -548,8 +548,17 @@ export const registerEngagement = (app, deps) => {
          AND (c.reminder_sent_at IS NULL OR c.reminder_sent_at < NOW() - INTERVAL '7 days')
          AND cu.blocked = FALSE
          AND NOT EXISTS (
-           SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.created_at > c.updated_at - INTERVAL '10 minutes'
+           -- Comprou depois, com ou sem conta: mesmo cliente, e-mail ou CPF
+           SELECT 1 FROM orders o JOIN customers b ON b.id = o.customer_id
+            WHERE (b.id = cu.id OR b.email = cu.email OR (cu.cpf <> '' AND b.cpf = cu.cpf))
+              AND o.created_at > c.updated_at - INTERVAL '10 minutes'
          )
+         -- No máximo um lembrete por semana para o mesmo e-mail
+         AND NOT EXISTS (
+           SELECT 1 FROM carts sent JOIN customers s ON s.id = sent.customer_id
+            WHERE s.email = cu.email AND sent.reminder_sent_at > NOW() - INTERVAL '7 days'
+         )
+       ORDER BY cu.email, c.updated_at DESC
        LIMIT 50`,
     );
     if (!rows.length) return;
@@ -562,7 +571,8 @@ export const registerEngagement = (app, deps) => {
       // Marca antes de enviar: se o envio falhar, não insiste em loop a cada rodada
       const { rowCount } = await pool.query(
         `UPDATE carts SET reminder_sent_at = NOW()
-         WHERE customer_id = $1 AND updated_at = $2`,
+         -- O banco guarda microssegundos e o JavaScript só milissegundos: comparar direto nunca batia
+         WHERE customer_id = $1 AND date_trunc('milliseconds', updated_at) = $2`,
         [cart.customer_id, cart.updated_at],
       );
       if (!rowCount || !items.length) continue;
@@ -583,7 +593,7 @@ export const registerEngagement = (app, deps) => {
           intro: 'Guardamos tudo do jeitinho que você deixou. Finalize quando quiser, mas fique de olho: o estoque é limitado.',
           body: `${itemsTable(items)}${totalsTable([{ label: 'Total dos produtos', value: money(total), strong: true }])}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#f5f7fb;border-radius:14px;"><tr>${perks.map(([, title, text]) => `<td valign="top" width="33%" style="padding:16px 14px;font:400 12px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#4a5671;"><strong style="display:block;margin-bottom:3px;color:#0b1736;font-size:13px;">${title}</strong>${text}</td>`).join('')}</tr></table>`,
-          cta: { label: 'Finalizar minha compra', url: `${siteUrl}/checkout` },
+          cta: { label: 'Finalizar minha compra', url: cart.guest && cart.recovery_token ? `${siteUrl}/checkout#sacola=${cart.recovery_token}` : `${siteUrl}/checkout` },
           footnote: 'Você recebeu este lembrete porque deixou itens na sacola da loja online da Óticas Brasil. Enviamos no máximo um lembrete por semana.',
         }),
       ).catch((error) => console.error('[carrinho-abandonado] Falha ao enviar:', error.message));

@@ -963,7 +963,9 @@ app.post('/api/integrations/crm/events', async (req, res, next) => {
       const order = rows[0];
       const normalizePhone = (value) => {
         const digits = String(value || '').replace(/\D/g, '');
-        return digits.startsWith('55') && digits.length >= 12 ? digits.slice(2) : digits;
+        const local = digits.startsWith('55') && digits.length >= 12 ? digits.slice(2) : digits;
+        // O WhatsApp às vezes informa o celular sem o nono dígito
+        return local.length === 11 && local[2] === '9' ? local.slice(0, 2) + local.slice(3) : local;
       };
       if (!order || !order.customer_phone || normalizePhone(order.customer_phone) !== normalizePhone(phone)) {
         return res.json({ message: 'Não localizei esse pedido para este número. Confira a conversa ou fale com a nossa equipe.' });
@@ -1756,11 +1758,46 @@ app.put('/api/cart', requireSameOrigin, requireCustomer, async (req, res, next) 
 
 /* Compra sem cadastro: guarda os dados de contato do visitante logo antes do pedido. Não consulta nem altera contas:
    quem usa o e-mail de uma conta compra normalmente, sem ver nada dela. */
+const sanitizeCartItems = (items) => (Array.isArray(items) ? items.slice(0, 100) : [])
+  .filter((item) => item && typeof item.productId === 'string' && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99)
+  .map((item) => ({
+    productId: item.productId.slice(0, 120),
+    quantity: item.quantity,
+    options: Object.fromEntries(['color', 'size', 'lensType']
+      .filter((key) => typeof item.options?.[key] === 'string')
+      .map((key) => [key, item.options[key].slice(0, 120)])),
+  }));
+
+/* Sacola de quem compra sem cadastro: guardada para o lembrete por e-mail se a pessoa parar no meio */
+const saveGuestCart = async (guestId, rawItems) => {
+  const items = sanitizeCartItems(rawItems);
+  if (!items.length) return;
+  await pool.query(
+    `INSERT INTO carts (customer_id, items, updated_at, recovery_token) VALUES ($1, $2::jsonb, NOW(), $3)
+     ON CONFLICT (customer_id) DO UPDATE SET items = EXCLUDED.items, updated_at = NOW(),
+       recovery_token = COALESCE(carts.recovery_token, EXCLUDED.recovery_token)`,
+    [guestId, JSON.stringify(items), newAccessToken()],
+  );
+};
+
+/* Link do lembrete: devolve só os produtos da sacola, nunca os dados da pessoa */
+app.get('/api/checkout/bag/:token', async (req, res, next) => {
+  try {
+    if (!(await engagement.limitByIp(req, res, 'guest-bag', 60, 3600))) return;
+    const { rows } = await pool.query('SELECT items FROM carts WHERE recovery_token = $1', [String(req.params.token).slice(0, 100)]);
+    if (!rows[0]) return jsonError(res, 404, 'Esta sacola não está mais disponível.');
+    res.set('Cache-Control', 'no-store');
+    res.json({ items: sanitizeCartItems(rows[0].items) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post('/api/checkout/guest', requireSameOrigin, async (req, res, next) => {
   try {
     const session = await getSession(req);
     if (session?.role === 'customer') return jsonError(res, 409, 'Você já entrou na sua conta. Recarregue a página para continuar.');
-    if (!(await engagement.limitByIp(req, res, 'guest-checkout', 40, 3600))) return;
+    if (!(await engagement.limitByIp(req, res, 'guest-checkout', 120, 3600))) return;
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ').slice(0, 160) : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : '';
     const cpf = String(req.body?.cpf || '').replace(/\D/g, '');
@@ -1782,7 +1819,10 @@ app.post('/api/checkout/guest', requireSameOrigin, async (req, res, next) => {
       const guest = rows[0];
       const same = guest && guest.name === name && guest.email === email && guest.cpf === cpf && guest.phone === phone;
       // Resposta perdida: o pedido desta tentativa já existe e vai ser devolvido, sem cobrar de novo
-      if (guest && (same || guest.same_attempt)) return res.json({ ok: true });
+      if (guest && (same || guest.same_attempt)) {
+        if (!guest.same_attempt) await saveGuestCart(session.id, req.body?.items);
+        return res.json({ ok: true });
+      }
       if (guest && guest.orders === 0) {
         await pool.query(
           // Outro CPF = outro cadastro no Asaas
@@ -1791,6 +1831,7 @@ app.post('/api/checkout/guest', requireSameOrigin, async (req, res, next) => {
             WHERE id = $5 AND guest`,
           [name, email, cpf, phone, session.id],
         );
+        await saveGuestCart(session.id, req.body?.items);
         return res.json({ ok: true });
       }
       // Dados diferentes depois de uma compra: registro novo, para não mudar o pedido anterior
@@ -1800,6 +1841,7 @@ app.post('/api/checkout/guest', requireSameOrigin, async (req, res, next) => {
       'INSERT INTO customers (id, email, name, cpf, phone, guest, email_verified) VALUES ($1, $2, $3, $4, $5, TRUE, FALSE)',
       [id, email, name, cpf, phone],
     );
+    await saveGuestCart(id, req.body?.items);
     await createSession(res, { id, role: 'guest' });
     res.status(201).json({ ok: true });
   } catch (error) {

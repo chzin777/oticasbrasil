@@ -62,7 +62,7 @@ export const StepIdentification: React.FC<StepIdentificationProps> = ({ customer
             className={inputClass}
             placeholder="seu.email@exemplo.com"
           />
-          {onLogin && <span className="pl-1 text-[11px] text-[#767680]">O link para acompanhar o pedido vai para ele</span>}
+          {onLogin && <span className="pl-1 text-[11px] text-[#767680]">Enviamos o link do pedido e, se você parar no meio, um lembrete da sacola</span>}
         </label>
 
         <label className="flex flex-col gap-1.5">

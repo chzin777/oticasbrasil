@@ -262,6 +262,9 @@ ON CONFLICT (id) DO NOTHING;
 /* ---------- Engajamento: carrinho abandonado, avise-me, avaliações e avisos de pedido ---------- */
 
 ALTER TABLE carts ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
+-- Código do link "voltar para a sacola" no e-mail de quem não tem conta
+ALTER TABLE carts ADD COLUMN IF NOT EXISTS recovery_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS carts_recovery_token_idx ON carts (recovery_token) WHERE recovery_token IS NOT NULL;
 -- Última situação do pedido já avisada por e-mail. Na criação da coluna, os pedidos antigos contam como avisados.
 DO $$
 BEGIN

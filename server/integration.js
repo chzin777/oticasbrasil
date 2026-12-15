@@ -30,7 +30,14 @@ export const enqueueIntegrationEvent = async (queryable, eventType, data) => {
   );
 };
 
+/* WhatsApp só entre 8h e 21h (Brasília); fora disso o lembrete espera a próxima janela */
+const isReminderHour = () => {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  return hour >= 8 && hour < 21;
+};
+
 const enqueuePixReminders = async (pool) => {
+  if (!isReminderHour()) return;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -51,7 +58,9 @@ const enqueuePixReminders = async (pool) => {
              AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') <= NOW() + INTERVAL '2 hours')
            OR
            (o.pix_reminder_after_sent_at IS NULL
-             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') <= NOW())
+             -- Só Pix vencido há menos de um dia: pedido antigo não recebe cobrança
+             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') <= NOW()
+             AND COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') > NOW() - INTERVAL '24 hours')
          )
        ORDER BY COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours')
        FOR UPDATE OF o SKIP LOCKED

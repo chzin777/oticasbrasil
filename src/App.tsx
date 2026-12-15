@@ -99,6 +99,11 @@ const ACCOUNT_HINT_KEY = 'oticas-account-name';
 const CHECKOUT_STATE_KEY = 'oticas-checkout';
 // Dados digitados por quem compra sem cadastro: sobrevivem a uma recarga, mas somem ao fechar a aba
 const GUEST_FORM_KEY = 'oticas-checkout-dados';
+const bagLines = (items: OrderItem[]) => items.map((item) => ({
+  productId: item.id,
+  quantity: item.quantity,
+  options: { color: item.color, size: item.size, lensType: item.lensType },
+}));
 // Páginas em que a sessão é conferida antes de mostrar (o checkout abre também sem conta)
 const ACCOUNT_PATHS = ['/checkout', '/minha-conta', '/minhas-compras'];
 
@@ -731,7 +736,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...customer, idempotencyKey: attempt.key }),
+          body: JSON.stringify({ ...customer, idempotencyKey: attempt.key, items: bagLines(items) }),
         });
         const guestResult = await readJsonResponse<{ ok?: boolean }>(guestResponse);
         if (!guestResponse.ok) throw new Error(guestResult.error || 'Não foi possível salvar seus dados.');
@@ -831,8 +836,51 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       image: product.image,
       quantity: 1
     };
-    setItems([newItem]);
+    mergeIntoBag([newItem]);
     navigateTo('checkout');
+  };
+
+  // Comprar leva ao checkout sem esvaziar a sacola; o mesmo produto fica com a maior quantidade, não dobra a cada clique
+  const mergeIntoBag = (nextItems: OrderItem[]) => {
+    const others = items.filter((item) => !nextItems.some((next) => next.id === item.id));
+    setItems((prev) => {
+      const added = nextItems.map((next) => {
+        const current = prev.find((item) => item.id === next.id);
+        return current ? { ...next, quantity: Math.max(current.quantity, next.quantity) } : next;
+      });
+      return [...added, ...prev.filter((item) => !added.some((next) => next.id === item.id))];
+    });
+    if (others.length) {
+      toast.success('Sua sacola foi mantida', 'O que já estava nela entrou junto nesta compra. Você pode remover itens no resumo.');
+    }
+  };
+
+  // Link do lembrete "seus óculos ainda estão na sacola" (compra sem cadastro): monta a sacola de novo neste aparelho
+  useEffect(() => {
+    if (!checkoutRestored || !storeProducts.length) return;
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('sacola');
+    if (!token) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    fetch(`/api/checkout/bag/${encodeURIComponent(token)}`)
+      .then(async (response) => {
+        const result = await readJsonResponse<{ items?: Array<{ productId: string; quantity: number; options?: Record<string, string> }> }>(response);
+        if (!response.ok) throw new Error(result.error || 'Esta sacola não está mais disponível.');
+        window.dispatchEvent(new CustomEvent('oticas:buy-again', { detail: result.items || [] }));
+      })
+      .catch((error: unknown) => {
+        toast.error('Não foi possível abrir sua sacola', error instanceof Error ? error.message : 'Tente novamente.');
+      });
+  }, [checkoutRestored, storeProducts, toast]);
+
+  // Compra sem cadastro: guarda contato e sacola ao sair da etapa "Seus dados", para o lembrete por e-mail
+  const saveGuestBag = () => {
+    if (account) return;
+    fetch('/api/checkout/guest', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...customer, items: bagLines(items) }),
+    }).catch(() => { /* só o lembrete depende disto: a compra confere tudo de novo no final */ });
   };
 
   // "Comprar de novo" em Meus pedidos: refaz a sacola com os itens ainda à venda, no preço atual
@@ -864,7 +912,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         return;
       }
       if (nextItems.length < lines.length) toast.error('Alguns itens não estão mais à venda', 'Colocamos na sacola só os disponíveis.');
-      setItems(nextItems);
+      mergeIntoBag(nextItems);
       navigateTo('checkout');
     };
     window.addEventListener('oticas:buy-again', onBuyAgain);
@@ -890,7 +938,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Um item (Comprar Agora) ou vários (kit do Compre junto)
   const handleGoToCheckoutFromProductPage = (orderItem: OrderItem | OrderItem[]) => {
-    setItems(Array.isArray(orderItem) ? orderItem : [orderItem]);
+    mergeIntoBag(Array.isArray(orderItem) ? orderItem : [orderItem]);
     navigateTo('checkout');
   };
 
@@ -1164,6 +1212,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               protection={protection}
               onToggleProtection={setProtection}
               onCheckout={handleCheckout}
+              onIdentified={saveGuestBag}
+              onUpdateQuantity={handleUpdateItemQuantity}
               isSubmitting={isSubmitting}
               account={account}
               authLoading={authLoading}
@@ -1266,6 +1316,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       <SupportModal
         isOpen={isSupportOpen}
         onClose={() => setIsSupportOpen(false)}
+        whatsappNumber={specialistWhatsappNumber}
       />
 
       <CartDrawer

@@ -30,7 +30,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <ul>
         <li>Criar e manter sua conta e permitir o acesso com e-mail ou Google.</li>
         <li>Processar pagamentos, emitir documentos fiscais e entregar seus pedidos.</li>
-        <li>Enviar e-mails sobre sua conta e seus pedidos (como códigos de verificação e atualizações de entrega).</li>
+        <li>Enviar e-mails sobre sua conta e seus pedidos (como códigos de verificação e atualizações de entrega) e, no máximo uma vez por semana, um lembrete da sacola que você não finalizou.</li>
         <li>Prevenir fraudes e proteger a segurança da loja.</li>
         <li>Melhorar o site e, quando autorizado, enviar ofertas — você pode cancelar a qualquer momento.</li>
       </ul>

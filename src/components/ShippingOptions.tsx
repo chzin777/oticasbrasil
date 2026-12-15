@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { cepDigits, formatCep } from '../lib/cep';
+import { deliveryDateLabel } from '../lib/deliveryDate';
 
 /* Frete dos Correios calculado no servidor (preço e prazo do contrato, já com a regra de frete grátis) */
 
@@ -68,6 +69,7 @@ export const ShippingOptions: React.FC<{
       .then((result) => {
         if (!active) return;
         setOptions(result.options);
+        try { localStorage.setItem('oticas-last-cep', cepDigits(cep)); } catch { /* sem armazenamento */ }
         // Mantém o serviço já escolhido (com o preço novo) ou marca o mais barato
         const kept = result.options.find((option) => option.service === value.option?.service);
         onChange({ configured: result.configured, option: result.configured ? kept || result.options[0] || null : null });
@@ -123,7 +125,8 @@ export const ShippingOptions: React.FC<{
               />
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-bold text-[#061748]">{option.name}</span>
-                <span className="text-[11px] text-[#45464f]">Chega em até {shippingDaysLabel(option.days)} após a confirmação do pagamento</span>
+                <span className="text-[12px] font-semibold text-[#191c1e]">Chega até {deliveryDateLabel(option.days)}</span>
+                <span className="text-[11px] text-[#45464f]">Pagando hoje · {shippingDaysLabel(option.days)} após a confirmação</span>
               </span>
             </span>
             <OptionPrice option={option} />
@@ -165,6 +168,12 @@ export const ProductShippingQuote: React.FC<{ productId: string; onClose?: () =>
     }
   };
 
+  // CEP já informado antes: mostra o prazo direto, sem pedir outro clique
+  useEffect(() => {
+    if (cepDigits(cep).length === 8) void calculate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
+
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[#d9e0ed] bg-[#f7f9fb] p-4 shadow-sm sm:p-5">
       <div className="flex items-start justify-between gap-3">
@@ -191,7 +200,7 @@ export const ProductShippingQuote: React.FC<{ productId: string; onClose?: () =>
           aria-label="CEP de entrega"
           inputMode="numeric"
           autoComplete="postal-code"
-          className="h-12 min-w-0 flex-1 rounded-xl border border-[#d9e0ed] bg-white px-4 text-sm text-[#061748] placeholder:text-[#8993a5] focus:outline-none focus:border-[#4156b8] focus:ring-2 focus:ring-[#4156b8]/15"
+          className="h-12 min-w-0 shrink-0 sm:shrink sm:flex-1 rounded-xl border border-[#d9e0ed] bg-white px-4 text-sm text-[#061748] placeholder:text-[#8993a5] focus:outline-none focus:border-[#4156b8] focus:ring-2 focus:ring-[#4156b8]/15"
         />
         <button type="submit" disabled={loading} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#061748] px-5 text-sm font-bold text-white transition-colors hover:bg-[#0a2470] disabled:cursor-wait disabled:opacity-60 cursor-pointer">
           <span className="material-symbols-outlined text-[18px]">{loading ? 'progress_activity' : 'calculate'}</span>
@@ -209,7 +218,8 @@ export const ProductShippingQuote: React.FC<{ productId: string; onClose?: () =>
             <li key={option.service} className="flex items-center justify-between gap-3 py-2">
               <span className="flex flex-col leading-tight">
                 <span className="text-xs font-bold text-[#061748]">{option.name}</span>
-                <span className="text-[11px] text-[#45464f]">Até {shippingDaysLabel(option.days)}</span>
+                <span className="text-[12px] font-semibold text-[#191c1e]">Chega até {deliveryDateLabel(option.days)}</span>
+                <span className="text-[11px] text-[#45464f]">Pagando hoje · {shippingDaysLabel(option.days)} após a confirmação</span>
               </span>
               <OptionPrice option={option} />
             </li>

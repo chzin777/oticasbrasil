@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EMPTY_SHIPPING, type ShippingState } from './ShippingOptions';
+import { deliveryDateLabel } from '../lib/deliveryDate';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
@@ -11,6 +12,7 @@ const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').re
 
 interface OrderSummaryProps {
   items: OrderItem[];
+  onUpdateQuantity?: (id: string, delta: number) => void;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
   appliedCoupon: string | null;
@@ -33,6 +35,7 @@ interface OrderSummaryProps {
 
 export const OrderSummary: React.FC<OrderSummaryProps> = ({
   items,
+  onUpdateQuantity,
   paymentMethod,
   deliveryMethod,
   appliedCoupon,
@@ -155,6 +158,31 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                     {item.quantity} x {formatBRL(item.price)}
                   </span>
                 )}
+                {/* O último produto não sai por aqui: checkout vazio não tem o que finalizar */}
+                {onUpdateQuantity && !isSubmitting && (items.length > 1 || item.quantity > 1) && (
+                  <div className="mt-1.5 flex items-center gap-3">
+                    {item.quantity > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQuantity(item.id, -1)}
+                        aria-label={`Diminuir a quantidade de ${item.name}`}
+                        className="py-1 text-[11px] font-bold text-[#4156b8] hover:underline cursor-pointer"
+                      >
+                        Tirar 1
+                      </button>
+                    )}
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQuantity(item.id, -item.quantity)}
+                        aria-label={`Remover ${item.name}`}
+                        className="py-1 text-[11px] font-bold text-[#4156b8] hover:underline cursor-pointer"
+                      >
+                        Remover
+                      </button>
+                    )}
+                  </div>
+                )}
 
               </div>
             </div>
@@ -245,7 +273,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               {deliveryMethod === 'boutique'
                 ? 'Retirada na loja'
                 : shipping.configured
-                  ? `Frete${shipping.option ? ` ${shipping.option.name} (até ${shipping.option.days} ${shipping.option.days === 1 ? 'dia útil' : 'dias úteis'})` : ''}`
+                  ? `Frete${shipping.option ? ` ${shipping.option.name} (até ${deliveryDateLabel(shipping.option.days)})` : ''}`
                   : 'Frete Correios com Seguro'}
             </span>
             {deliveryMethod === 'sedex' && shipping.configured ? (

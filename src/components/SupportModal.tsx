@@ -3,16 +3,18 @@ import React, { useState } from 'react';
 interface SupportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** WhatsApp da loja só com dígitos e DDI (ex.: 5562993747027) */
+  whatsappNumber: string;
 }
 
-export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) => {
+export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose, whatsappNumber }) => {
   const [msg, setMsg] = useState('Olá! Tenho uma dúvida sobre a minha compra.');
 
   if (!isOpen) return null;
 
   const handleSendWhatsApp = () => {
     const encoded = encodeURIComponent(msg);
-    window.open(`https://wa.me/5511987654321?text=${encoded}`, '_blank');
+    window.open(`https://wa.me/${whatsappNumber}?text=${encoded}`, '_blank');
     onClose();
   };
 

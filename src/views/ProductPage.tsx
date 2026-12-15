@@ -215,6 +215,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   };
   const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
   const [showShipping, setShowShipping] = useState(false);
+  // Quem já informou o CEP vê a data de entrega sem precisar abrir o cálculo
+  useEffect(() => {
+    try { if ((localStorage.getItem('oticas-last-cep') || '').length === 8) setShowShipping(true); } catch { /* sem armazenamento */ }
+  }, []);
 
   const images = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
 

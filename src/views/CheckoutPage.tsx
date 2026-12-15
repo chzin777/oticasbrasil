@@ -67,6 +67,9 @@ interface CheckoutPageProps {
   protection: boolean;
   onToggleProtection: (next: boolean) => void;
   onCheckout: () => void;
+  /** Etapa "Seus dados" concluída */
+  onIdentified: () => void;
+  onUpdateQuantity: (id: string, delta: number) => void;
   isSubmitting: boolean;
   onOpenCepModal: () => void;
   onOpenSupportModal: () => void;
@@ -103,6 +106,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   protection,
   onToggleProtection,
   onCheckout,
+  onIdentified,
+  onUpdateQuantity,
   isSubmitting,
   onOpenCepModal,
   onOpenSupportModal,
@@ -233,6 +238,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       toast.error('Escolha a loja', 'Selecione a loja onde você vai retirar o pedido.');
       return;
     }
+    if (currentStep === 'identification') onIdentified();
     setActiveStep((step) => Math.min(step + 1, steps.length - 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -507,6 +513,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           <div className={`${summaryOpen ? 'block' : 'hidden'} order-first lg:contents`}>
             <OrderSummary
               items={items}
+              onUpdateQuantity={onUpdateQuantity}
               paymentMethod={paymentMethod}
               deliveryMethod={deliveryMethod}
               appliedCoupon={appliedCoupon}
