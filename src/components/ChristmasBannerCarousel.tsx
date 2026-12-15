@@ -52,7 +52,7 @@ const Ribbon: React.FC = () => (
 
 const Lights: React.FC = () => (
   <span className="pointer-events-none absolute inset-x-0 top-0 flex justify-around px-2" aria-hidden="true">
-    {['#ff5a5a', '#ffd34d', '#5ee07a', '#5ab8ff', '#ff5a5a', '#ffd34d', '#5ee07a', '#5ab8ff', '#ff5a5a'].map((color, index) => (
+    {['#5ab8ff', '#ffd34d', '#5ee07a', '#5ab8ff', '#ffd34d', '#5ee07a', '#5ab8ff', '#ffd34d', '#5ee07a'].map((color, index) => (
       <span
         key={index}
         className="mt-1 h-2.5 w-2 rounded-b-full"
@@ -134,10 +134,10 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       subtitle: 'Óculos originais para todos os estilos.',
       cta: 'Escolher o presente',
       path: '/todos-os-produtos',
-      background: '#5c0a1d',
+      background: '#0b3d2a',
       photo: '/hero-bg.jpg',
       photoPosition: '70% 40%',
-      shade: '#5c0a1d',
+      shade: '#0b3d2a',
       decoration: 'gifts',
       dark: true,
     },
@@ -147,10 +147,10 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
       title: maxDiscount >= 10 ? <>Até <span className="text-[#ffd34d]">{maxDiscount}% OFF</span> em óculos originais</> : <>Ofertas de Natal em <span className="text-[#ffd34d]">óculos originais</span></>,
       cta: 'Ver ofertas',
       path: '/todos-os-produtos?lista=ofertas',
-      background: '#8f0f1b',
+      background: '#16358f',
       photo: '/assets/carroussel/6.jpg',
       photoPosition: '50% 30%',
-      shade: '#8f0f1b',
+      shade: '#16358f',
       dark: true,
     },
     {
@@ -206,7 +206,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
     {
       id: 'pagamento',
       eyebrow: 'Presente sem aperto',
-      title: <>{payment.card.enabled && payment.card.maxInstallments > 1 ? `Até ${payment.card.maxInstallments}x sem juros` : 'Pague como preferir'}{payment.pix.enabled && payment.pix.discountPercent > 0 ? <> ou <span className="text-[#b3121f]">{brl(payment.pix.discountPercent)}% OFF no Pix</span></> : null}</>,
+      title: <>{payment.card.enabled && payment.card.maxInstallments > 1 ? `Até ${payment.card.maxInstallments}x sem juros` : 'Pague como preferir'}{payment.pix.enabled && payment.pix.discountPercent > 0 ? <> ou <span className="text-[#0f6b43]">{brl(payment.pix.discountPercent)}% OFF no Pix</span></> : null}</>,
       cta: 'Comprar agora',
       path: '/armacoes',
       background: 'linear-gradient(135deg, #fff8e6 0%, #f8e7b8 100%)',
@@ -307,7 +307,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
               <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className} sm:!right-[8%] sm:!w-[30%]`} />
             )}
             <span className="relative flex h-full max-w-[64%] sm:max-w-[55%] flex-col justify-center gap-1.5 p-4 sm:gap-2.5 sm:p-10 lg:px-16">
-              <span className={`text-[10px] sm:text-sm font-bold uppercase tracking-[0.16em] ${slide.dark ? 'text-[#dbee2c]' : 'text-[#b3121f]'}`}>{slide.eyebrow}</span>
+              <span className={`text-[10px] sm:text-sm font-bold uppercase tracking-[0.16em] ${slide.dark ? 'text-[#dbee2c]' : 'text-[#0f6b43]'}`}>{slide.eyebrow}</span>
               <span className={`text-lg sm:text-4xl lg:text-[44px] font-black leading-tight ${slide.dark ? 'text-white' : 'text-[#061748]'}`}>{slide.title}</span>
               {slide.subtitle && <span className="text-[11px] sm:text-base text-white/80">{slide.subtitle}</span>}
               <span
