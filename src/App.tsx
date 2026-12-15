@@ -55,7 +55,7 @@ import { productIdCandidates, productPath, productSlug } from './lib/productUrl'
 import type { PaymentInfo } from './components/PaymentInstructions';
 import { readJsonResponse } from './lib/utils';
 import { CardFormData, EMPTY_CARD, validateCardForm } from './components/StepPayment';
-import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts } from './lib/siteStore';
+import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCatalogProducts, validateCoupon } from './lib/siteStore';
 import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
@@ -713,6 +713,27 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     setCouponDiscount(discountAmount);
   };
 
+  // Mudou a quantidade ou os produtos: recalcula o cupom, senão o total mostrado ficava diferente do cobrado
+  useEffect(() => {
+    if (!appliedCoupon || subtotal <= 0) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      validateCoupon(appliedCoupon, subtotal)
+        .then((result) => { if (active) setCouponDiscount(Math.min(result.discount, subtotal)); })
+        .catch((error: unknown) => {
+          // Sem conexão: mantém como está (o servidor confere ao finalizar)
+          if (!active || error instanceof TypeError) return;
+          setAppliedCoupon(null);
+          setCouponDiscount(0);
+          toast.error('Cupom removido', error instanceof Error ? error.message : 'Ele não vale para a sacola atual.');
+        });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [appliedCoupon, subtotal, toast]);
+
   const handleCheckout = async () => {
     if (!items.length) {
       toast.error('Sua sacola está vazia', 'Adicione um produto antes de finalizar a compra.');
@@ -993,11 +1014,20 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   });
 
   const handleUpdateItemQuantity = (id: string, delta: number) => {
+    const index = items.findIndex((item) => item.id === id);
+    const removed = items[index];
+    if (removed && removed.quantity + delta <= 0) {
+      toast.success('Produto removido da sacola', removed.name, {
+        label: 'Desfazer',
+        // Volta para a mesma posição e quantidade
+        onClick: () => setItems((prev) => (prev.some((item) => item.id === id) ? prev : [...prev.slice(0, index), removed, ...prev.slice(index)])),
+      });
+    }
     setItems((prev) =>
       prev
         .map((item) => {
           if (item.id === id) {
-            const newQty = item.quantity + delta;
+            const newQty = Math.min(99, item.quantity + delta);
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
           return item;

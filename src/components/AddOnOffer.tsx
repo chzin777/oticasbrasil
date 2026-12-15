@@ -3,7 +3,7 @@ import { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
 import { photo } from '../lib/photo';
 
-/* "Leve também": lenços ZEISS oferecidos na sacola e no checkout, com o total levando os dois.
+/* "Leve também": lenços ZEISS oferecidos na sacola e no checkout, com o total da compra se entrarem.
    Some quando já estão na sacola, quando o produto é inativado no painel ou fica sem estoque. */
 const ADD_ON_ID = '79375';
 
@@ -19,44 +19,43 @@ export const useAddOn = (items: OrderItem[]): EyewearProduct | null => {
   }, [products, items]);
 };
 
+/* Só o produto sugerido aparece, com o preço dele (como no Mercado Livre): mostrar junto o óculos
+   dava a entender que a pessoa levaria mais um óculos */
 export const AddOnOffer: React.FC<{
   product: EyewearProduct;
-  items: OrderItem[];
   /** Total dos produtos da sacola hoje, já com os descontos */
   productsTotal: number;
   onAdd: (product: EyewearProduct) => void;
   /** Checkout com Pix escolhido: o total já sai com o desconto do Pix, como no resumo do pedido */
   pixPercent?: number;
   className?: string;
-}> = ({ product, items, productsTotal, onAdd, pixPercent = 0, className = '' }) => {
+}> = ({ product, productsTotal, onAdd, pixPercent = 0, className = '' }) => {
   const total = (productsTotal + product.price) * (1 - pixPercent / 100);
-  const units = items.reduce((sum, item) => sum + item.quantity, 0);
-  const thumb = 'h-14 w-14 shrink-0 rounded-lg border border-[#e0e3e5] bg-white object-contain p-1';
+  const [reais, cents] = product.price.toFixed(2).split('.');
   return (
-    <section aria-label="Leve também" className={`rounded-2xl border border-[#cdd5f0] bg-[#f3f5fd] p-4 ${className}`}>
-      <p className="text-sm font-bold text-[#061748]">Leve também por mais {formatBRL(product.price)}</p>
-      <div className="mt-3 flex items-center gap-2">
-        <img src={photo(items[0].image, 160)} alt={items[0].name} className={thumb} />
-        <span className="material-symbols-outlined text-[18px] text-[#4156b8]" aria-hidden="true">add</span>
-        <img src={photo(product.image, 160)} alt="" className={thumb} />
-        <p className="ml-1 min-w-0 flex-1 text-xs font-semibold leading-snug text-[#24324b]">{product.name}</p>
+    <section aria-label="Leve também" className={`overflow-hidden rounded-xl border border-[#e0e3e5] bg-white ${className}`}>
+      <h4 className="border-b border-[#eceef0] px-4 py-2.5 text-sm font-bold text-[#061748]">Leve também</h4>
+      <div className="flex items-start gap-3 p-4">
+        <img src={photo(product.image, 160)} alt="" className="h-20 w-20 shrink-0 object-contain" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs leading-snug text-[#45464f]">{product.name}</p>
+          <p aria-label={formatBRL(product.price)} className="mt-1 flex items-start text-2xl font-medium leading-none tracking-tight text-[#191c1e]">
+            <span aria-hidden="true">R$ {Number(reais).toLocaleString('pt-BR')}</span>
+            <span aria-hidden="true" className="ml-0.5 text-xs leading-tight">{cents}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => onAdd(product)}
+            className="mt-3 w-full rounded-lg bg-[#e8ecfa] px-3 py-2.5 text-xs font-bold text-[#4156b8] transition hover:bg-[#dbe2f7] active:scale-[0.99] cursor-pointer"
+          >
+            Adicionar à compra
+          </button>
+        </div>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-xs text-[#45464f]">
-          {units === 1 ? 'Os dois por' : 'Tudo por'}
-          <strong className="block text-lg font-extrabold leading-tight text-[#061748]">
-            {formatBRL(total)}{pixPercent > 0 && <span className="text-xs font-semibold"> no Pix</span>}
-          </strong>
-        </p>
-        <button
-          type="button"
-          onClick={() => onAdd(product)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C4D600] px-4 py-2.5 text-xs font-extrabold text-[#061748] transition hover:brightness-95 active:scale-95 cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[16px]">add</span>
-          Adicionar
-        </button>
-      </div>
+      <p className="flex items-center justify-between gap-3 bg-[#f7f9fb] px-4 py-2.5 text-xs text-[#45464f]">
+        Total da compra com ele
+        <strong className="whitespace-nowrap text-sm text-[#061748]">{formatBRL(total)}{pixPercent > 0 && <span className="text-xs font-semibold"> no Pix</span>}</strong>
+      </p>
     </section>
   );
 };

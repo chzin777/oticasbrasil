@@ -497,9 +497,11 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
   try {
     const address = (clientIp(req) || 'unknown').replace(/[^a-z0-9:._-]/gi, '').slice(0, 64);
     const key = `coupon-attempts:${address}`;
-    const attempts = await redis.incr(key);
-    if (attempts === 1) await redis.expire(key, 900);
-    if (attempts > 20) return jsonError(res, 429, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.');
+    if (Number(await redis.get(key)) >= 20) return jsonError(res, 429, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.');
+    // Só código recusado conta: o checkout confere de novo o cupom já aplicado a cada mudança de quantidade
+    const countAttempt = async () => {
+      if (await redis.incr(key) === 1) await redis.expire(key, 900);
+    };
 
     const code = normalizeCouponCode(req.body?.code);
     const subtotal = Number(req.body?.subtotal);
@@ -513,7 +515,10 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
     const result = couponState?.coupons?.[code]
       ? evaluateCoupon(couponState, code, subtotal)
       : (await evaluateReferralCoupon(pool, await loadSettings(pool), code, subtotal, customerId)) ?? evaluateCoupon(couponState, code, subtotal);
-    if (result.error) return jsonError(res, 400, result.error);
+    if (result.error) {
+      await countAttempt();
+      return jsonError(res, 400, result.error);
+    }
     const limitError = couponState?.coupons?.[code] ? await couponLimitError(pool, couponState, code, customerId) : null;
     if (limitError) return jsonError(res, 400, limitError);
     res.json({ code, desc: String(result.coupon.desc || ''), discount: Math.round(result.discount * 100) / 100 });

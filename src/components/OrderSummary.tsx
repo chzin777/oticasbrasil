@@ -165,18 +165,29 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                   </span>
                 )}
                 {/* O último produto não sai por aqui: checkout vazio não tem o que finalizar */}
-                {onUpdateQuantity && !isSubmitting && (items.length > 1 || item.quantity > 1) && (
-                  <div className="mt-1.5 flex items-center gap-3">
-                    {item.quantity > 1 && (
+                {onUpdateQuantity && !isSubmitting && (
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <div role="group" aria-label={`Quantidade de ${item.name}`} className="flex items-center rounded-lg border border-[#c6c5d0] bg-white">
                       <button
                         type="button"
                         onClick={() => onUpdateQuantity(item.id, -1)}
+                        disabled={item.quantity <= 1}
                         aria-label={`Diminuir a quantidade de ${item.name}`}
-                        className="py-1 text-[11px] font-bold text-[#4156b8] hover:underline cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center text-[#061748] hover:text-[#4156b8] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                       >
-                        Tirar 1
+                        <span className="material-symbols-outlined text-[16px]">remove</span>
                       </button>
-                    )}
+                      <span aria-live="polite" className="min-w-6 text-center text-xs font-bold tabular-nums text-[#061748]">{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQuantity(item.id, 1)}
+                        disabled={item.quantity >= 99}
+                        aria-label={`Aumentar a quantidade de ${item.name}`}
+                        className="flex h-9 w-9 items-center justify-center text-[#061748] hover:text-[#4156b8] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">add</span>
+                      </button>
+                    </div>
                     {items.length > 1 && (
                       <button
                         type="button"
@@ -198,7 +209,6 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
         {addOn && onAddItem && !isSubmitting && (
           <AddOnOffer
             product={addOn}
-            items={items}
             productsTotal={baseSubtotalAfterDiscounts}
             pixPercent={paymentMethod === 'pix' ? payment.pix.discountPercent : 0}
             onAdd={onAddItem}

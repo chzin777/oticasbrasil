@@ -159,7 +159,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ))}
 
             {/* Sugestão: o mais vendido da loja; sem vendas, o produto ativado mais recentemente */}
-            {addOn && <AddOnOffer product={addOn} items={items} productsTotal={Math.max(0, total - kits.discount)} onAdd={onAddSuggestion} />}
+            {addOn && <AddOnOffer product={addOn} productsTotal={Math.max(0, total - kits.discount)} onAdd={onAddSuggestion} />}
             {!addOn && suggestion && (
               <div className="mt-4 pt-4 border-t border-[#eceef0]">
                 <div className="flex items-center gap-2 mb-2">

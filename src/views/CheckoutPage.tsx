@@ -516,7 +516,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             {addOn && !isSubmitting && (
               <AddOnOffer
                 product={addOn}
-                items={items}
                 productsTotal={baseSubtotalAfterCoupon}
                 pixPercent={paymentMethod === 'pix' ? payment.pix.discountPercent : 0}
                 onAdd={onAddItem}

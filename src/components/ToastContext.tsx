@@ -9,10 +9,19 @@ interface ToastItem {
   title: string;
   description?: string;
   dark: boolean;
+  action?: ToastAction;
 }
 
+/** Botão dentro do aviso (ex.: "Desfazer"); o aviso fica mais tempo na tela */
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+const durationOf = (action?: ToastAction) => (action ? 7000 : 4000);
+
 interface ToastApi {
-  success: (title: string, description?: string) => void;
+  success: (title: string, description?: string, action?: ToastAction) => void;
   error: (title: string, description?: string) => void;
 }
 
@@ -22,17 +31,17 @@ let nextToastId = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const push = useCallback((kind: ToastKind, title: string, description?: string) => {
+  const push = useCallback((kind: ToastKind, title: string, description?: string, action?: ToastAction) => {
     const dark = document.documentElement.classList.contains('dark');
-    const toast = { id: ++nextToastId, kind, title, description, dark };
+    const toast = { id: ++nextToastId, kind, title, description, dark, action };
     setToasts((current) => [...current.slice(-2), toast]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((item) => item.id !== toast.id));
-    }, 4000);
+    }, durationOf(action));
   }, []);
 
   const api = useMemo<ToastApi>(() => ({
-    success: (title, description) => push('success', title, description),
+    success: (title, description, action) => push('success', title, description, action),
     error: (title, description) => push('error', title, description),
   }), [push]);
 
@@ -45,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           aria-live="polite"
           aria-relevant="additions removals"
-          className="pointer-events-none fixed bottom-5 right-4 z-[999999] flex w-[356px] max-w-[calc(100vw-32px)] flex-col gap-3 sm:bottom-6 sm:right-8"
+          className="pointer-events-none fixed bottom-24 right-4 z-[999999] flex w-[356px] max-w-[calc(100vw-32px)] flex-col gap-3 sm:bottom-6 sm:right-8"
         >
           {toasts.map((toast) => {
             const background = toast.dark
@@ -68,6 +77,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     <p className="text-sm font-bold leading-5">{toast.title}</p>
                     {toast.description && <p className="mt-1 text-xs leading-relaxed opacity-75">{toast.description}</p>}
                   </div>
+                  {toast.action && (
+                    <button
+                      type="button"
+                      onClick={() => { toast.action?.onClick(); dismiss(toast.id); }}
+                      className="shrink-0 self-center rounded-full bg-[#061748] px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-125 cursor-pointer"
+                    >
+                      {toast.action.label}
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label="Fechar notificação"
@@ -79,6 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </div>
                 <span
                   aria-hidden="true"
+                  style={{ animationDuration: `${durationOf(toast.action)}ms` }}
                   className={`absolute inset-x-0 bottom-0 h-1 origin-left animate-[toast-progress_4s_linear_forwards] ${toast.kind === 'error' ? 'bg-[#F7915E]' : 'bg-[#C4D600]'}`}
                 />
               </div>
