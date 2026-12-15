@@ -21,9 +21,21 @@ export const internalNameOf = (product: EyewearProduct): string =>
 export const referenceOf = (product: EyewearProduct): string =>
   tidy(product.reference) || referenceFromErpName(product.erpName, product.brand);
 
+/* Texto de busca de cada produto, montado uma vez só (antes era refeito para o catálogo inteiro a cada letra) */
+const searchTexts = new WeakMap<EyewearProduct, string>();
+const searchTextOf = (product: EyewearProduct): string => {
+  let text = searchTexts.get(product);
+  if (text === undefined) {
+    text = [product.name, internalNameOf(product), referenceOf(product), product.sku, product.id, product.brand]
+      .map((value) => tidy(value).toLocaleLowerCase('pt-BR'))
+      .join('\n');
+    searchTexts.set(product, text);
+  }
+  return text;
+};
+
 /* Busca do painel: acha pelo nome da loja, nome interno, referência, SKU ou marca */
 export const matchesProduct = (product: EyewearProduct, query: string): boolean => {
   const term = query.trim().toLocaleLowerCase('pt-BR');
-  return !term || [product.name, internalNameOf(product), referenceOf(product), product.sku, product.id, product.brand]
-    .some((value) => tidy(value).toLocaleLowerCase('pt-BR').includes(term));
+  return !term || searchTextOf(product).includes(term);
 };

@@ -99,7 +99,7 @@ const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
 /* Selo "Últimas unidades": estoque atual do ERP entre 1 e 3 (o servidor marca lowStock) */
 const LowStockBadge: React.FC<{ product: EyewearProduct; small?: boolean }> = ({ product, small = false }) => (
   product.lowStock
-    ? <span className={`self-start rounded-md bg-[#d92d20] font-black uppercase tracking-wide text-white ${small ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'}`}>Últimas unidades</span>
+    ? <span className={`self-start rounded-md bg-[#4156b8] font-black uppercase tracking-wide text-white ${small ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'}`}>Últimas unidades</span>
     : null
 );
 

@@ -1704,11 +1704,12 @@ export const useCatalogProducts = (
   const includeInactive = options.includeInactive === true;
   // Na loja o preço das ofertas relâmpago já vem aplicado; o painel (includeInactive) vê sempre o preço cadastrado
   const visibleProducts = () => (includeInactive ? mergedCatalog() : applyFlashOffers(mergedCatalog().filter(isProductActive)));
-  const [state, setState] = useState<{ products: EyewearProduct[]; loading: boolean; error: boolean }>({
+  // Em função: monta o catálogo só na primeira vez, e não a cada atualização da tela
+  const [state, setState] = useState<{ products: EyewearProduct[]; loading: boolean; error: boolean }>(() => ({
     products: visibleProducts(),
     loading: catalogLoading || catalogCache === null,
     error: catalogError,
-  });
+  }));
 
   useEffect(() => {
     const syncState = () => {

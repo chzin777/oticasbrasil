@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { useCatalogProducts } from '../../lib/siteStore';
@@ -6,6 +6,7 @@ import { DEFAULT_PROMOTIONS, emptyScope, FlashOffer, matchesScope, ProductKit, P
 import { Countdown } from '../../components/ProductPromotions';
 import type { EyewearProduct } from '../../types';
 import { internalNameOf, matchesProduct } from '../../lib/productNames';
+import { photo } from '../../lib/photo';
 import { Field, fmtBRL, ghostBtn, inputCls, Modal, primaryBtn } from './ui';
 import { ConfirmDialog, Toggle } from './controls';
 
@@ -98,14 +99,19 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
   products, exclude, onPick, placeholder = 'Buscar produto por nome ou código',
 }) => {
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
+  // A digitação tem prioridade; a lista acompanha logo em seguida
+  const q = useDeferredValue(query).trim().toLowerCase();
+  const excludeKey = exclude.join('|');
   // Ativos primeiro: o catálogo do ERP tem milhares de inativos, que ocupavam todas as vagas da lista
-  const results = q
-    ? products
-      .filter((product) => !exclude.includes(product.id) && matchesProduct(product, q))
+  const matches = useMemo(() => {
+    if (!q) return [];
+    const excluded = new Set(excludeKey.split('|'));
+    return products
+      .filter((product) => !excluded.has(product.id) && matchesProduct(product, q))
       .sort((a, b) => Number(b.active === true) - Number(a.active === true))
-      .slice(0, 20)
-    : [];
+      .slice(0, 20);
+  }, [products, excludeKey, q]);
+  const results = query.trim() ? matches : [];
   return (
     <div className="relative">
       <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#9aa1b0]">search</span>
@@ -119,7 +125,7 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
               onClick={() => { onPick(product); setQuery(''); }}
               className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-[#f2f4f6] cursor-pointer"
             >
-              <img src={product.image} alt="" className="h-9 w-9 shrink-0 rounded-md bg-[#eceef0] object-cover" />
+              <img src={photo(product.image, 160)} alt="" loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded-md bg-[#eceef0] object-cover" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-semibold text-[#24324b]">{internalNameOf(product)}</span>
                 <span className="block text-[11px] text-[#7b8497]">{product.brand} · {fmtBRL(product.price)}{product.active !== true ? ' · inativo' : ''}</span>
@@ -881,7 +887,7 @@ const KIT_STEPS: StepDef[] = [
 const ProductThumb: React.FC<{ product?: EyewearProduct; size?: string }> = ({ product, size = 'h-12 w-12' }) => (
   <span className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#eef1f6] bg-white`}>
     {product?.image
-      ? <img src={product.image} alt="" className="max-h-full max-w-full object-contain p-0.5" />
+      ? <img src={photo(product.image, 160)} alt="" loading="lazy" decoding="async" className="max-h-full max-w-full object-contain p-0.5" />
       : <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">eyeglasses</span>}
   </span>
 );
