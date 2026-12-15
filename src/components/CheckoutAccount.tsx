@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from '../lib/navigation';
 import { useToast } from './ToastContext';
 import type { AddressData } from '../types';
 
@@ -13,13 +14,12 @@ export interface AccountUser {
 
 interface CheckoutAccountProps {
   onAuthenticated: (user: AccountUser) => void;
-  context?: 'checkout' | 'profile';
 }
 
-export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticated, context = 'checkout' }) => {
+/* Login dentro de Minha conta e Minhas compras (o cadastro fica em /login, que confirma o e-mail por código) */
+export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticated }) => {
   const toast = useToast();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -86,11 +86,11 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
     event.preventDefault();
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/auth/${mode}`, {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ email, password }),
       });
       const result = await response.json() as { user?: AccountUser; error?: string };
       if (!response.ok || !result.user) {
@@ -98,10 +98,7 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
         return;
       }
       onAuthenticated(result.user);
-      toast.success(
-        mode === 'register' ? 'Conta criada' : 'Login realizado',
-        'Agora você pode continuar sua compra.',
-      );
+      toast.success('Login realizado', 'Bem-vindo de volta!');
     } catch {
       toast.error('Serviço indisponível', 'Não foi possível conectar ao servidor. Tente novamente.');
     } finally {
@@ -115,30 +112,13 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
         <span className="material-symbols-outlined text-[25px]">account_circle</span>
       </div>
       <h1 className="text-2xl font-bold tracking-tight text-[#061748]">
-        {context === 'profile' ? 'Acesse sua conta' : 'Entre na sua conta'}
+        Acesse sua conta
       </h1>
       <p className="mt-2 text-sm leading-6 text-[#767680]">
-        {context === 'profile'
-          ? 'Entre ou crie uma conta para consultar seus dados e pedidos.'
-          : 'Para acompanhar seu pedido, entre ou crie uma conta antes de finalizar a compra.'}
+        Entre ou crie uma conta para consultar seus dados e pedidos.
       </p>
 
       <form onSubmit={submit} className="mt-6 space-y-4">
-        {mode === 'register' && (
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#45464f]">Nome completo</span>
-            <input
-              required
-              autoComplete="name"
-              minLength={2}
-              maxLength={160}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-xl border border-[#d7dbe3] bg-[#f8f9fb] px-4 py-3 text-sm text-[#191c1e] outline-none transition focus:border-[#4156b8] focus:bg-white focus:ring-2 focus:ring-[#4156b8]/20"
-              placeholder="Seu nome completo"
-            />
-          </label>
-        )}
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold text-[#45464f]">E-mail</span>
           <input
@@ -157,13 +137,12 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
           <input
             required
             type="password"
-            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            minLength={mode === 'register' ? 10 : undefined}
+            autoComplete="current-password"
             maxLength={256}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="w-full rounded-xl border border-[#d7dbe3] bg-[#f8f9fb] px-4 py-3 text-sm text-[#191c1e] outline-none transition focus:border-[#4156b8] focus:bg-white focus:ring-2 focus:ring-[#4156b8]/20"
-            placeholder={mode === 'register' ? 'Mínimo de 10 caracteres' : 'Sua senha'}
+            placeholder="Sua senha"
           />
         </label>
         <button
@@ -171,11 +150,7 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
           disabled={submitting}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#061748] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#0a2060] disabled:cursor-wait disabled:opacity-60"
         >
-          {submitting
-            ? 'Aguarde...'
-            : mode === 'register'
-              ? context === 'profile' ? 'Criar conta' : 'Criar conta e continuar'
-              : context === 'profile' ? 'Entrar' : 'Entrar e continuar'}
+          {submitting ? 'Aguarde...' : 'Entrar'}
           {!submitting && <span className="material-symbols-outlined text-[18px]">arrow_forward</span>}
         </button>
       </form>
@@ -211,13 +186,13 @@ export const CheckoutAccount: React.FC<CheckoutAccountProps> = ({ onAuthenticate
       </button>
 
       <p className="mt-5 text-center text-sm text-[#767680]">
-        {mode === 'login' ? 'Ainda não tem uma conta?' : 'Já possui uma conta?'}{' '}
+        Ainda não tem uma conta?{' '}
         <button
           type="button"
-          onClick={() => setMode((current) => current === 'login' ? 'register' : 'login')}
-          className="font-bold text-[#4156b8] hover:text-[#061748]"
+          onClick={() => navigate(`/login?modo=cadastro&from=${encodeURIComponent(window.location.pathname)}`)}
+          className="font-bold text-[#4156b8] hover:text-[#061748] cursor-pointer"
         >
-          {mode === 'login' ? 'Criar conta' : 'Fazer login'}
+          Criar conta
         </button>
       </p>
     </section>

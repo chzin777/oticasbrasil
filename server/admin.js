@@ -716,13 +716,14 @@ export const registerAdminRoutes = (app, deps) => {
   app.get('/api/admin/customers', requireAdmin('customers'), async (_req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT c.id, c.name, c.email, c.phone, c.cpf, c.address, c.blocked, c.created_at,
+        `SELECT c.id, c.name, c.email, c.phone, c.cpf, c.address, c.blocked, c.guest, c.created_at,
                 COUNT(o.id)::int AS orders_count,
                 COALESCE(SUM(o.total) FILTER (WHERE o.status <> 'canceled'), 0)::float AS total_spent,
                 MAX(o.created_at) AS last_order_at
          FROM customers c
          LEFT JOIN orders o ON o.customer_id = c.id
          GROUP BY c.id
+         HAVING NOT c.guest OR COUNT(o.id) > 0
          ORDER BY c.created_at DESC
          LIMIT 2000`,
       );
@@ -736,7 +737,7 @@ export const registerAdminRoutes = (app, deps) => {
     try {
       if (!validId(req, res)) return;
       const { rows: customerRows } = await pool.query(
-        `SELECT c.id, c.name, c.email, c.phone, c.cpf, c.address, c.blocked, c.created_at,
+        `SELECT c.id, c.name, c.email, c.phone, c.cpf, c.address, c.blocked, c.guest, c.created_at,
                 COUNT(o.id)::int AS orders_count,
                 COALESCE(SUM(o.total) FILTER (WHERE o.status <> 'canceled'), 0)::float AS total_spent,
                 MAX(o.created_at) AS last_order_at
@@ -1523,7 +1524,7 @@ export const registerAdminRoutes = (app, deps) => {
         pool.query(
           `SELECT COUNT(*) FILTER (WHERE created_at >= NOW() - make_interval(days => $1::int))::int AS cur,
                   COUNT(*) FILTER (WHERE created_at >= NOW() - make_interval(days => $1::int * 2) AND created_at < NOW() - make_interval(days => $1::int))::int AS prev
-           FROM customers`,
+           FROM customers WHERE NOT guest OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = customers.id)`,
           [days],
         ),
         pool.query(

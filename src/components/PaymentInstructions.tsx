@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { orderHeaders } from '../lib/guestOrders';
 
 export interface PaymentInfo {
   paymentStatus: string;
@@ -39,7 +40,7 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    fetch(`/api/orders/${orderId}/payment?details=1`, { credentials: 'same-origin' })
+    fetch(`/api/orders/${orderId}/payment?details=1`, { credentials: 'same-origin', headers: orderHeaders(orderId) })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((result: { payment: PaymentInfo }) => { if (!cancelled) setInfo(result.payment); })
       .catch(() => { if (!cancelled) setLoadFailed(true); });
@@ -52,7 +53,7 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
     if (!waitingPix) return;
     const timer = window.setInterval(async () => {
       try {
-        const response = await fetch(`/api/orders/${orderId}/payment`, { credentials: 'same-origin' });
+        const response = await fetch(`/api/orders/${orderId}/payment`, { credentials: 'same-origin', headers: orderHeaders(orderId) });
         if (!response.ok) return;
         const result = await response.json() as { payment: PaymentInfo };
         if (!PENDING.includes(result.payment.paymentStatus)) {
@@ -80,7 +81,7 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
   const renewPix = async () => {
     setRenewing(true);
     try {
-      const response = await fetch(`/api/orders/${orderId}/payment/renew`, { method: 'POST', credentials: 'same-origin' });
+      const response = await fetch(`/api/orders/${orderId}/payment/renew`, { method: 'POST', credentials: 'same-origin', headers: orderHeaders(orderId) });
       const result = await response.json().catch(() => ({})) as { payment?: PaymentInfo; error?: string };
       if (response.ok && result.payment) setInfo(result.payment);
       else window.alert(result.error || 'Não foi possível gerar um novo Pix agora.');

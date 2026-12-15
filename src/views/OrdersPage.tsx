@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings } from '../lib/storeSettings';
+import { orderHeaders } from '../lib/guestOrders';
 import { ReviewStars } from '../components/ProductReviews';
 import {
   CancelOrder,
@@ -204,7 +205,7 @@ const TrackingTimeline: React.FC<{ orderId: string }> = ({ orderId }) => {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    fetch(`/api/orders/${orderId}/tracking`, { credentials: 'same-origin' })
+    fetch(`/api/orders/${orderId}/tracking`, { credentials: 'same-origin', headers: orderHeaders(orderId) })
       .then(async (response) => {
         const result = await response.json().catch(() => ({})) as { tracking?: { events: TrackingEvent[]; message?: string | null } | null; error?: string };
         if (!response.ok) throw new Error(result.error || 'Não foi possível consultar o rastreio.');
@@ -244,7 +245,9 @@ const Box: React.FC<{ title?: string; children: React.ReactNode; className?: str
   </section>
 );
 
-const OrderDetail: React.FC<{
+export const OrderDetail: React.FC<{
+  /* Compra sem cadastro, aberta pelo link: sem o caminho de volta para a lista da conta */
+  guest?: boolean;
   order: CustomerOrder;
   reviews: Record<string, MyReview>;
   returnRequest?: CustomerReturn;
@@ -252,7 +255,7 @@ const OrderDetail: React.FC<{
   onReturnCreated: (request: CustomerReturn) => void;
   onBack: () => void;
   onChanged: () => void;
-}> = ({ order, reviews, returnRequest, onReviewed, onReturnCreated, onBack, onChanged }) => {
+}> = ({ guest = false, order, reviews, returnRequest, onReviewed, onReturnCreated, onBack, onChanged }) => {
   const [reviewing, setReviewing] = useState<string | null>(null);
   const whatsapp = useStoreSettings().store.whatsapp.replace(/\D/g, '');
   const headline = headlineFor(order);
@@ -274,7 +277,7 @@ const OrderDetail: React.FC<{
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button type="button" onClick={onBack} className="flex items-center gap-1 font-semibold text-[#4156b8] hover:underline cursor-pointer">
           <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-          Minhas compras
+          {guest ? 'Ir para a loja' : 'Minhas compras'}
         </button>
         <span className="text-[#9ca3af]">/</span>
         <span className="text-[#4b5563]">Compra #{shortId(order.id)}</span>

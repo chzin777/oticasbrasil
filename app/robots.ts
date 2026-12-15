@@ -9,7 +9,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin', '/checkout', '/minha-conta', '/login', '/lista-de-desejos', '/comparar', '/api/'],
+      disallow: ['/admin', '/checkout', '/minha-conta', '/minhas-compras', '/pedido/', '/login', '/lista-de-desejos', '/comparar', '/api/'],
     },
     sitemap: `${base}/sitemap.xml`,
   };

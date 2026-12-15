@@ -5,6 +5,7 @@ import { useToast } from './ToastContext';
 import { ReviewStars } from './ProductReviews';
 import { PaymentInstructions } from './PaymentInstructions';
 import { useStoreSettings } from '../lib/storeSettings';
+import { orderHeaders } from '../lib/guestOrders';
 
 export interface OrderLine {
   productId: string;
@@ -116,7 +117,7 @@ export const ReviewForm: React.FC<{ orderId: string; productId: string; onDone: 
       const response = await fetch('/api/reviews', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...orderHeaders(orderId) },
         body: JSON.stringify({ orderId, productId, rating, comment, photo }),
       });
       if (!response.ok) {
@@ -275,7 +276,7 @@ export const CancelOrder: React.FC<{ order: CustomerOrder; onCanceled: () => voi
       const response = await fetch(`/api/orders/${order.id}/cancel`, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...orderHeaders(order.id) },
         body: JSON.stringify({ reason: finalReason }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string; refund?: string | null };

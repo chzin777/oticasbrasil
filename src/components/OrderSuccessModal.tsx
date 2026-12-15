@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { PaymentInfo, PaymentInstructions } from './PaymentInstructions';
+import { GuestAccountOffer } from './GuestAccountOffer';
+import type { AccountUser } from './CheckoutAccount';
 import { CustomerData, AddressData, OrderItem, PaymentMethod } from '../types';
 
 const methodLabel: Record<PaymentMethod, string> = { pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto' };
@@ -18,6 +20,9 @@ interface OrderSuccessModalProps {
   totalAmount: number;
   pickup?: boolean;
   pickupLabel?: string | null;
+  /* Compra sem cadastro: oferece criar a senha e fala do link por e-mail */
+  guest?: boolean;
+  onAccountCreated?: (user: AccountUser) => void;
 }
 
 export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
@@ -33,7 +38,13 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   totalAmount,
   pickup = false,
   pickupLabel = null,
+  guest = false,
+  onAccountCreated,
 }) => {
+  // Criou a conta nesta janela: o pedido passou para Minhas compras
+  const [accountCreated, setAccountCreated] = useState(false);
+  useEffect(() => { setAccountCreated(false); }, [orderId]);
+  const byLink = guest && !accountCreated;
   const [paid, setPaid] = useState(false);
   const isPaid = paid || payment?.paymentStatus === 'paid';
   useEffect(() => {
@@ -76,8 +87,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               <h2 className="text-xl md:text-2xl font-bold tracking-tight">
                 Obrigado, {customer.name.split(' ')[0]}!
               </h2>
-              <p className="text-xs text-[#b6c4fe] mt-0.5">
-                Pedido #{orderNumber} • Conta: {customer.email}
+              <p className="text-xs text-[#b6c4fe] mt-0.5 break-words">
+                Pedido #{orderNumber} • {byLink ? 'Enviamos o link para' : 'Conta:'} {customer.email}
               </p>
             </div>
           </div>
@@ -94,6 +105,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               <PaymentInstructions orderId={orderId} initial={payment} onPaid={() => setPaid(true)} />
             </div>
           )}
+
+          {guest && <GuestAccountOffer key={orderId} customer={customer} onCreated={(user) => { setAccountCreated(true); onAccountCreated?.(user); }} />}
 
           {/* Andamento do pedido */}
           <div className="bg-[#f2f4f6] p-4 rounded-2xl border border-[#e0e3e5]">
@@ -177,7 +190,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           {payment && !isPaid && paymentMethod !== 'card' && (
             <p className="w-full text-[11px] text-[#45464f] flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[16px] text-[#4156b8]">info</span>
-              Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica em Minhas compras até você pagar.
+              Pode fechar sem medo: {paymentMethod === 'pix' ? 'o QR Code do Pix' : 'o boleto'} fica {byLink ? 'na página do pedido, no link que enviamos por e-mail,' : 'em Minhas compras'} até você pagar.
             </p>
           )}
           {orderId && (
@@ -197,7 +210,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               onClick={onClose}
               className="bg-[#061748] text-white text-xs font-bold px-6 py-2.5 rounded-full hover:brightness-125 cursor-pointer shadow-sm"
             >
-              Ver meus pedidos
+              {guest ? 'Acompanhar pedido' : 'Ver meus pedidos'}
             </button>
           </div>
         </div>

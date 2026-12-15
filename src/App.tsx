@@ -29,6 +29,9 @@ import { LensesPage } from './views/LensesPage';
 import { WishlistPage } from './views/WishlistPage';
 import { ProfilePage } from './views/ProfilePage';
 import { OrdersPage } from './views/OrdersPage';
+import { GuestOrderPage } from './views/GuestOrderPage';
+import { GuestOrderLookup } from './components/GuestOrderLookup';
+import { clearGuestOrders, orderPath, saveGuestOrder } from './lib/guestOrders';
 import { AboutPage } from './views/AboutPage';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { CatalogModal } from './components/CatalogModal';
@@ -79,7 +82,7 @@ const getPageFromPath = (pathname: string): AppPage => {
   if (pathname === '/todos-os-produtos') return 'allProducts';
   if (pathname === '/quem-somos') return 'about';
   if (pathname === '/minha-conta') return 'profile';
-  if (pathname === '/minhas-compras') return 'orders';
+  if (pathname === '/minhas-compras' || pathname.startsWith('/pedido/')) return 'orders';
   if (pathname === '/checkout') return 'checkout';
   if (pathname === '/taxas') return 'taxas';
   if (pathname === '/politica-de-privacidade') return 'privacy';
@@ -94,7 +97,9 @@ const getPageFromPath = (pathname: string): AppPage => {
 
 const ACCOUNT_HINT_KEY = 'oticas-account-name';
 const CHECKOUT_STATE_KEY = 'oticas-checkout';
-// Páginas que só abrem logado (a sessão é conferida antes de mostrar)
+// Dados digitados por quem compra sem cadastro: sobrevivem a uma recarga, mas somem ao fechar a aba
+const GUEST_FORM_KEY = 'oticas-checkout-dados';
+// Páginas em que a sessão é conferida antes de mostrar (o checkout abre também sem conta)
 const ACCOUNT_PATHS = ['/checkout', '/minha-conta', '/minhas-compras'];
 
 /* Uma tentativa de compra: a chave vale enquanto o que será cobrado não muda */
@@ -289,8 +294,24 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     } catch {
       // sem localStorage ou dado antigo: começa do zero
     }
+    try {
+      const form = JSON.parse(sessionStorage.getItem(GUEST_FORM_KEY) || 'null') as { customer?: CustomerData; address?: AddressData } | null;
+      // Se a conta carregou antes, os dados dela ficam
+      if (form?.customer) setCustomer((current) => (current.email ? current : { ...current, ...form.customer }));
+      if (form?.address) setAddress((current) => (current.cep ? current : { ...EMPTY_ADDRESS, ...form.address }));
+    } catch {
+      // sem sessionStorage: a pessoa digita de novo
+    }
     setCheckoutRestored(true);
   }, []);
+  useEffect(() => {
+    if (!checkoutRestored || account || authLoading || location.pathname !== '/checkout' || isSuccessModalOpen) return;
+    try {
+      sessionStorage.setItem(GUEST_FORM_KEY, JSON.stringify({ customer, address }));
+    } catch {
+      // armazenamento bloqueado: segue sem salvar
+    }
+  }, [checkoutRestored, account, authLoading, location.pathname, isSuccessModalOpen, customer, address]);
   useEffect(() => {
     if (!checkoutRestored) return;
     try {
@@ -330,6 +351,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
+  const [isGuestOrder, setIsGuestOrder] = useState(false);
   // Modals
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [catalogCategory, setCatalogCategory] = useState<'armacoes' | 'oculos-de-sol' | 'lentes-de-grau'>('armacoes');
@@ -657,10 +679,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   };
 
   const handleCheckout = async () => {
-    if (!account) {
-      toast.error('Entre na sua conta', 'É necessário acessar uma conta antes de finalizar o pedido.');
-      return;
-    }
     if (!items.length) {
       toast.error('Sua sacola está vazia', 'Adicione um produto antes de finalizar a compra.');
       return;
@@ -678,17 +696,19 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     }
     setIsSubmitting(true);
     try {
-      const profileResponse = await fetch('/api/auth/profile', {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(customer),
-      });
-      const profileResult = await readJsonResponse<{ user?: AccountUser }>(profileResponse);
-      if (!profileResponse.ok || !profileResult.user) {
-        throw new Error(profileResult.error || 'Não foi possível salvar seus dados.');
+      if (account) {
+        const profileResponse = await fetch('/api/auth/profile', {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(customer),
+        });
+        const profileResult = await readJsonResponse<{ user?: AccountUser }>(profileResponse);
+        if (!profileResponse.ok || !profileResult.user) {
+          throw new Error(profileResult.error || 'Não foi possível salvar seus dados.');
+        }
+        setAccount(profileResult.user);
       }
-      setAccount(profileResult.user);
       // Mesma sacola, entrega e pagamento = mesma tentativa (o servidor não cobra duas vezes)
       const fingerprint = JSON.stringify([
         items.map((item) => [item.id, item.quantity, item.lensType]),
@@ -704,6 +724,17 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         } catch {
           // sem localStorage
         }
+      }
+      // Compra sem cadastro: o servidor guarda só os dados de contato deste pedido
+      if (!account) {
+        const guestResponse = await fetch('/api/checkout/guest', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...customer, idempotencyKey: attempt.key }),
+        });
+        const guestResult = await readJsonResponse<{ ok?: boolean }>(guestResponse);
+        if (!guestResponse.ok) throw new Error(guestResult.error || 'Não foi possível salvar seus dados.');
       }
       const orderResponse = await fetch('/api/orders', {
         method: 'POST',
@@ -743,7 +774,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         }),
       });
       const orderResult = await readJsonResponse<{
-        order?: PaymentInfo & { id: string; paymentDemo?: boolean; cardSaved?: boolean };
+        order?: PaymentInfo & { id: string; paymentDemo?: boolean; cardSaved?: boolean; accessToken?: string };
       }>(orderResponse);
       if (!orderResponse.ok || !orderResult.order) {
         throw new Error(orderResult.error || 'Não foi possível registrar o pedido.');
@@ -756,6 +787,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       }
       setCardData(EMPTY_CARD);
       setCheckoutAttempt(null);
+      // Código que abre este pedido sem login (o mesmo do link do e-mail)
+      if (orderResult.order.accessToken) saveGuestOrder(orderResult.order.id, orderResult.order.accessToken);
+      setIsGuestOrder(!account);
+      try { sessionStorage.removeItem(GUEST_FORM_KEY); } catch { /* navegador sem storage */ }
       setPaymentInfo(orderResult.order.paymentDemo ? null : orderResult.order);
       setOrderId(orderResult.order.id);
       // Código de indicação vale só na primeira compra: depois dela não entra mais sozinho
@@ -782,11 +817,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // O site não vende lentes: o item vai sem tipo de lente
   const handleGoToCheckoutWithProduct = (product: EyewearProduct, lensType = '') => {
-    if (!account) {
-      // Depois do login a pessoa volta para o produto em que clicou, não para a vitrine
-      redirectToLoginWithTransition(productPath(product));
-      return;
-    }
     // Mesmo acréscimo da lente cobrado pelo servidor (antes o valor da lente era ignorado aqui)
     const lensExtra = LENS_OPTIONS.find((lens) => lens.name === lensType)?.includedPrice ?? 0;
     const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
@@ -847,7 +877,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       .finally(() => {
         setAccount(null);
         setAccountHint(null);
-        try { localStorage.removeItem(ACCOUNT_HINT_KEY); } catch { /* sem localStorage */ }
+        // O checkout abre sem conta: os dados de quem saiu não podem ficar preenchidos para o próximo
+        setCustomer({ name: '', cpf: '', email: '', phone: '' });
+        setAddress(EMPTY_ADDRESS);
+        try {
+          localStorage.removeItem(ACCOUNT_HINT_KEY);
+          sessionStorage.removeItem(GUEST_FORM_KEY);
+        } catch { /* navegador sem storage */ }
         navigate('/');
       });
   };
@@ -855,11 +891,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   // Um item (Comprar Agora) ou vários (kit do Compre junto)
   const handleGoToCheckoutFromProductPage = (orderItem: OrderItem | OrderItem[]) => {
     setItems(Array.isArray(orderItem) ? orderItem : [orderItem]);
-    if (!account) {
-      // O item fica na sacola: depois do login a pessoa cai direto no checkout
-      redirectToLoginWithTransition('/checkout');
-      return;
-    }
     navigateTo('checkout');
   };
 
@@ -921,7 +952,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.christmasEnabled ? 'christmas-site' : ''}`}>
       <ChristmasCardLights enabled={settings.seasonal.christmasEnabled} />
       {/* Bolas de Natal ficam fora das telas de formulário, onde cobriam os campos */}
-      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !['/minha-conta', '/minhas-compras', '/checkout', '/login'].includes(location.pathname)} />
+      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !location.pathname.startsWith('/pedido/') && !['/minha-conta', '/minhas-compras', '/checkout', '/login'].includes(location.pathname)} />
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
@@ -1037,7 +1068,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <CheckoutAccount
-                context="profile"
                 onAuthenticated={(user) => {
                   setAccount(user);
                   setCustomer((current) => ({
@@ -1063,22 +1093,33 @@ function SiteApp({ children }: { children: React.ReactNode }) {
                 Verificando sua conta...
               </div>
             ) : (
-              <CheckoutAccount
-                context="profile"
-                onAuthenticated={(user) => {
-                  setAccount(user);
-                  setCustomer((current) => ({
-                    ...current,
-                    name: user.name,
-                    email: user.email,
-                    cpf: user.cpf || current.cpf,
-                    phone: user.phone || current.phone,
-                  }));
-                  if (user.address) setAddress({ ...EMPTY_ADDRESS, ...user.address });
-                }}
-              />
+              <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-4 px-4 py-8 sm:py-12">
+                {/* Quem comprou sem cadastro costuma cair aqui: o caminho dele vem primeiro */}
+                <GuestOrderLookup />
+                <CheckoutAccount
+                  onAuthenticated={(user) => {
+                    setAccount(user);
+                    setCustomer((current) => ({
+                      ...current,
+                      name: user.name,
+                      email: user.email,
+                      cpf: user.cpf || current.cpf,
+                      phone: user.phone || current.phone,
+                    }));
+                    if (user.address) setAddress({ ...EMPTY_ADDRESS, ...user.address });
+                  }}
+                />
+              </div>
             )
           ),
+
+          guestOrder: location.pathname.startsWith('/pedido/') ? (
+            <GuestOrderPage
+              orderId={location.pathname.split('/')[2] || ''}
+              loggedIn={!!account}
+              sessionChecked={sessionChecked}
+            />
+          ) : null,
 
           quiz: <QuizPage onSelectProductForCheckout={handleGoToCheckoutWithProduct} />,
           compare: (
@@ -1126,17 +1167,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               isSubmitting={isSubmitting}
               account={account}
               authLoading={authLoading}
-              onAuthenticated={(user) => {
-                setAccount(user);
-                setCustomer((current) => ({
-                  ...current,
-                  name: user.name,
-                  email: user.email,
-                  cpf: user.cpf || current.cpf,
-                  phone: user.phone || current.phone,
-                }));
-                if (user.address) setAddress({ ...EMPTY_ADDRESS, ...user.address });
-              }}
+              onLogin={() => redirectToLoginWithTransition('/checkout')}
               onOpenCepModal={() => setIsCepOpen(true)}
               onOpenSupportModal={() => setIsSupportOpen(true)}
               onOpenLensCustomizer={() => {
@@ -1177,7 +1208,13 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           setPaymentInfo(null);
           setItems([]);
           // Checkout vazio não faz sentido depois da compra: abre a página da compra, onde fica o pagamento pendente
-          navigate(placedId ? `/minhas-compras?pedido=${placedId}` : '/minhas-compras');
+          navigate(placedId ? orderPath(placedId) : '/minhas-compras');
+        }}
+        guest={isGuestOrder}
+        onAccountCreated={(user) => {
+          // O pedido passou para a conta: daqui em diante ele abre por Minhas compras
+          clearGuestOrders();
+          setAccount(user);
         }}
         orderId={orderId}
         payment={paymentInfo}
@@ -1239,12 +1276,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         onAddSuggestion={handleAddSuggestion}
         onOpenProduct={(product) => navigate(productPath(product))}
         onCheckout={() => {
-          // Sacola montada sem login: pede para entrar só na hora de fechar a compra e volta para o checkout
-          if (!account) {
-            setIsCartDrawerOpen(false);
-            redirectToLoginWithTransition('/checkout');
-            return;
-          }
+          setIsCartDrawerOpen(false);
           navigateTo('checkout');
         }}
       />
@@ -1261,7 +1293,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
       {/* Floating Trigger Button */}
       {/* Some com sacola ou janelas abertas: ficava por cima de "Finalizar compra" e do "Fechar" das lojas */}
-      {location.pathname !== '/login' && !isSpecialistChatOpen && !isCartDrawerOpen && !isStoresOpen && !isCatalogOpen && !isLensGuideOpen && !isCepOpen && !isSupportOpen && (
+      {location.pathname !== '/login' && !isSpecialistChatOpen && !isSuccessModalOpen && !isCartDrawerOpen && !isStoresOpen && !isCatalogOpen && !isLensGuideOpen && !isCepOpen && !isSupportOpen && (
         <button
           onClick={() => setIsSpecialistChatOpen(true)}
           className={`fixed ${currentPage === 'product' || currentPage === 'checkout' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ShippingState } from '../components/ShippingOptions';
 import { useCartPromotions } from '../components/CartPromotions';
-import { CheckoutAccount, type AccountUser } from '../components/CheckoutAccount';
+import type { AccountUser } from '../components/CheckoutAccount';
 import { useToast } from '../components/ToastContext';
 import { StepIdentification } from '../components/StepIdentification';
 import { StepDelivery } from '../components/StepDelivery';
@@ -19,7 +19,7 @@ import {
 } from '../types';
 
 const STEPS = [
-  { id: 'identification', label: 'Identificação' },
+  { id: 'identification', label: 'Seus dados' },
   { id: 'delivery', label: 'Entrega' },
   { id: 'payment', label: 'Pagamento' },
 ] as const;
@@ -74,7 +74,8 @@ interface CheckoutPageProps {
   onGoBackToProduct: () => void;
   account: AccountUser | null;
   authLoading: boolean;
-  onAuthenticated: (user: AccountUser) => void;
+  /** "Já tem conta? Entrar": quem compra sem cadastro não passa por aqui */
+  onLogin: () => void;
 }
 
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({
@@ -109,7 +110,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onGoBackToProduct,
   account,
   authLoading,
-  onAuthenticated,
+  onLogin,
 }) => {
   const [activeStep, setActiveStep] = useState(0);
   // Celular: resumo do pedido começa recolhido numa linha no topo (como ML/Shopee)
@@ -195,8 +196,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const stepNumber = (id: typeof STEPS[number]['id']) => steps.findIndex((step) => step.id === id) + 1;
 
   const checkCustomer = () => {
-    if (!customer.name.trim() || !customer.email.trim() || customer.cpf.replace(/\D/g, '').length !== 11 || customer.phone.replace(/\D/g, '').length < 10) {
-      toast.error('Confira seus dados', 'Informe nome, CPF e telefone válidos para continuar.');
+    // Diz qual campo falta, na ordem da tela
+    const missing = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim())
+      ? 'Informe um e-mail válido.'
+      : customer.name.trim().length < 2
+        ? 'Informe seu nome completo.'
+        : customer.cpf.replace(/\D/g, '').length !== 11
+          ? 'Informe os 11 números do CPF.'
+          : customer.phone.replace(/\D/g, '').length < 10 ? 'Informe seu celular com DDD.' : null;
+    if (missing) {
+      toast.error('Confira seus dados', missing);
       setEditingCustomer(true);
       return false;
     }
@@ -244,14 +253,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     return (
       <div className="mx-auto flex min-h-[55vh] w-full max-w-[1440px] items-center justify-center px-4">
         <p className="text-sm font-semibold text-[#4156b8]">Verificando sua conta...</p>
-      </div>
-    );
-  }
-
-  if (!account) {
-    return (
-      <div className="mx-auto flex min-h-[55vh] w-full max-w-[1440px] items-center justify-center px-4 py-10">
-        <CheckoutAccount onAuthenticated={onAuthenticated} />
       </div>
     );
   }
@@ -358,6 +359,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <StepIdentification
                 customer={customer}
                 onChange={onUpdateCustomer}
+                onLogin={account ? undefined : onLogin}
+                onSubmit={goToNext}
               />
             )}
 
@@ -395,6 +398,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             {currentStep === 'delivery' && (
               <StepDelivery
                 stepNumber={stepNumber('delivery')}
+                guest={!account}
                 address={address}
                 onUpdateAddress={onUpdateAddress}
                 deliveryMethod={deliveryMethod}

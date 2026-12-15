@@ -16,6 +16,8 @@ interface Customer {
   cpf: string | null;
   address: Record<string, string>;
   blocked: boolean;
+  /* Comprou sem criar conta */
+  guest?: boolean;
   created_at: string;
   orders_count: number;
   total_spent: number;
@@ -867,6 +869,9 @@ export const CustomersTab: React.FC = () => {
                         <div className="min-w-0">
                           <p className="flex items-center gap-1.5 truncate font-semibold text-[#0b1736] group-hover:text-[#4156b8]">
                             <span className="truncate">{customer.name}</span>
+                            {customer.guest && (
+                              <span className="shrink-0 rounded-full bg-[#f1f3f8] px-1.5 py-0.5 text-[10px] font-bold text-[#4a5671]">Sem conta</span>
+                            )}
                             {customer.orders_count >= 2 && (
                               <span className="shrink-0 rounded-full bg-[#eef1fc] px-1.5 py-0.5 text-[10px] font-bold text-[#4156b8]">Recorrente</span>
                             )}
@@ -935,7 +940,7 @@ export const CustomersTab: React.FC = () => {
                         <span className="shrink-0 text-[13px] font-bold tabular-nums text-[#0b1736]">{fmtBRL(customer.total_spent)}</span>
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-[#8a93a8]">
-                        {customer.orders_count} {customer.orders_count === 1 ? 'pedido' : 'pedidos'} · última compra {relative(customer.last_order_at)}{customer.blocked ? ' · Bloqueado' : ''}
+                        {customer.orders_count} {customer.orders_count === 1 ? 'pedido' : 'pedidos'} · última compra {relative(customer.last_order_at)}{customer.guest ? ' · Sem conta' : ''}{customer.blocked ? ' · Bloqueado' : ''}
                       </p>
                     </div>
                     <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">chevron_right</span>

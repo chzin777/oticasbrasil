@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { CRM_CUSTOMER_ID } from './guests.js';
 
 const crmApiUrl = process.env.CRM_API_URL?.trim().replace(/\/+$/, '') || '';
 const integrationSecret = process.env.INTEGRATION_SHARED_SECRET || '';
@@ -37,7 +38,7 @@ const enqueuePixReminders = async (pool) => {
       `SELECT o.id, o.status, o.payment_status, o.payment_method, o.total, o.created_at,
               COALESCE(o.pix_expires_at, o.created_at + INTERVAL '24 hours') AS pix_expires_at,
               o.pix_reminder_before_sent_at, o.pix_reminder_after_sent_at,
-              c.id AS customer_id, c.name AS customer_name, c.email AS customer_email,
+              ${CRM_CUSTOMER_ID} AS customer_id, c.name AS customer_name, c.email AS customer_email,
               c.phone AS customer_phone, c.updated_at AS customer_updated_at
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
@@ -105,10 +106,11 @@ export const enqueueHistoricalSync = async (pool, promotions, products) => {
       `INSERT INTO integration_outbox (event_id, event_type, payload)
        SELECT gen_random_uuid(), 'customer.upsert',
               jsonb_build_object(
-                'customerId', id, 'sourceUpdatedAt', updated_at, 'name', name,
-                'email', email, 'phone', phone, 'cpf', cpf, 'address', address
+                'customerId', c.id, 'sourceUpdatedAt', c.updated_at, 'name', c.name,
+                'email', c.email, 'phone', c.phone, 'cpf', c.cpf, 'address', c.address
               )
-       FROM customers`,
+       FROM customers c
+       WHERE NOT c.guest`,
     );
     const carts = await client.query(
       `INSERT INTO integration_outbox (event_id, event_type, payload)
@@ -173,7 +175,7 @@ export const enqueueHistoricalSync = async (pool, promotions, products) => {
                   )) FILTER (WHERE i.id IS NOT NULL), '[]'::jsonb)
                 ),
                 'customer', jsonb_build_object(
-                  'customerId', c.id, 'sourceUpdatedAt', c.updated_at, 'name', c.name,
+                  'customerId', ${CRM_CUSTOMER_ID}, 'sourceUpdatedAt', c.updated_at, 'name', c.name,
                   'email', c.email, 'phone', c.phone, 'cpf', c.cpf, 'address', c.address
                 )
               )

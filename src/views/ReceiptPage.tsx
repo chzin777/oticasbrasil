@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { orderHeaders } from '../lib/guestOrders';
 
 interface ReceiptItem {
   productId: string;
@@ -90,7 +91,7 @@ export const ReceiptPage: React.FC = () => {
     // Aberto pelo painel (/admin/pedidos): usa a rota do painel, que vê o comprovante de qualquer pedido
     const fromAdmin = new URLSearchParams(window.location.search).get('painel') === '1';
     const url = fromAdmin ? `/api/admin/orders/${encodeURIComponent(id)}/receipt` : `/api/orders/${encodeURIComponent(id)}/receipt`;
-    fetch(url, { credentials: 'same-origin' })
+    fetch(url, { credentials: 'same-origin', headers: orderHeaders(id) })
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (response.status === 401) {

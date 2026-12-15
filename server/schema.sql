@@ -517,3 +517,13 @@ CREATE TABLE IF NOT EXISTS referral_rewards (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS referral_rewards_referrer_idx ON referral_rewards (referrer_id);
+
+-- Compra sem cadastro: visitante tem registro próprio (guest) e pode repetir o e-mail de uma conta;
+-- o e-mail continua único entre as contas. O pedido do visitante abre pelo código secreto do link.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS guest BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE UNIQUE INDEX IF NOT EXISTS customers_account_email_idx ON customers (email) WHERE NOT guest;
+ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_email_key;
+CREATE INDEX IF NOT EXISTS customers_guest_email_idx ON customers (email) WHERE guest;
+CREATE INDEX IF NOT EXISTS customers_cpf_idx ON customers (cpf);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token TEXT;

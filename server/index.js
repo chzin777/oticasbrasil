@@ -16,6 +16,7 @@ import { evaluateReferralCoupon, grantReferralRewards, referralInvite, referralS
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
+import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
@@ -196,6 +197,40 @@ const requireCustomer = async (req, res, next) => {
   }
 };
 
+/* Quem pode fechar pedido: conta logada ou visitante que acabou de informar os dados (POST /api/checkout/guest).
+   A sessão de visitante não abre mais nada: todo o resto da conta segue em requireCustomer. */
+const requireBuyer = async (req, res, next) => {
+  try {
+    const session = await getSession(req);
+    if (session?.role !== 'guest') return requireCustomer(req, res, next);
+    const { rows } = await pool.query('SELECT 1 FROM customers WHERE id = $1 AND guest AND NOT blocked', [session.id]);
+    if (!rows[0]) return jsonError(res, 401, 'Confira seus dados na primeira etapa e tente de novo.');
+    req.session = session;
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+/* Um pedido: pelo dono logado ou pelo código secreto do link (compra sem cadastro), que abre só aquele pedido */
+const requireOrderAccess = async (req, res, next) => {
+  try {
+    const token = String(req.get('x-order-token') || '').slice(0, 100);
+    const orderId = String(req.params.id || req.body?.orderId || '');
+    if (!token || !UUID.test(orderId)) return requireCustomer(req, res, next);
+    const { rows } = await pool.query(
+      `SELECT o.customer_id FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE o.id = $1 AND o.access_token = $2 AND c.guest AND NOT c.blocked`,
+      [orderId, token],
+    );
+    if (!rows[0]) return requireCustomer(req, res, next);
+    req.session = { id: rows[0].customer_id, role: 'guest' };
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 /* Em `next dev` a API chega pelo proxy do Next, que informa o endereço local em x-forwarded-host */
 const isLocalDevProxy = (originUrl, req) =>
   ['localhost', '127.0.0.1'].includes(originUrl.hostname) && originUrl.host === req.get('x-forwarded-host');
@@ -299,7 +334,7 @@ const couponLimitError = async (queryable, state, code, customerId, { lock = fal
   if (lock) await queryable.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`coupon:${code}`]);
   const { rows } = await queryable.query(
     `SELECT COUNT(*)::int AS total,
-            COUNT(*) FILTER (WHERE customer_id = $2::uuid)::int AS mine
+            COUNT(*) FILTER (WHERE ${sameBuyer('$2')})::int AS mine
        FROM orders
       WHERE UPPER(coupon_code) = $1 AND status <> 'canceled'`,
     [code, customerId || null],
@@ -325,7 +360,7 @@ const enqueueCustomer = (queryable, customer) => enqueueIntegrationEvent(queryab
 const enqueueOrder = async (queryable, orderId) => {
   if (!integrationConfigured) return;
   const { rows } = await queryable.query(
-    `SELECT o.id, o.customer_id, o.status, o.payment_status, o.payment_method, o.delivery_method,
+    `SELECT o.id, ${CRM_CUSTOMER_ID} AS customer_id, o.status, o.payment_status, o.payment_method, o.delivery_method,
             o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.tracking_code, o.created_at, o.updated_at,
             o.shipping_service, o.shipping_cost, o.installments, o.protection_cost, o.protection_months,
             c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf,
@@ -345,7 +380,7 @@ const enqueueOrder = async (queryable, orderId) => {
      JOIN customers c ON c.id = o.customer_id
      LEFT JOIN order_items i ON i.order_id = o.id
      WHERE o.id = $1
-     GROUP BY o.id, c.name, c.email, c.phone, c.cpf, c.address, c.updated_at`,
+     GROUP BY o.id, c.id`,
     [orderId],
   );
   const order = rows[0];
@@ -1139,7 +1174,7 @@ app.post('/api/auth/register/send-otp', requireSameOrigin, limitAttempts, async 
     }
 
     const { rows: existing } = await pool.query(
-      'SELECT email, cpf, phone FROM customers WHERE email = $1 OR cpf = $2 OR phone = $3 LIMIT 1',
+      'SELECT email, cpf, phone FROM customers WHERE NOT guest AND (email = $1 OR cpf = $2 OR phone = $3) LIMIT 1',
       [email, cpf, phone],
     );
     if (existing[0]?.email === email) return jsonError(res, 409, 'Já existe uma conta com este e-mail. Entre na sua conta.');
@@ -1200,14 +1235,19 @@ app.post('/api/auth/register/verify-otp', requireSameOrigin, limitAttempts, asyn
     try {
       await client.query('BEGIN');
       await client.query('UPDATE email_verifications SET used_at = NOW() WHERE id = $1', [otpRows[0].id]);
-      ({ rows } = await client.query(
+      // Já comprou sem cadastro com este e-mail: aquele registro vira a conta
+      const promoted = await promoteGuest(client, email, { passwordHash, name, cpf, phone });
+      ({ rows } = promoted ? { rows: [promoted] } : await client.query(
         `INSERT INTO customers (id, email, password_hash, name, cpf, phone)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT DO NOTHING
          RETURNING id, email, name, cpf, phone, address, updated_at`,
         [randomUUID(), email, passwordHash, name, cpf, phone],
       ));
-      if (rows[0]) await enqueueCustomer(client, rows[0]);
+      if (rows[0]) {
+        await enqueueCustomer(client, rows[0]);
+        for (const orderId of await claimGuestOrders(client, rows[0].id, email)) await enqueueOrder(client, orderId);
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
@@ -1217,7 +1257,7 @@ app.post('/api/auth/register/verify-otp', requireSameOrigin, limitAttempts, asyn
     }
     if (!rows[0]) {
       const { rows: dup } = await pool.query(
-        'SELECT email, cpf, phone FROM customers WHERE email = $1 OR cpf = $2 OR phone = $3 LIMIT 1',
+        'SELECT email, cpf, phone FROM customers WHERE NOT guest AND (email = $1 OR cpf = $2 OR phone = $3) LIMIT 1',
         [email, cpf, phone],
       );
       if (dup[0]?.cpf === cpf) return jsonError(res, 409, 'Já existe uma conta cadastrada com este CPF.');
@@ -1250,12 +1290,28 @@ app.post('/api/auth/register/verify-otp', requireSameOrigin, limitAttempts, asyn
   }
 });
 
+const claimOrders = async (accountId, email) => {
+  const { rows } = await pool.query('SELECT 1 FROM customers WHERE guest AND email = $1 LIMIT 1', [email]);
+  if (!rows[0]) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const orderId of await claimGuestOrders(client, accountId, email)) await enqueueOrder(client, orderId);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 app.post('/api/auth/login', requireSameOrigin, limitAttempts, async (req, res, next) => {
   try {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const { rows } = await pool.query(
-      'SELECT id, email, name, cpf, phone, address, password_hash, blocked FROM customers WHERE email = $1',
+      'SELECT id, email, name, cpf, phone, address, password_hash, blocked, email_verified FROM customers WHERE email = $1 AND NOT guest',
       [email],
     );
     if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash))) {
@@ -1274,6 +1330,10 @@ app.post('/api/auth/login', requireSameOrigin, limitAttempts, async (req, res, n
       role: 'customer',
     };
     await req.resetLoginAttempts();
+    // Compras feitas sem entrar, com o e-mail confirmado desta conta, aparecem em Minhas compras
+    if (rows[0].email_verified) {
+      await claimOrders(user.id, user.email).catch((error) => console.error('[conta] falha ao juntar compras sem cadastro:', error.message));
+    }
     await createSession(res, user);
     res.json({
       user: {
@@ -1383,12 +1443,17 @@ app.post('/api/auth/google/callback', requireSameOrigin, limitAttempts, async (r
 
       // Try to find existing user by google_sub or email
       let { rows } = await client.query(
-        'SELECT id, email, google_sub, name, cpf, phone, address, blocked FROM customers WHERE google_sub = $1 OR email = $2 LIMIT 1',
+        'SELECT id, email, google_sub, name, cpf, phone, address, blocked FROM customers WHERE NOT guest AND (google_sub = $1 OR email = $2) ORDER BY (google_sub = $1) DESC NULLS LAST LIMIT 1',
         [googleSub, email],
       );
 
       let userRow = rows[0];
 
+      if (!userRow) {
+        // Já comprou sem cadastro com este e-mail (o Google confirma que é dela): aquele registro vira a conta
+        userRow = await promoteGuest(client, email, { googleSub });
+        if (userRow) await enqueueCustomer(client, userRow);
+      }
       if (!userRow) {
         // Create new customer with Google auth
         ({ rows } = await client.query(
@@ -1411,6 +1476,7 @@ app.post('/api/auth/google/callback', requireSameOrigin, limitAttempts, async (r
         await client.query('ROLLBACK');
         return jsonError(res, 403, 'Sua conta não está disponível. Entre em contato com a loja.');
       }
+      for (const orderId of await claimGuestOrders(client, userRow.id, email)) await enqueueOrder(client, orderId);
 
       await client.query('COMMIT');
 
@@ -1486,6 +1552,7 @@ app.patch('/api/auth/profile', requireSameOrigin, requireCustomer, async (req, r
       ({ rows } = await client.query(
       `UPDATE customers
        SET name = $1, email = $2, cpf = $3, phone = $4,
+           email_verified = (email_verified AND email = $2),
            address = COALESCE($5::jsonb, address), updated_at = NOW()
        WHERE id = $6 RETURNING id, email, name, cpf, phone, address, updated_at`,
       [name, email, cpf || null, phone || null, address ? JSON.stringify(address) : null, req.session.id],
@@ -1674,12 +1741,65 @@ app.put('/api/cart', requireSameOrigin, requireCustomer, async (req, res, next) 
   }
 });
 
+/* Compra sem cadastro: guarda os dados de contato do visitante logo antes do pedido. Não consulta nem altera contas:
+   quem usa o e-mail de uma conta compra normalmente, sem ver nada dela. */
+app.post('/api/checkout/guest', requireSameOrigin, async (req, res, next) => {
+  try {
+    const session = await getSession(req);
+    if (session?.role === 'customer') return jsonError(res, 409, 'Você já entrou na sua conta. Recarregue a página para continuar.');
+    if (!(await engagement.limitByIp(req, res, 'guest-checkout', 40, 3600))) return;
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ').slice(0, 160) : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : '';
+    const cpf = String(req.body?.cpf || '').replace(/\D/g, '');
+    const phone = String(req.body?.phone || '').replace(/\D/g, '');
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonError(res, 400, 'Informe seu nome e um e-mail válido.');
+    if (!isValidCpf(cpf)) return jsonError(res, 400, 'O CPF informado é inválido. Confira os números.');
+    if (phone.length < 10 || phone.length > 11) return jsonError(res, 400, 'Telefone inválido. Informe DDD + número.');
+    const { rows: blocked } = await pool.query('SELECT 1 FROM customers WHERE blocked AND (email = $1 OR cpf = $2) LIMIT 1', [email, cpf]);
+    if (blocked[0]) return jsonError(res, 403, 'Não foi possível concluir a compra pelo site. Fale com a gente pelo WhatsApp.');
+
+    if (session?.role === 'guest') {
+      const { rows } = await pool.query(
+        `SELECT c.name, c.email, c.cpf, c.phone, COUNT(o.id)::int AS orders,
+                COALESCE(BOOL_OR(o.idempotency_key = $2), FALSE) AS same_attempt
+           FROM customers c LEFT JOIN orders o ON o.customer_id = c.id
+          WHERE c.id = $1 AND c.guest GROUP BY c.id`,
+        [session.id, String(req.body?.idempotencyKey || '')],
+      );
+      const guest = rows[0];
+      const same = guest && guest.name === name && guest.email === email && guest.cpf === cpf && guest.phone === phone;
+      // Resposta perdida: o pedido desta tentativa já existe e vai ser devolvido, sem cobrar de novo
+      if (guest && (same || guest.same_attempt)) return res.json({ ok: true });
+      if (guest && guest.orders === 0) {
+        await pool.query(
+          // Outro CPF = outro cadastro no Asaas
+          `UPDATE customers SET asaas_customer_id = CASE WHEN cpf = $3 THEN asaas_customer_id END,
+                  name = $1, email = $2, cpf = $3, phone = $4, updated_at = NOW()
+            WHERE id = $5 AND guest`,
+          [name, email, cpf, phone, session.id],
+        );
+        return res.json({ ok: true });
+      }
+      // Dados diferentes depois de uma compra: registro novo, para não mudar o pedido anterior
+    }
+    const id = randomUUID();
+    await pool.query(
+      'INSERT INTO customers (id, email, name, cpf, phone, guest, email_verified) VALUES ($1, $2, $3, $4, $5, TRUE, FALSE)',
+      [id, email, name, cpf, phone],
+    );
+    await createSession(res, { id, role: 'guest' });
+    res.status(201).json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* Mesma tentativa de compra enviada de novo (resposta perdida, recarga, toque duplo): devolve o pedido já feito, sem nova cobrança */
 const IDEMPOTENCY_KEY = /^[a-z0-9-]{16,64}$/i;
 const sendExistingOrder = async (res, customerId, idempotencyKey) => {
   const { rows } = await pool.query(
     `SELECT id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at,
-            installments, asaas_payment_id, payment_url
+            installments, asaas_payment_id, payment_url, access_token
      FROM orders WHERE customer_id = $1 AND idempotency_key = $2`,
     [customerId, idempotencyKey],
   );
@@ -1705,12 +1825,15 @@ const sendExistingOrder = async (res, customerId, idempotencyKey) => {
       paymentUrl: order.payment_url,
       paymentDemo: !asaasConfigured,
       repeated: true,
+      accessToken: order.access_token || undefined,
     },
   });
   return true;
 };
 
-app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, next) => {
+app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) => {
+  // Compra sem cadastro: sem cartão nem endereço salvos, e o pedido ganha o código secreto do link
+  const isGuest = req.session.role === 'guest';
   const client = await pool.connect().catch(next);
   let createdCharge = null;
   if (!client) return;
@@ -1881,12 +2004,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
           }
           case 'first_purchase':
           case 'new_customer': {
-            const { rows: orderCountRows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM orders WHERE customer_id = $1', [req.session.id]);
+            const { rows: orderCountRows } = await pool.query(`SELECT COUNT(*)::int AS cnt FROM orders WHERE ${sameBuyer('$1')}`, [req.session.id]);
             triggerMet = (orderCountRows[0]?.cnt || 0) === 0;
             break;
           }
           case 'returning_customer': {
-            const { rows: orderCountRows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM orders WHERE customer_id = $1', [req.session.id]);
+            const { rows: orderCountRows } = await pool.query(`SELECT COUNT(*)::int AS cnt FROM orders WHERE ${sameBuyer('$1')}`, [req.session.id]);
             triggerMet = (orderCountRows[0]?.cnt || 0) > 1;
             break;
           }
@@ -1960,12 +2083,12 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     let savedCard = null;
     if (asaasConfigured && paymentMethod === 'card') {
       // Contra teste de cartões roubados: no máximo 8 tentativas de cartão por hora por conta e por IP
-      for (const key of [`card-attempts:customer:${req.session.id}`, `card-attempts:ip:${clientIp(req).slice(0, 64)}`]) {
+      for (const key of [`card-attempts:customer:${isGuest ? String(customerRows[0].cpf).replace(/\D/g, '') : req.session.id}`, `card-attempts:ip:${clientIp(req).slice(0, 64)}`]) {
         const attempts = await redis.incr(key);
         if (attempts === 1) await redis.expire(key, 3600);
         if (attempts > 8) return jsonError(res, 429, 'Muitas tentativas de pagamento com cartão. Aguarde uma hora ou use Pix ou boleto.');
       }
-      const savedCardId = String(req.body?.savedCardId || '');
+      const savedCardId = isGuest ? '' : String(req.body?.savedCardId || '');
       if (savedCardId) {
         if (!/^[0-9a-f-]{36}$/i.test(savedCardId)) return jsonError(res, 400, 'Cartão salvo inválido.');
         const { rows: cardRows } = await pool.query(
@@ -1993,9 +2116,9 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
     const { rows } = await client.query(
       `INSERT INTO orders
         (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping,
-         shipping_service, shipping_cost, shipping_days, protection_cost, protection_months)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17, $18, $19)
-       RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at`,
+         shipping_service, shipping_cost, shipping_days, protection_cost, protection_months, access_token)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+       RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at, access_token`,
       [
         randomUUID(),
         req.session.id,
@@ -2018,6 +2141,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         shipping ? shipping.days : null,
         protectionCost,
         protectionCost > 0 ? settings.protection.months : null,
+        isGuest ? newAccessToken() : null,
       ],
     );
     const order = rows[0];
@@ -2026,7 +2150,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       [JSON.stringify(safeAddress), req.session.id],
     );
     // Entrega em casa: o endereço entra na lista de endereços salvos (ou só sobe para o topo se já existir)
-    if (deliveryMethod === 'sedex') await rememberAddress(client, req.session.id, safeAddress);
+    if (deliveryMethod === 'sedex' && !isGuest) await rememberAddress(client, req.session.id, safeAddress);
     for (const item of orderItems) {
       const productSnapshot = { ...item.product, selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
       await client.query(
@@ -2076,7 +2200,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
       if (savedCard) {
         await client.query('UPDATE customer_cards SET last_used_at = NOW() WHERE id = $1', [savedCard.id]);
         cardSaved = true;
-      } else if (charge.approved && charge.savedCard && req.body?.saveCard === true) {
+      } else if (charge.approved && charge.savedCard && req.body?.saveCard === true && !isGuest) {
         // Só o token do Asaas fica guardado, com bandeira e final do cartão para o cliente reconhecer
         await client.query(
           `INSERT INTO customer_cards (customer_id, token, brand, last4, holder_name, expiry, last_used_at)
@@ -2092,7 +2216,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
           ],
         );
         cardSaved = true;
-      } else if (charge.approved && req.body?.saveCard === true) {
+      } else if (charge.approved && req.body?.saveCard === true && !isGuest) {
         console.warn('[asaas] cartão aprovado, mas sem token: ative a tokenização de cartão na conta do Asaas para salvar cartões.');
       }
       await client.query(
@@ -2127,6 +2251,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         installments,
         paymentUrl,
         paymentDemo: !asaasConfigured,
+        accessToken: order.access_token || undefined,
       },
     });
   } catch (error) {
@@ -2150,7 +2275,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
 });
 
 /* Situação do pagamento (consultada a cada poucos segundos no checkout) e, com ?details=1, QR Code/boleto de novo */
-app.get('/api/orders/:id/payment', requireCustomer, async (req, res, next) => {
+app.get('/api/orders/:id/payment', requireOrderAccess, async (req, res, next) => {
   try {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     const { rows } = await pool.query(
@@ -2252,7 +2377,7 @@ const sendOrderReceipt = (scope) => async (req, res, next) => {
   }
 };
 
-app.get('/api/orders/:id/receipt', requireCustomer, sendOrderReceipt('customer'));
+app.get('/api/orders/:id/receipt', requireOrderAccess, sendOrderReceipt('customer'));
 app.get('/api/admin/orders/:id/receipt', requireAdmin('orders'), sendOrderReceipt('admin'));
 
 /* Indique e ganhe: painel do cliente e aviso para quem chega pelo link de indicação */
@@ -2275,29 +2400,112 @@ app.get('/api/store/referral/:code', async (req, res, next) => {
   }
 });
 
+/* Pedidos do cliente com os itens; com orderId, só aquele */
+const customerOrders = async (customerId, orderId = null) => {
+  const { rows } = await pool.query(
+    `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
+            o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
+            o.installments, o.payment_url, o.coupon_code, o.canceled_at, o.checked_at,
+            o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping, o.protection_cost, o.protection_months,
+            COALESCE(json_agg(json_build_object(
+              'productId', i.product_id,
+              'product', i.product_snapshot,
+              'quantity', i.quantity,
+              'unitPrice', i.unit_price
+            )) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
+     FROM orders o
+     LEFT JOIN order_items i ON i.order_id = o.id
+     WHERE o.customer_id = $1 AND ($2::uuid IS NULL OR o.id = $2::uuid)
+     GROUP BY o.id
+     ORDER BY o.created_at DESC`,
+    [customerId, orderId],
+  );
+  return rows;
+};
+
 app.get('/api/orders', requireCustomer, async (req, res, next) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
-              o.subtotal, o.discount, o.total, o.created_at, o.updated_at, o.tracking_code, o.address,
-              o.installments, o.payment_url, o.coupon_code, o.canceled_at, o.checked_at,
-              o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping, o.protection_cost, o.protection_months,
-              COALESCE(json_agg(json_build_object(
-                'productId', i.product_id,
-                'product', i.product_snapshot,
-                'quantity', i.quantity,
-                'unitPrice', i.unit_price
-              )) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
-       FROM orders o
-       LEFT JOIN order_items i ON i.order_id = o.id
-       WHERE o.customer_id = $1
-       GROUP BY o.id
-       ORDER BY o.created_at DESC`,
-      [req.session.id],
-    );
-    res.json({ orders: rows });
+    res.json({ orders: await customerOrders(req.session.id) });
   } catch (error) {
     next(error);
+  }
+});
+
+/* Pedido aberto pelo link do e-mail (compra sem cadastro), com as avaliações e a troca dele */
+app.get('/api/orders/:id', requireOrderAccess, async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    const [order] = await customerOrders(req.session.id, req.params.id);
+    if (!order) return jsonError(res, 404, 'Pedido não encontrado.');
+    const [reviews, returns, customer] = await Promise.all([
+      pool.query('SELECT product_id, rating, status FROM product_reviews WHERE customer_id = $1 AND order_id = $2', [req.session.id, order.id]),
+      pool.query(
+        `SELECT id, order_id, kind, reason, details, items, status, store_note, created_at, updated_at
+           FROM return_requests WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [order.id],
+      ),
+      pool.query('SELECT name, email FROM customers WHERE id = $1', [req.session.id]),
+    ]);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      order,
+      reviews: reviews.rows.map((row) => ({ productId: row.product_id, rating: row.rating, status: row.status })),
+      return: returns.rows[0] ? {
+        id: returns.rows[0].id,
+        orderId: returns.rows[0].order_id,
+        kind: returns.rows[0].kind,
+        reason: returns.rows[0].reason,
+        details: returns.rows[0].details,
+        items: returns.rows[0].items,
+        status: returns.rows[0].status,
+        storeNote: returns.rows[0].store_note,
+        createdAt: returns.rows[0].created_at,
+        updatedAt: returns.rows[0].updated_at,
+      } : null,
+      customer: customer.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* "Comprou sem conta?": manda para o e-mail informado os links dos pedidos feitos sem cadastro.
+   A resposta é sempre a mesma, para não revelar quem já comprou. */
+app.post('/api/orders/lookup', requireSameOrigin, async (req, res, next) => {
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonError(res, 400, 'Informe um e-mail válido.');
+    if (!(await engagement.limitByIp(req, res, 'order-lookup', 10, 3600))) return;
+    res.json({ ok: true });
+    // Depois da resposta: nem o tempo de espera muda quando há pedidos. No máximo 3 e-mails por hora para o mesmo endereço
+    const key = `order-lookup:email:${email}`;
+    const sent = await redis.incr(key);
+    if (sent === 1) await redis.expire(key, 3600);
+    if (sent > 3) return;
+    const { rows } = await pool.query(
+      `SELECT o.id, o.access_token, o.status, o.total, o.created_at, c.name
+         FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE c.guest AND NOT c.blocked AND c.email = $1 AND o.access_token IS NOT NULL
+          AND o.created_at > NOW() - INTERVAL '1 year'
+        ORDER BY o.created_at DESC LIMIT 10`,
+      [email],
+    );
+    if (!rows.length) return;
+    await engagement.sendEmail(email, rows.length === 1 ? 'Link da sua compra - Óticas Brasil' : 'Links das suas compras - Óticas Brasil', engagement.emailLayout({
+      badge: 'Suas compras',
+      preheader: 'Abra sua compra sem precisar de senha.',
+      title: rows.length === 1 ? 'Aqui está a sua compra' : 'Aqui estão as suas compras',
+      intro: 'Toque na compra para ver o pagamento, a entrega e o rastreio. O link é só seu: não encaminhe este e-mail.',
+      body: rows.map((row) => engagement.infoBlock(
+        `Compra de ${new Date(row.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+        `<a href="${orderLink(PRIMARY_URL, row.id, row.access_token)}" style="color:#4156b8;font-weight:700;">Pedido #${row.id.slice(0, 8).toUpperCase()}</a> · R$ ${Number(row.total).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      )).join(''),
+      cta: { label: 'Abrir a compra mais recente', url: orderLink(PRIMARY_URL, rows[0].id, rows[0].access_token) },
+      footnote: 'Você recebeu este e-mail porque pediram os links das compras feitas com este endereço. Se não foi você, é só ignorar.',
+    }));
+  } catch (error) {
+    if (res.headersSent) console.error('[pedido] falha ao enviar os links das compras:', error.message);
+    else next(error);
   }
 });
 
@@ -2369,7 +2577,7 @@ app.post('/api/admin/orders/:id/label', requireSameOrigin, requireAdmin('orders'
 });
 
 /* Rastreio do pedido do cliente pelos Correios */
-app.get('/api/orders/:id/tracking', requireCustomer, async (req, res, next) => {
+app.get('/api/orders/:id/tracking', requireOrderAccess, async (req, res, next) => {
   try {
     if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     const { rows } = await pool.query('SELECT tracking_code FROM orders WHERE id = $1 AND customer_id = $2', [req.params.id, req.session.id]);
@@ -2566,7 +2774,7 @@ app.get('/api/customer/status', requireCustomer, async (req, res, next) => {
               MIN(created_at) AS first_order_at,
               MAX(created_at) AS last_order_at
          FROM orders
-        WHERE customer_id = $1`,
+        WHERE ${sameBuyer('$1')}`,
       [req.session.id],
     );
     const stats = rows[0] || {};
@@ -2591,6 +2799,7 @@ const engagement = registerEngagement(app, {
   jsonError,
   requireSameOrigin,
   requireCustomer,
+  requireOrderAccess,
   requireAdmin,
   loadStoreState,
   currentProducts,
@@ -2604,6 +2813,7 @@ registerShopExtras(app, {
   jsonError,
   requireSameOrigin,
   requireCustomer,
+  requireOrderAccess,
   requireAdmin,
   loadStoreState,
   currentProducts,
@@ -2691,6 +2901,9 @@ const start = async () => {
   promotionsModule.start();
   setTimeout(() => void completeDeliveredOrders(), 2 * 60 * 1000);
   setInterval(() => void completeDeliveredOrders(), 30 * 60 * 1000);
+  const cleanGuests = () => removeIdleGuests(pool).catch((error) => console.warn('[visitantes] limpeza:', error.message));
+  setTimeout(() => void cleanGuests(), 5 * 60 * 1000);
+  setInterval(() => void cleanGuests(), 24 * 60 * 60 * 1000);
   setTimeout(() => void createPendingLabels(), 90 * 1000);
   setInterval(() => void createPendingLabels(), 2 * 60 * 1000);
   // Indique e ganhe: cupom de crédito de quem indicou assim que o pagamento do amigo é confirmado

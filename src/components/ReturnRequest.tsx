@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from './ToastContext';
 import type { CustomerOrder } from './ProfileOrders';
+import { orderHeaders } from '../lib/guestOrders';
 
 /* Troca ou devolução pedida pelo cliente em Minhas compras, depois de receber a compra */
 
@@ -110,7 +111,7 @@ export const ReturnRequestButton: React.FC<{ order: CustomerOrder; current?: Cus
       const response = await fetch(`/api/orders/${order.id}/returns`, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...orderHeaders(order.id) },
         body: JSON.stringify({ kind, reason, details, items }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string; return?: CustomerReturn };

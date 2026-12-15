@@ -28,6 +28,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <ul>
         <li>
           Entre em <Link href="/minhas-compras">Minhas compras</Link>, abra o pedido e toque em <strong>Trocar ou devolver</strong>.
+          Comprou sem criar conta? Use o link do pedido que enviamos por e-mail.
         </li>
         <li>Escolha o produto, se quer troca ou devolução e o motivo.</li>
         <li>Respondemos em até <strong>2 dias úteis</strong> por e-mail com as instruções de envio.</li>

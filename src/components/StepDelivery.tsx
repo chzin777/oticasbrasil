@@ -6,8 +6,13 @@ import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
 import { storesWithStock, usePickupStores } from './StoreAvailability';
 import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 
+/* O servidor e os Correios exigem complemento: casa sem complemento grava este texto */
+const NO_COMPLEMENT = 'Sem complemento';
+
 interface StepDeliveryProps {
   stepNumber?: number;
+  /* Compra sem cadastro: sem lista de endereços salvos */
+  guest?: boolean;
   address: AddressData;
   onUpdateAddress: (updated: AddressData) => void;
   deliveryMethod: DeliveryMethod;
@@ -128,6 +133,7 @@ const PickupStorePicker: React.FC<{
 
 export const StepDelivery: React.FC<StepDeliveryProps> = ({
   stepNumber = 2,
+  guest = false,
   address,
   onUpdateAddress,
   deliveryMethod,
@@ -155,6 +161,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
   const [newLabel, setNewLabel] = useState('');
   const previousAddress = useRef<AddressData | null>(null);
   useEffect(() => {
+    if (guest) return;
     let cancelled = false;
     fetch('/api/account/addresses', { credentials: 'same-origin' })
       .then((response) => (response.ok ? response.json() : { addresses: [] }))
@@ -497,11 +504,20 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
                 <div className="grid grid-cols-6 gap-2 animate-fadeIn">
                   <AddressField className="col-span-6" label="Rua / Avenida" value={address.street} onChange={(v) => updateField('street', v)} autoComplete="address-line1" />
                   <AddressField className="col-span-2" label="Número" value={address.number} onChange={(v) => updateField('number', v)} inputRef={numberRef} inputMode="numeric" highlight={!address.number.trim()} />
-                  <AddressField className="col-span-4" label="Complemento (casa, apto, bloco, quadra/lote)" value={address.complement} onChange={(v) => updateField('complement', v)} autoComplete="address-line2" highlight={!address.complement?.trim()} />
+                  <AddressField className="col-span-4" label="Complemento (apto, bloco, quadra/lote)" value={address.complement} onChange={(v) => updateField('complement', v)} autoComplete="address-line2" highlight={!address.complement?.trim()} />
+                  <label className="col-span-6 -mt-0.5 flex w-fit items-center gap-2 text-xs font-medium text-[#45464f] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={address.complement === NO_COMPLEMENT}
+                      onChange={(e) => updateField('complement', e.target.checked ? NO_COMPLEMENT : '')}
+                      className="h-4 w-4 accent-[#4156b8] cursor-pointer"
+                    />
+                    Meu endereço não tem complemento
+                  </label>
                   <AddressField className="col-span-6" label="Bairro" value={address.neighborhood} onChange={(v) => updateField('neighborhood', v)} />
                   <AddressField className="col-span-4" label="Cidade" value={address.city} onChange={(v) => updateField('city', v)} autoComplete="address-level2" />
                   <AddressField className="col-span-2" label="UF" value={address.state} onChange={(v) => updateField('state', v.toUpperCase().slice(0, 2))} autoComplete="address-level1" />
-                  {addressComplete && (
+                  {addressComplete && !guest && (
                     <div className="col-span-6 mt-1 flex flex-wrap items-end justify-end gap-2">
                       <label className="flex flex-col gap-1 mr-auto min-w-0">
                         <span className="text-[11px] font-semibold text-[#45464f]">Nome do endereço (opcional)</span>
@@ -536,8 +552,8 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
             </>
           )}
 
-          {/* Frete dos Correios para o endereço escolhido */}
-          {addressComplete && !isEditingAddress && (
+          {/* Frete dos Correios: só depende do CEP, então aparece antes de terminar o endereço */}
+          {!calculating && cepDigits(address.cep).length === 8 && Boolean(address.city.trim()) && address.state.trim().length === 2 && (
             <ShippingOptions cep={address.cep} state={address.state} items={items} value={shipping} onChange={onChangeShipping} />
           )}
         </div>

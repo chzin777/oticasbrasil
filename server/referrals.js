@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { sameBuyer } from './guests.js';
 
 /* Indique e ganhe
    - Cada cliente tem um código de indicação (ex.: MARIA7K2Q), que também funciona como cupom.
@@ -64,15 +65,16 @@ export const evaluateReferralCoupon = async (queryable, settings, code, subtotal
     };
   }
 
-  const { rows: owners } = await queryable.query('SELECT id, name FROM customers WHERE UPPER(referral_code) = $1', [code]);
+  const { rows: owners } = await queryable.query('SELECT id, name, cpf FROM customers WHERE UPPER(referral_code) = $1', [code]);
   const owner = owners[0];
   if (!owner) return null;
   if (!settings.referral.enabled) return { error: 'O programa Indique e ganhe não está ativo no momento.' };
   if (customerId) {
-    if (owner.id === customerId) return { error: 'Seu código é para indicar amigos; ele não vale nas suas compras.' };
-    if (lock) await queryable.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`referral-first:${customerId}`]);
+    const { rows: [buyer] } = await queryable.query('SELECT cpf FROM customers WHERE id = $1', [customerId]);
+    if (owner.id === customerId || (buyer?.cpf && buyer.cpf === owner.cpf)) return { error: 'Seu código é para indicar amigos; ele não vale nas suas compras.' };
+    if (lock) await queryable.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`referral-first:${buyer?.cpf || customerId}`]);
     const { rows: previous } = await queryable.query(
-      `SELECT 1 FROM orders WHERE customer_id = $1 AND status <> 'canceled' LIMIT 1`,
+      `SELECT 1 FROM orders WHERE ${sameBuyer('$1')} AND status <> 'canceled' LIMIT 1`,
       [customerId],
     );
     if (previous[0]) return { error: 'O código de indicação vale só na primeira compra.' };

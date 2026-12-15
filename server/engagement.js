@@ -1,6 +1,7 @@
 import { loadFlashSold, loadPromotions, withFlashOffer } from './promotions.js';
 import { productPath } from './productUrl.js';
 import { enqueueIntegrationEvent } from './integration.js';
+import { orderLink } from './guests.js';
 
 /* Engajamento da loja: avaliações, "avise-me quando chegar", carrinho abandonado e avisos de pedido por e-mail */
 
@@ -137,6 +138,7 @@ export const registerEngagement = (app, deps) => {
     jsonError,
     requireSameOrigin,
     requireCustomer,
+    requireOrderAccess,
     requireAdmin,
     loadStoreState,
     currentProducts,
@@ -442,7 +444,7 @@ export const registerEngagement = (app, deps) => {
     }
   });
 
-  app.post('/api/reviews', requireSameOrigin, requireCustomer, async (req, res, next) => {
+  app.post('/api/reviews', requireSameOrigin, requireOrderAccess, async (req, res, next) => {
     try {
       const productId = String(req.body?.productId || '').slice(0, 120);
       const orderId = String(req.body?.orderId || '');
@@ -635,7 +637,7 @@ export const registerEngagement = (app, deps) => {
   /* Pedido enviado, pronto para retirada ou concluído: avisa o cliente uma vez por mudança */
   const notifyOrderStatus = async () => {
     const { rows } = await pool.query(
-      `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, c.name, c.email,
+      `SELECT o.id, o.status, o.payment_method, o.delivery_method, o.tracking_code, o.address, o.access_token, c.name, c.email,
               o.subtotal::float AS subtotal, o.discount::float AS discount, o.total::float AS total,
               o.shipping_cost::float AS shipping_cost, o.protection_cost::float AS protection_cost, o.protection_months, o.free_shipping, o.installments, o.shipping_days, o.checked_at,
               COALESCE(json_agg(json_build_object(
@@ -664,7 +666,9 @@ export const registerEngagement = (app, deps) => {
       const firstName = escapeHtml(String(order.name || '').split(' ')[0] || 'Olá');
       const pickup = order.delivery_method === 'boutique';
       const store = order.address?.pickupStore;
-      const orderUrl = `${siteUrl}/minhas-compras?pedido=${order.id}`;
+      const orderUrl = orderLink(siteUrl, order.id, order.access_token);
+      // Compra sem cadastro: o botão do e-mail abre o pedido sem senha
+      const where = order.access_token ? 'no botão abaixo, sem precisar de senha' : 'em Minhas compras';
       const steps = ['Pedido', 'Pagamento', 'Preparação', pickup ? 'Pronto' : 'Enviado', pickup ? 'Retirado' : 'Entregue'];
       const stepOf = { awaiting_payment: 0, payment_confirmed: 1, processing: 2, shipped: 3, completed: 4 };
       const paymentLabel = order.payment_method === 'pix' ? 'Pix' : order.payment_method === 'boleto' ? 'Boleto' : order.payment_method === 'card'
@@ -689,7 +693,7 @@ export const registerEngagement = (app, deps) => {
           badge: `Pedido #${shortId}`,
           preheader: 'Seu pedido está reservado. Falta só o pagamento.',
           title: `${firstName}, recebemos seu pedido!`,
-          intro: `Seus produtos estão reservados e aguardando o pagamento${order.payment_method === 'pix' ? ' via <strong>Pix</strong>' : order.payment_method === 'boleto' ? ' do <strong>boleto</strong>' : ''}. O QR Code ou o boleto ficam disponíveis em Minhas compras.`,
+          intro: `Seus produtos estão reservados e aguardando o pagamento${order.payment_method === 'pix' ? ' via <strong>Pix</strong>' : order.payment_method === 'boleto' ? ' do <strong>boleto</strong>' : ''}. O QR Code ou o boleto ficam disponíveis ${where}.`,
           cta: { label: 'Ver pagamento', url: orderUrl },
           progress: { steps, current: 0 },
           body: details,
@@ -736,7 +740,7 @@ export const registerEngagement = (app, deps) => {
           preheader: `O pedido #${shortId} foi cancelado.`,
           title: `${firstName}, seu pedido foi cancelado`,
           intro: `O pedido <strong>#${shortId}</strong> foi cancelado. Se o pagamento já tinha sido feito, o estorno sai pela mesma forma de pagamento. Qualquer dúvida, é só falar com a gente.`,
-          cta: { label: 'Ver meus pedidos', url: orderUrl },
+          cta: { label: order.access_token ? 'Ver pedido' : 'Ver meus pedidos', url: orderUrl },
           body: `${itemsTable(order.items || [])}${totals}`,
         };
       } else if (order.status === 'shipped' && pickup) {
@@ -771,7 +775,7 @@ export const registerEngagement = (app, deps) => {
           cta: { label: 'Avaliar meus produtos', url: orderUrl },
           progress: { steps, current: 4 },
           body: itemsTable(order.items || []),
-          secondary: 'Precisa trocar ou devolver? Você pode pedir em Minhas compras em até 30 dias.',
+          secondary: `Precisa trocar ou devolver? Você pode pedir ${where} em até 30 dias.`,
         };
       }
       await sendEmail(

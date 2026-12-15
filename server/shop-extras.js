@@ -1,3 +1,4 @@
+import { orderLink } from './guests.js';
 import { AsaasError, renewPixPayment, getPaymentInstructions, asaasConfigured, settleCanceledPayment } from './asaas.js';
 
 /* Recursos de conta e vitrine: endereços e cartões salvos, Pix renovado, perguntas dos produtos e "quem viu também viu" */
@@ -44,7 +45,7 @@ export const rememberAddress = async (queryable, customerId, rawAddress) => {
 
 export const registerShopExtras = (app, deps) => {
   const {
-    pool, canSaveCards, jsonError, requireSameOrigin, requireCustomer, requireAdmin,
+    pool, canSaveCards, jsonError, requireSameOrigin, requireCustomer, requireOrderAccess, requireAdmin,
     loadStoreState, currentProducts, sendEmail, emailLayout, escapeHtml, limitByIp, publicName, siteUrl, onOrderChanged,
   } = deps;
 
@@ -145,7 +146,7 @@ export const registerShopExtras = (app, deps) => {
 
   /* ---------- Pix vencido: gera um novo QR Code ---------- */
 
-  app.post('/api/orders/:id/payment/renew', requireSameOrigin, requireCustomer, async (req, res, next) => {
+  app.post('/api/orders/:id/payment/renew', requireSameOrigin, requireOrderAccess, async (req, res, next) => {
     try {
       if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
       if (!(await limitByIp(req, res, 'pix-renew', 10, 3600))) return;
@@ -431,7 +432,7 @@ export const registerShopExtras = (app, deps) => {
   /* Cancelamento pelo cliente: até a preparação (antes de sair para entrega ou ficar pronto para retirada).
      Estorno automático no cartão e no Pix. */
   const CANCELABLE = ['awaiting_payment', 'payment_confirmed', 'processing'];
-  app.post('/api/orders/:id/cancel', requireSameOrigin, requireCustomer, async (req, res, next) => {
+  app.post('/api/orders/:id/cancel', requireSameOrigin, requireOrderAccess, async (req, res, next) => {
     if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     const reason = String(req.body?.reason || '').trim().slice(0, 300) || null;
     const client = await pool.connect().catch(next);
@@ -585,7 +586,7 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
-  app.post('/api/orders/:id/returns', requireSameOrigin, requireCustomer, async (req, res, next) => {
+  app.post('/api/orders/:id/returns', requireSameOrigin, requireOrderAccess, async (req, res, next) => {
     try {
       if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
       if (!(await limitByIp(req, res, 'return-request', 6, 3600))) return;
@@ -690,7 +691,7 @@ export const registerShopExtras = (app, deps) => {
       );
       // Mudou a situação: avisa o cliente por e-mail
       if (before[0].status !== status && request.customer_id) {
-        const { rows: customers } = await pool.query('SELECT name, email FROM customers WHERE id = $1', [request.customer_id]);
+        const { rows: customers } = await pool.query('SELECT c.name, c.email, o.access_token FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.id = $1 AND o.id = $2', [request.customer_id, request.order_id]);
         const customer = customers[0];
         if (customer?.email) {
           const firstName = String(customer.name || '').split(' ')[0] || 'Olá';
@@ -702,7 +703,7 @@ export const registerShopExtras = (app, deps) => {
             emailLayout({
               title: `${escapeHtml(firstName)}, sua ${label} está ${RETURN_STATUS[status].toLowerCase()}`,
               intro: `Atualizamos a solicitação de ${label} da compra #${shortId}.${request.store_note ? `<br><br><strong>Mensagem da loja:</strong> ${escapeHtml(request.store_note)}` : ''}`,
-              cta: { label: 'Ver minha compra', url: `${siteUrl}/minhas-compras?pedido=${request.order_id}` },
+              cta: { label: 'Ver minha compra', url: orderLink(siteUrl, request.order_id, customer.access_token) },
               footnote: 'Você recebeu este e-mail porque pediu uma troca ou devolução na loja online da Óticas Brasil.',
             }),
           );

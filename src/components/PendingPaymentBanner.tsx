@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
+import { guestOrders, orderHeaders, orderPath } from '../lib/guestOrders';
 
 /* Aviso de Pix/boleto em aberto quando a pessoa volta ao site (fechou o QR Code, ligação, bateria...) */
 
@@ -25,17 +26,26 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
 
   // Busca de novo ao trocar de página: some assim que o pagamento cai
   useEffect(() => {
-    if (!loggedIn) {
+    const limit = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    // Comprou sem cadastro neste navegador: confere os últimos pedidos pelo código de cada um
+    const guest = loggedIn ? [] : guestOrders().filter((item) => item.savedAt > limit).slice(0, 2);
+    if (!loggedIn && !guest.length) {
       setOrder(null);
       return;
     }
     let cancelled = false;
-    fetch('/api/orders', { credentials: 'same-origin' })
-      .then((response) => (response.ok ? response.json() : { orders: [] }))
-      .then((result: { orders: PendingOrder[] }) => {
+    const load: Promise<PendingOrder[]> = loggedIn
+      ? fetch('/api/orders', { credentials: 'same-origin' })
+        .then((response) => (response.ok ? response.json() : { orders: [] }))
+        .then((result: { orders?: PendingOrder[] }) => result.orders || [])
+      : Promise.all(guest.map((item) => fetch(`/api/orders/${item.id}`, { credentials: 'same-origin', headers: orderHeaders(item.id) })
+        .then((response) => (response.ok ? response.json() : {}))
+        .then((result: { order?: PendingOrder }) => (result.order ? [result.order] : []))))
+        .then((lists) => lists.flat());
+    load
+      .then((orders) => {
         if (cancelled) return;
-        const limit = Date.now() - 7 * 24 * 60 * 60 * 1000;
-        const pending = (result.orders || []).find((item) => item.status === 'awaiting_payment'
+        const pending = orders.find((item) => item.status === 'awaiting_payment'
           && (item.payment_method === 'pix' || item.payment_method === 'boleto')
           && ['pending', 'overdue'].includes(item.payment_status || '')
           && new Date(item.created_at).getTime() > limit);
@@ -45,7 +55,7 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
     return () => { cancelled = true; };
   }, [loggedIn, path]);
 
-  if (hidden || !order || dismissed === order.id || path.startsWith('/minha-conta') || path.startsWith('/minhas-compras') || path.startsWith('/checkout')) return null;
+  if (hidden || !order || dismissed === order.id || path.startsWith('/minha-conta') || path.startsWith('/minhas-compras') || path.startsWith('/pedido/') || path.startsWith('/checkout')) return null;
 
   const dismiss = () => {
     setDismissed(order.id);
@@ -62,7 +72,7 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
         </p>
         <button
           type="button"
-          onClick={() => { dismiss(); navigate(`/minhas-compras?pedido=${order.id}`); }}
+          onClick={() => { dismiss(); navigate(orderPath(order.id)); }}
           className="mt-2.5 bg-[#dbee2c] text-[#061748] text-xs font-bold px-4 py-2 rounded-full hover:brightness-95 cursor-pointer"
         >
           {order.payment_method === 'pix' ? 'Pagar com Pix' : 'Ver boleto'}
