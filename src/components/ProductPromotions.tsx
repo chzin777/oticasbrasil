@@ -4,7 +4,7 @@ import { useCatalogProducts } from '../lib/siteStore';
 import { evaluateFreeShipping, FreeShippingConfig, matchesScope, useCountdown, usePromotions } from '../lib/promotions';
 import { ProductCardImage } from './ProductCardImage';
 
-const brl = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+const brl = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`;
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /* Frete grátis só com este produto, ou a partir de qual valor (null = produto fora da regra) */
@@ -226,7 +226,7 @@ export const BuyTogether: React.FC<{
                   onClick={() => item.id !== product.id && onSelectProduct?.(item)}
                   className={`flex w-[120px] flex-col gap-1.5 text-left ${item.id !== product.id ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-[#eceef0]">
+                  <span className="relative block aspect-[4/3] overflow-hidden rounded-xl border border-[#eceef0] bg-white">
                     <ProductCardImage product={item} />
                     {quantity > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-[#061748] px-1.5 py-0.5 text-[10px] font-black text-white">{quantity}x</span>}
                   </span>

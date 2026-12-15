@@ -7,7 +7,7 @@ import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
 import { REFERRAL_CODE_KEY } from '../views/ReferralPage';
 
-const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`;
 
 interface OrderSummaryProps {
   items: OrderItem[];
@@ -184,7 +184,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
             <div className="flex items-center justify-between text-xs bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-full border border-emerald-200 mt-1 animate-fadeIn">
               <span className="flex items-center gap-1 font-semibold">
                 <span className="material-symbols-outlined text-[16px]">verified</span>
-                Cupom <strong>{appliedCoupon}</strong> ativo (- R$ {couponDiscount.toFixed(2).replace('.', ',')})
+                Cupom <strong>{appliedCoupon}</strong> ativo (- R$ {couponDiscount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')})
               </span>
               <button
                 type="button"
@@ -209,14 +209,14 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
           <div className="flex justify-between text-[#45464f]">
             <span>Subtotal</span>
             <span className="text-[#191c1e] font-medium">
-              R$ {subtotal.toFixed(2).replace('.', ',')}
+              R$ {subtotal.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}
             </span>
           </div>
 
           {appliedCoupon && couponDiscount > 0 && (
             <div className="flex justify-between text-emerald-700 font-medium">
               <span>Desconto de Cupom ({appliedCoupon})</span>
-              <span>- R$ {couponDiscount.toFixed(2).replace('.', ',')}</span>
+              <span>- R$ {couponDiscount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
             </div>
           )}
 
@@ -226,7 +226,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                 <span className="material-symbols-outlined text-[14px]">local_activity</span>
                 Desconto Automático
               </span>
-              <span>- R$ {policyDiscount.toFixed(2).replace('.', ',')}</span>
+              <span>- R$ {policyDiscount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
             </div>
           )}
 
@@ -236,7 +236,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                 <span className="material-symbols-outlined text-[14px]">redeem</span>
                 Desconto do kit
               </span>
-              <span>- R$ {kitDiscount.toFixed(2).replace('.', ',')}</span>
+              <span>- R$ {kitDiscount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
             </div>
           )}
 
@@ -252,7 +252,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               shipping.option
                 ? (
                   <span className={shipping.option.free ? 'font-bold text-emerald-700' : 'font-medium text-[#191c1e]'}>
-                    {shipping.option.free ? 'Frete grátis' : `R$ ${shipping.option.price.toFixed(2).replace('.', ',')}`}
+                    {shipping.option.free ? 'Frete grátis' : `R$ ${shipping.option.price.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`}
                   </span>
                 )
                 : <span className="text-[#767680]">Informe o CEP</span>
@@ -270,7 +270,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
                 <span className="material-symbols-outlined text-[16px]">local_offer</span>
                 <span>Desconto Especial Pix ({payment.pix.discountPercent}%)</span>
               </span>
-              <span>- R$ {pixDiscount.toFixed(2).replace('.', ',')}</span>
+              <span>- R$ {pixDiscount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
             </div>
           )}
           {protectionCost > 0 && (

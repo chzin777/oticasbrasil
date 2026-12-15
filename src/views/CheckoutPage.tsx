@@ -243,7 +243,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   };
   const isLastStep = activeStep >= steps.length - 1;
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
-  const formatMoney = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+  const formatMoney = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`;
 
   if (authLoading) {
     return (

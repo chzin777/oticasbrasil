@@ -1,21 +1,23 @@
 import React from 'react';
 import type { EyewearProduct } from '../types';
+import { FramedProductImage } from './FramedProductImage';
 
-/* Foto do card: ao passar o mouse troca para a foto do produto no rosto (hoverImage), como no site antigo.
-   O pai precisa ser `relative` e ter a classe `group`. `preview` = foto de outra cor do modelo (mouse sobre a bolinha da cor). */
-export const ProductCardImage: React.FC<{ product: EyewearProduct; className?: string; preview?: string | null }> = ({
+/* Foto do card, padronizada (óculos inteiro, centralizado e do mesmo tamanho em todos os cards). Ao passar o mouse troca
+   para a foto do produto no rosto (hoverImage), como no site antigo. O pai precisa ser `relative` e `overflow-hidden`, ter a
+   classe `group` e a proporção `ratio`. `preview` = foto de outra cor do modelo (mouse sobre a bolinha da cor). */
+export const ProductCardImage: React.FC<{ product: EyewearProduct; className?: string; preview?: string | null; ratio?: number }> = ({
   product,
-  className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-500',
+  className = 'group-hover:scale-105 transition-transform duration-500',
   preview = null,
+  ratio = 4 / 3,
 }) => {
   const hover = product.hoverImage && product.hoverImage !== product.image ? product.hoverImage : '';
   return (
     <>
-      <img
+      <FramedProductImage
         src={product.image}
         alt={product.name}
-        loading="lazy"
-        decoding="async"
+        ratio={ratio}
         className={hover ? `${className} transition-opacity duration-300 group-hover:opacity-0` : className}
       />
       {hover && (
@@ -29,13 +31,9 @@ export const ProductCardImage: React.FC<{ product: EyewearProduct; className?: s
         />
       )}
       {preview && preview !== product.image && (
-        <img
-          src={preview}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 z-[1] h-full w-full bg-white object-cover"
-        />
+        <span className="pointer-events-none absolute inset-0 z-[1] overflow-hidden bg-white">
+          <FramedProductImage src={preview} alt="" ratio={ratio} decorative />
+        </span>
       )}
     </>
   );

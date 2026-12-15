@@ -4,10 +4,11 @@ import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
 import { productPath } from '../lib/productUrl';
 import { useCompare } from '../components/CompareContext';
+import { FramedProductImage } from '../components/FramedProductImage';
 import { usePickupStores, storesWithStock } from '../components/StoreAvailability';
 import type { EyewearProduct } from '../types';
 
-const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const known = (value: string | undefined) => (value && value !== 'N/A' ? value : '—');
 
 interface ComparePageProps {
@@ -120,7 +121,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({ onBuy, onAddToCart }) 
                           {discount > 0 && (
                             <span className="absolute left-2 top-2 z-10 rounded-lg bg-[#C4D600] px-2 py-1 text-xs font-black text-[#061748] shadow">-{discount}%</span>
                           )}
-                          <img src={product.image} alt={product.name} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105" />
+                          <FramedProductImage src={product.image} alt={product.name} className="transition-transform duration-500 group-hover:scale-105" />
                         </button>
                         <p className="mt-3 text-[10px] uppercase tracking-wide text-[#45464f]">{product.brand}</p>
                         <button

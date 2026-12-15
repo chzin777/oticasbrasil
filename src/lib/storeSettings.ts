@@ -159,6 +159,6 @@ export const useCardInstallmentPlan = () => {
   const { card } = useStoreSettings().payment;
   return (price: number) => {
     const count = card.enabled ? maxInstallmentsFor(price, card) : 1;
-    return count > 1 ? { count, value: (price / count).toFixed(2).replace('.', ',') } : null;
+    return count > 1 ? { count, value: (price / count).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') } : null;
   };
 };

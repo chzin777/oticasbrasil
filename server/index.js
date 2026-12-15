@@ -281,7 +281,7 @@ const evaluateCoupon = (state, code, subtotal) => {
   if (expiration !== null && expiration < Date.now()) return { error: 'Este cupom expirou.' };
   const minSubtotal = Number(coupon.minSubtotal || 0);
   if (minSubtotal > 0 && subtotal < minSubtotal) {
-    return { error: `Cupom válido para compras a partir de R$ ${minSubtotal.toFixed(2).replace('.', ',')}.` };
+    return { error: `Cupom válido para compras a partir de R$ ${minSubtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` };
   }
   const value = coupon.discountPercent
     ? subtotal * Number(coupon.discountPercent) / 100

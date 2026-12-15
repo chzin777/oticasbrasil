@@ -18,7 +18,7 @@ import { CustomerReturn, ReturnRequestButton, ReturnStatus } from '../components
 
 /* Minhas compras: lista por data com a situação em destaque e a página de detalhe de cada compra (como no ML) */
 
-const money = (value: string | number | undefined) => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}`;
+const money = (value: string | number | undefined) => `R$ ${Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 const longDate = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 const methodName = (order: CustomerOrder) =>

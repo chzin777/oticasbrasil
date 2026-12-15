@@ -9,7 +9,7 @@ import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
-import { MobileHomeTop } from '../components/MobileHomeTop';
+import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { useStoreSettings } from '../lib/storeSettings';
 import { useNavigate } from '../lib/navigation';
@@ -54,15 +54,18 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
   const topDiscountProducts = useMemo(() => discountedProducts.slice(0, 8), [discountedProducts]);
   const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS), [CATALOG_PRODUCTS]);
-  /* Celular: segunda fileira com os ativados por último no painel */
-  const newestProducts = useMemo(
-    () => [...mobileFallbackProducts].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || '')),
-    [mobileFallbackProducts],
+  /* Ativados por último no painel primeiro */
+  const newestFirst = useMemo(
+    () => [...CATALOG_PRODUCTS].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || '')),
+    [CATALOG_PRODUCTS],
   );
+  const newestProducts = useMemo(() => collapseVariants(newestFirst), [newestFirst]);
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
+  /* A vitrine em destaque com todos os produtos é a de novidades: mostra os mais novos primeiro e substitui a fileira "Chegaram agora" */
+  const isNewestList = (list: (typeof homeLists)[number]) => list.placement === 'featured' && list.source === 'all';
   const shelves = homeLists
-    .map((list) => ({ list, items: collapseVariants(resolveHomeList(list, CATALOG_PRODUCTS)) }))
+    .map((list) => ({ list, items: collapseVariants(resolveHomeList(list, isNewestList(list) ? newestFirst : CATALOG_PRODUCTS)) }))
     .filter(({ items }) => items.length > 0);
   const shelvesFor = (placement: HomeListPlacement) => shelves.filter(({ list }) => list.placement === placement);
 
@@ -130,6 +133,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const pageLayout = getNativeSectionLayout(pageEditor.puck.home, 'home');
   const sectionOrder = (id: string) => pageLayout.order[id] ?? 0;
   const sectionHidden = (id: string) => pageLayout.isHidden(id);
+  const hasNewestShelf = !sectionHidden('featured') && homeLists.some(isNewestList);
   const [internalHeroTheme, setInternalHeroTheme] = useState<HeroTheme>('default');
   const setHeroTheme = onSetHeroTheme ?? setInternalHeroTheme;
   const selectedHeroTheme = externalHeroTheme ?? internalHeroTheme;
@@ -160,8 +164,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           products={discountedProducts.length >= 2 ? discountedProducts : mobileFallbackProducts}
           productsTitle={topDiscountProducts.length >= 2 ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-          isLoggedIn={isLoggedIn}
-          newestProducts={newestProducts}
+          newestProducts={hasNewestShelf ? undefined : newestProducts}
           loading={catalogLoading && !hasProducts}
           onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
           onOpenStores={onOpenStores}
@@ -222,6 +225,15 @@ export const HomePage: React.FC<HomePageProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Convite para criar conta, depois das novidades (mesma posição da seção de vitrines) */}
+      {!isLoggedIn && (
+        <div style={{ order: sectionOrder('featured') }} className="bg-[#f2f4f6] py-2 sm:bg-white sm:pb-14 sm:pt-0">
+          <div className="mx-auto max-w-[1440px] sm:px-8 md:px-12">
+            <AccountInvite />
+          </div>
+        </div>
+      )}
 
       {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
       <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">

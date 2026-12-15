@@ -392,7 +392,7 @@ export function ChristmasSurprise({
 
   if (!enabled || !coupon) return null;
 
-  const brl = (value: number) => value.toFixed(2).replace('.', ',');
+  const brl = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const discountLabel = coupon.discountPercent > 0
     ? `${coupon.discountPercent.toString().replace('.', ',')}% OFF`
     : `R$ ${brl(coupon.discountAmount)} OFF`;

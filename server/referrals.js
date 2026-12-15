@@ -13,7 +13,7 @@ const namePart = (name) => firstNameOf(name)
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toUpperCase().replace(/[^A-Z]/g, '')
   .slice(0, 8) || 'AMIGO';
-const brl = (value) => `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+const brl = (value) => `R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /* Código do cliente (gera na primeira vez) */
 export const ensureReferralCode = async (pool, customerId) => {

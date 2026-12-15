@@ -318,7 +318,7 @@ export const StepDelivery: React.FC<StepDeliveryProps> = ({
             {correiosQuote ? (
               shipping.option && (
                 <span className="bg-[#dbee2c] text-[#061748] text-[11px] px-2.5 py-0.5 rounded-full font-bold">
-                  {shipping.option.free ? 'GRÁTIS' : `R$ ${shipping.option.price.toFixed(2).replace('.', ',')}`}
+                  {shipping.option.free ? 'GRÁTIS' : `R$ ${shipping.option.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                 </span>
               )
             ) : (

@@ -47,10 +47,10 @@ const ProductCardPreview: React.FC<{ product: typeof CATALOG_PRODUCTS[number] }>
         <h3 className="mb-2 truncate text-sm font-bold text-[#061748]">{product.name}</h3>
         <div className="mt-auto space-y-1">
           {original > product.price && (
-            <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toFixed(2).replace('.', ',')}</p>
+            <p className="text-[11px] text-[#8a8d96] line-through">De R$ {original.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
           )}
           <div className="flex items-baseline gap-1">
-            <span className="text-lg font-black text-[#061748]">R$ {product.price.toFixed(2).replace('.', ',')}</span>
+            <span className="text-lg font-black text-[#061748]">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             <span className="text-[10px] text-[#45464f]">à vista</span>
           </div>
         </div>

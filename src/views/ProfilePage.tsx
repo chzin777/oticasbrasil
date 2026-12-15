@@ -34,7 +34,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'seguranca', label: 'Segurança', icon: 'lock' },
 ];
 
-const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const inputCls =
   'w-full bg-white border border-[#dfe3ea] rounded-xl px-4 py-3 text-sm text-[#191c1e] placeholder:text-[#9ca3af] focus:outline-none focus:border-[#061748] focus:ring-2 focus:ring-[#061748]/10 transition-all disabled:bg-[#f6f7f9] disabled:text-[#4b5563] disabled:border-transparent disabled:cursor-default';

@@ -32,7 +32,7 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
   );
 };
 
-const brl = (value: number) => value.toFixed(2).replace('.', ',');
+const brl = (value: number) => value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
 
 /* Card de produto da loja (home e listagens): foto com troca no mouse, selo do Pix, preço antigo com % de desconto,
    preço atual, preço no Pix em verde, parcelamento e os botões "Comprar Agora" e sacola (adiciona sem sair da página). A largura vem de className. */
@@ -151,7 +151,7 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
     <div className="group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
       <div className="relative w-[52%] shrink-0 self-start">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
-          <ProductCardImage product={product} className="h-full w-full object-contain" />
+          <ProductCardImage product={product} className="" ratio={1} />
         </div>
         <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
         {colors > 1 && (
@@ -275,7 +275,7 @@ export const CompactProductCard: React.FC<{
       onClick={() => onSelectProduct(product)}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
-        <ProductCardImage product={product} className="h-full w-full object-contain p-1" />
+        <ProductCardImage product={product} className="" />
         <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
         {discountPct > 0 && (
           <span className="absolute left-1.5 top-1.5 rounded-md bg-[#C4D600] px-1.5 py-0.5 text-[10px] font-black text-[#061748]">-{discountPct}%</span>

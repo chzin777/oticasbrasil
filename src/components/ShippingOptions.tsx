@@ -20,7 +20,7 @@ export interface ShippingState {
 
 export const EMPTY_SHIPPING: ShippingState = { configured: false, option: null };
 
-const brl = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+const brl = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const shippingDaysLabel = (days: number) => `${days} ${days === 1 ? 'dia útil' : 'dias úteis'}`;
 
 export const fetchShippingQuote = async (cep: string, items: { productId: string; quantity: number }[], state?: string) => {

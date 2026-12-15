@@ -245,23 +245,23 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Logo completa a partir do tablet */}
           <div
             onClick={() => onNavigate('home')}
-            className="hidden sm:flex min-w-0 flex-1 xl:flex-none items-center cursor-pointer group"
+            className="hidden sm:flex min-w-0 flex-1 lg:flex-none lg:shrink-0 items-center cursor-pointer group"
           >
             <img
               alt="Óticas Brasil Logo"
-              className="h-11 md:h-12 xl:h-10 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-11 md:h-12 lg:h-9 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               src="/logos/logo-blue.png"
             />
           </div>
 
           {/* Nav Links */}
-          <nav className="hidden xl:flex items-center gap-4 2xl:gap-8 relative">
+          <nav className="hidden xl:flex shrink-0 items-center gap-4 2xl:gap-6 relative">
             <button
               ref={(el) => { navRefs.current['home'] = el; }}
               onClick={() => onNavigate('home')}
               className={getNavClass(currentPage === 'home')}
             >
-              <span className="material-symbols-outlined text-[18px]">home</span>
+              <span className="material-symbols-outlined text-[18px] max-2xl:!hidden">home</span>
               Início
             </button>
             <div
@@ -277,7 +277,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => setProductsOpen((o) => !o)}
                 className={getNavClass(activeKey === 'produtos')}
               >
-                <span className="material-symbols-outlined text-[18px]">storefront</span>
+                <span className="material-symbols-outlined text-[18px] max-2xl:!hidden">storefront</span>
                 Produtos
                 <span className={`material-symbols-outlined text-[18px] transition-transform ${productsOpen ? 'rotate-180' : ''}`}>expand_more</span>
               </button>
@@ -311,7 +311,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onOpenStores && onOpenStores()}
               className={getNavClass(!!isStoresActive)}
             >
-              <span className="material-symbols-outlined text-[18px]">location_on</span>
+              <span className="material-symbols-outlined text-[18px] max-2xl:!hidden">location_on</span>
               Lojas
             </button>
             <button
@@ -319,7 +319,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onNavigate('about')}
               className={getNavClass(currentPage === 'about')}
             >
-              <span className="material-symbols-outlined text-[18px]">groups</span>
+              <span className="material-symbols-outlined text-[18px] max-2xl:!hidden">groups</span>
               Quem somos
             </button>
             {indicator && (
@@ -329,6 +329,16 @@ export const Header: React.FC<HeaderProps> = ({
               />
             )}
           </nav>
+
+          {/* Computador: barra de busca sempre aberta */}
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="hidden lg:flex h-10 min-w-0 max-w-md flex-1 items-center gap-2 rounded-full border border-[#e0e3e5] bg-[#f2f4f6] px-4 text-left text-sm text-[#5d5f69] transition-colors hover:border-[#4156b8] hover:bg-white cursor-pointer"
+          >
+            <span className="material-symbols-outlined shrink-0 text-[20px] text-[#45464f]">search</span>
+            <span className="truncate">Buscar óculos, marca ou modelo</span>
+          </button>
 
           {/* Quick Actions */}
           <div className="flex shrink-0 items-center gap-0 sm:gap-1.5">
@@ -344,7 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenSearch}
               aria-label="Buscar"
-              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
+              className="hidden sm:flex lg:hidden w-10 h-10 rounded-full items-center justify-center text-[#45464f] hover:text-[#191c1e] hover:bg-[#eceef0] transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[22px]">search</span>
             </button>

@@ -127,7 +127,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                     </p>
                     <div className="mt-3 pt-2 border-t border-[#c6c5d0]/30 flex items-center justify-between">
                       <span className="text-sm font-extrabold text-[#061748]">
-                        R$ {prod.price.toFixed(2).replace('.', ',')}
+                        R$ {prod.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                       <span className="text-xs font-bold text-[#4156b8] group-hover:underline flex items-center gap-1">
                         <span>Configurar</span>
@@ -175,7 +175,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                     {selectedProduct.colorName} • {selectedProduct.calibre}
                   </span>
                   <span className="text-2xl font-extrabold text-[#061748] block mt-2">
-                    R$ {selectedProduct.price.toFixed(2).replace('.', ',')}
+                    R$ {selectedProduct.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
 

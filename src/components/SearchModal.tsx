@@ -191,7 +191,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                   </span>
                 </div>
                 <span className="text-xs font-bold text-[#061748]">
-                  R$ {prod.price.toFixed(2).replace('.', ',')}
+                  R$ {prod.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             ))}

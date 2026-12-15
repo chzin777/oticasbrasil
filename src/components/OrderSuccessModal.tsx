@@ -91,7 +91,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           {payment && orderId && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-[#45464f]">
-                {methodLabel[paymentMethod]}{installments > 1 ? ` em ${installments}x` : ''} • <strong className="text-[#061748]">R$ {totalAmount.toFixed(2).replace('.', ',')}</strong>
+                {methodLabel[paymentMethod]}{installments > 1 ? ` em ${installments}x` : ''} • <strong className="text-[#061748]">R$ {totalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
               </p>
               <PaymentInstructions orderId={orderId} initial={payment} onPaid={() => setPaid(true)} />
             </div>
@@ -133,7 +133,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                   <p className="font-bold text-[#061748]">Pedido registrado em modo demonstrativo</p>
                   <p>
                     Nenhuma cobrança foi realizada. A integração de pagamento ainda não está ativa.
-                    Forma selecionada: {paymentMethod.toUpperCase()} • Valor demonstrativo: R$ {totalAmount.toFixed(2).replace('.', ',')}.
+                    Forma selecionada: {paymentMethod.toUpperCase()} • Valor demonstrativo: R$ {totalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.
                   </p>
                 </div>
               </div>

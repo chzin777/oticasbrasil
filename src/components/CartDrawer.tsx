@@ -123,7 +123,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <span className="text-[11px] text-[#4156b8] block truncate font-medium">{item.lensType}</span>
                   )}
                   <span className="text-xs font-bold text-[#061748] block mt-1">
-                    R$ {(item.price * item.quantity).toFixed(2).replace('.', ',')}
+                    R$ {(item.price * item.quantity).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
@@ -179,7 +179,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <h5 className="text-xs font-bold text-[#061748] truncate">{suggestion.name}</h5>
                       <span className="block text-[11px] text-[#45464f] truncate">{suggestion.brand}</span>
                       <span className="block text-[11px] font-bold text-[#061748] mt-0.5">
-                        R$ {suggestion.price.toFixed(2).replace('.', ',')}
+                        R$ {suggestion.price.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}
                       </span>
                     </div>
                   </button>
@@ -205,12 +205,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="material-symbols-outlined text-[16px]">redeem</span>
                   Desconto do kit
                 </span>
-                <span>- R$ {kits.discount.toFixed(2).replace('.', ',')}</span>
+                <span>- R$ {kits.discount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
               </div>
             )}
             <div className="flex justify-between items-center text-sm font-bold text-[#061748]">
               <span>Subtotal:</span>
-              <span className="text-xl">R$ {Math.max(0, total - kits.discount).toFixed(2).replace('.', ',')}</span>
+              <span className="text-xl">R$ {Math.max(0, total - kits.discount).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
             </div>
             <button
               onClick={() => {

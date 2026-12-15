@@ -31,7 +31,7 @@ const FILTERS: { value: ReturnStatus; label: string }[] = [
 ];
 
 const PAYMENT: Record<string, string> = { pix: 'Pix', card: 'Cartão', boleto: 'Boleto' };
-const money = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+const money = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /* Trocas e devoluções pedidas pelos clientes em Minhas compras; o cliente é avisado por e-mail a cada mudança */
 export const ReturnsTab: React.FC = () => {

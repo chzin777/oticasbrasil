@@ -86,7 +86,7 @@ interface StepPaymentProps {
   totalRegular: number;
 }
 
-const brl = (value: number) => value.toFixed(2).replace('.', ',');
+const brl = (value: number) => value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
 
 /* Os dados de pagamento (cartão, QR Code do Pix e boleto) são informados na página segura do Asaas,
    aberta logo após finalizar o pedido. Aqui o cliente escolhe a forma e as parcelas. */

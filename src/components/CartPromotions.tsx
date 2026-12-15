@@ -3,7 +3,7 @@ import type { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
 import { evaluateFreeShipping, evaluateKits, PromoLine, usePromotions } from '../lib/promotions';
 
-const brl = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+const brl = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /* Itens da sacola com marca e categoria do catálogo, para as regras de frete grátis e kits */
 const useCartLines = (items: OrderItem[]): PromoLine[] => {

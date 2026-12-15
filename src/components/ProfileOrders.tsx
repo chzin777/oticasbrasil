@@ -49,7 +49,7 @@ export interface MyReview {
   status: 'pending' | 'approved' | 'rejected';
 }
 
-const fmt = (v: string | number) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+const fmt = (v: string | number) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS_ORDER = ['awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'completed'];
 export const REVIEWABLE = ['shipped', 'completed'];
 

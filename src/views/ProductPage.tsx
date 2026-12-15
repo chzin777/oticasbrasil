@@ -699,7 +699,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <FlashOfferBanner product={product} />
               {product.originalPrice && product.originalPrice > totalPrice && (
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="text-[#8a8d96] line-through">R$ {product.originalPrice.toFixed(2).replace('.', ',')}</span>
+                  <span className="text-[#8a8d96] line-through">R$ {product.originalPrice.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
                   <span className="font-black text-emerald-700">
                     {Math.round((1 - totalPrice / product.originalPrice) * 100)}% OFF
                   </span>
@@ -708,7 +708,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span className="text-3xl font-black text-[#061748] tracking-tight leading-none">
-                    R$ {pixPrice.toFixed(2).replace('.', ',')}
+                    R$ {pixPrice.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}
                   </span>
                   <span className="text-xs font-bold text-[#061748]/70">no Pix</span>
                 </div>
@@ -722,7 +722,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 {totalPlan
                   ? <>ou <strong className="text-[#061748]">{totalPlan.count}x de R$ {totalPlan.value}</strong> sem juros</>
                   : 'no cartão'}
-                <span className="text-[#9ca3af]"> · R$ {totalPrice.toFixed(2).replace('.', ',')}</span>
+                <span className="text-[#9ca3af]"> · R$ {totalPrice.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
               </p>
               {!outOfStock && <PriceAlertButton productId={product.id} />}
             </div>
@@ -962,7 +962,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
         }`}
       >
         <div className="flex flex-col leading-tight min-w-0">
-          <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',')}</span>
+          <span className="text-lg font-black text-[#061748]">R$ {pixPrice.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}</span>
           <span className="text-[10px] text-[#767680] truncate">no Pix{totalPlan ? ` · ou ${totalPlan.count}x de R$ ${totalPlan.value}` : ''}</span>
         </div>
         {outOfStock ? (

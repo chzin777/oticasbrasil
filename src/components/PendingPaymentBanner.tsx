@@ -58,7 +58,7 @@ export const PendingPaymentBanner: React.FC<{ loggedIn: boolean; hidden?: boolea
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold">Seu pedido está esperando o pagamento</p>
         <p className="text-xs text-[#b6c4fe] mt-0.5 break-words">
-          Pedido #{order.id.slice(0, 8).toUpperCase()} · R$ {Number(order.total).toFixed(2).replace('.', ',')} no {order.payment_method === 'pix' ? 'Pix' : 'boleto'}
+          Pedido #{order.id.slice(0, 8).toUpperCase()} · R$ {Number(order.total).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} no {order.payment_method === 'pix' ? 'Pix' : 'boleto'}
         </p>
         <button
           type="button"

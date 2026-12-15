@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { usePromotions, withOffer } from '../lib/promotions';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
+import { FramedProductImage } from '../components/FramedProductImage';
 import { useWishlist } from '../components/WishlistContext';
 import { useCardInstallmentPlan } from '../lib/storeSettings';
 import { productPath } from '../lib/productUrl';
 
-const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const WishlistPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,8 +92,8 @@ export const WishlistPage: React.FC = () => {
               onClick={() => navigate(productPath(prod))}
               className="group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:shadow-xl hover:border-[#C4D600]/40 transition-all duration-300 flex flex-col cursor-pointer"
             >
-              <div className="aspect-[4/3] overflow-hidden bg-[#eceef0] relative">
-                <img src={prod.image} alt={prod.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <div className="aspect-[4/3] overflow-hidden bg-white relative">
+                <FramedProductImage src={prod.image} alt={prod.name} className="group-hover:scale-105 transition-transform duration-500" />
                 <button
                   type="button"
                   aria-label="Remover da lista de desejos"

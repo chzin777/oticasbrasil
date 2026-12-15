@@ -5,6 +5,7 @@ import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
+import { FramedProductImage } from './FramedProductImage';
 import { MobileRowSkeleton } from './ProductSkeleton';
 import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
 import { usePromotions } from '../lib/promotions';
@@ -111,8 +112,8 @@ const BrandsRow: React.FC = () => {
             onClick={() => navigate(`/todos-os-produtos?marca=${encodeURIComponent(brand)}`)}
             className="group flex w-[72px] shrink-0 flex-col items-center gap-1.5 sm:w-[104px] sm:gap-2 cursor-pointer"
           >
-            <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white p-2 shadow-sm transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-[#4156b8] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.45)] sm:h-20 sm:w-20">
-              <img src={image} alt="" loading="lazy" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-110" />
+            <span className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white shadow-sm transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-[#4156b8] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.45)] sm:h-20 sm:w-20">
+              <FramedProductImage src={image} alt="" ratio={1} className="transition-transform duration-300 group-hover:scale-110" />
             </span>
             <span className="line-clamp-2 text-center text-[11px] font-semibold leading-tight text-[#45464f] transition-colors group-hover:text-[#061748] sm:text-sm">{titleCase(brand)}</span>
           </button>
@@ -128,14 +129,13 @@ export const MobileHomeTop: React.FC<{
   products: EyewearProduct[];
   productsTitle: string;
   pixDiscountPercent: number;
-  isLoggedIn: boolean;
-  newestProducts: EyewearProduct[];
+  newestProducts?: EyewearProduct[];
   loading?: boolean;
   /** Banner próprio do computador (banner personalizado do painel); sem ele usa o mesmo do celular */
   desktopBanner?: React.ReactNode;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   onOpenStores?: () => void;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, isLoggedIn, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -210,12 +210,28 @@ export const MobileHomeTop: React.FC<{
       {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
       <ProductRow title={productsTitle} products={products} endsAt={offersEndAt} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
 
-      {/* Convite para criar conta (só para quem não entrou) */}
-      {!isLoggedIn && (
+      <BrandsRow />
+
+      {/* Segunda fileira: novidades (só quando a vitrine de novidades do painel não está na home) */}
+      {newestProducts && (
+        <>
+          {loading && newestProducts.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
+          <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
+        </>
+      )}
+      </div>
+    </div>
+  );
+};
+
+/* Convite para criar conta (só para quem não entrou), no meio da home */
+export const AccountInvite: React.FC = () => {
+  const navigate = useNavigate();
+  return (
         <>
         {/* Computador: faixa grande em azul com as vantagens da conta */}
         <section
-          className="relative mt-10 hidden overflow-hidden rounded-3xl px-12 py-10 text-white shadow-[0_18px_40px_-20px_rgba(6,23,72,0.7)] sm:flex sm:items-center sm:justify-between sm:gap-10"
+          className="relative hidden overflow-hidden rounded-3xl px-12 py-10 text-white shadow-[0_18px_40px_-20px_rgba(6,23,72,0.7)] sm:flex sm:items-center sm:justify-between sm:gap-10"
           // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
           style={{ background: 'linear-gradient(120deg, #061748 0%, #13276e 55%, #2a3fa0 100%)' }}
         >
@@ -261,7 +277,7 @@ export const MobileHomeTop: React.FC<{
           </div>
         </section>
 
-        <section className="sm:hidden mx-3 mt-4 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)] sm:mx-0 sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
+        <section className="sm:hidden mx-3 overflow-hidden rounded-2xl border border-[#dfe4f3] bg-white p-4 shadow-[0_2px_8px_rgba(6,23,72,0.06)] sm:mx-0 sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
           <div className="flex items-start gap-3 sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eef1fb] text-[#4156b8]">
               <span className="material-symbols-outlined text-[24px]">person_add</span>
@@ -286,14 +302,5 @@ export const MobileHomeTop: React.FC<{
           </div>
         </section>
         </>
-      )}
-
-      <BrandsRow />
-
-      {/* Segunda fileira: novidades */}
-      {loading && newestProducts.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
-      <ProductRow title="Chegaram agora" products={newestProducts} morePath="/todos-os-produtos?lista=novos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
-      </div>
-    </div>
   );
 };
