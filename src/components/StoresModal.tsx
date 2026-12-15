@@ -231,9 +231,9 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-sm font-bold text-[#061748] truncate">{store.label}</h4>
-                    {store.kind === 'Otica' && (
-                      <span className="text-[10px] bg-[#dde1ff] text-[#001257] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                        <span className="material-symbols-outlined text-[13px]">lens</span> Ótica
+                    {store.kind === 'Franquia' && (
+                      <span className="text-[10px] bg-[#dde1ff] text-[#001257] font-bold px-2 py-0.5 rounded-full shrink-0">
+                        Franquia
                       </span>
                     )}
                     {store.distanceKm != null && (

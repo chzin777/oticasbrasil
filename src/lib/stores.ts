@@ -38,6 +38,7 @@ const ACCENTS: Record<string, string> = {
   'setor leste vila nova': 'Setor Leste Vila Nova', 'setor aeroporto': 'Setor Aeroporto', aeroviario: 'Aeroviário', 'setor oeste': 'Setor Oeste',
   araguaina: 'Araguaína', paraiso: 'Paraíso', uberlandia: 'Uberlândia', 'res jardim campestre': 'Res. Jardim Campestre',
   'areal (aguas claras)': 'Areal (Águas Claras)', 'setor norte ferroviario': 'Setor Norte Ferroviário', 'parque amazonia': 'Parque Amazônia',
+  itaberai: 'Itaberaí', ipora: 'Iporá',
 };
 
 /** "SETOR BUENO" -> "Setor Bueno" (com acento nos nomes conhecidos). */
@@ -108,6 +109,9 @@ const STORE_CONTACTS: Record<string, { phone?: string; whatsapp?: string }> = {
   '203': { phone: '(61) 3771-4400', whatsapp: '(61) 99878-7302' },
   '303': { whatsapp: '(63) 98415-6085' },
   '306': { whatsapp: '(63) 99280-0836' },
+  // Franquias: telefone fixo do cadastro no banco das franquias
+  '501': { phone: '(62) 3991-9006' },
+  '509': { phone: '(45) 3038-6898' },
 };
 
 /** Contato da unidade pelo nome cadastrado ("LJ 13 UNILENTES..."); vazio quando não há número conhecido. */

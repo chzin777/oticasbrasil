@@ -574,10 +574,11 @@ app.get('/api/store/best-sellers', async (_req, res, next) => {
   }
 });
 
-/* Lojas fechadas: todas as 1xx (100 a 199) e a 2202. Não aparecem no site e o estoque delas não conta */
+/* Lojas fechadas: todas as 1xx (100 a 199), a 2202 e as encerradas abaixo. Não aparecem no site e o estoque delas não conta */
+const CLOSED_STORES = new Set([5, 15, 32, 302, 304]);
 const isClosedStore = (code) => {
   const number = Number(String(code ?? '').trim());
-  return Number.isFinite(number) && ((number >= 100 && number <= 199) || number === 2202);
+  return Number.isFinite(number) && ((number >= 100 && number <= 199) || number === 2202 || CLOSED_STORES.has(number));
 };
 
 /* Catálogo do ERP com o estoque das lojas fechadas zerado (o produto continua no catálogo pelas outras lojas) */
