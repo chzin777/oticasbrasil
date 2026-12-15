@@ -10,7 +10,6 @@ import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
 import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
-import { RayBanEditorial } from '../components/RayBanEditorial';
 import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
 import { useStoreSettings } from '../lib/storeSettings';
 import { useNavigate } from '../lib/navigation';
@@ -171,11 +170,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           onOpenStores={onOpenStores}
           desktopBanner={activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} /> : undefined}
         />
-      </div>
-
-      {/* Seção conceitual da Ray-Ban, logo depois do topo (mesma posição dele) */}
-      <div style={{ order: sectionOrder('hero') }} className="relative z-[1]">
-        <RayBanEditorial products={CATALOG_PRODUCTS} />
       </div>
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
