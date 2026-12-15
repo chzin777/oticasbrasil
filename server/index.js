@@ -1203,7 +1203,7 @@ app.post('/api/auth/register/verify-otp', requireSameOrigin, limitAttempts, asyn
       ({ rows } = await client.query(
         `INSERT INTO customers (id, email, password_hash, name, cpf, phone)
          VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (email) DO NOTHING
+         ON CONFLICT DO NOTHING
          RETURNING id, email, name, cpf, phone, address, updated_at`,
         [randomUUID(), email, passwordHash, name, cpf, phone],
       ));
