@@ -43,14 +43,14 @@ export const RayBanEditorial: React.FC<{ products: EyewearProduct[] }> = ({ prod
 
       <div className="absolute inset-x-0 top-0 p-6 text-white sm:p-8 lg:p-12">
         <p className="text-xs font-semibold sm:text-sm lg:text-base">Ray-Ban Aviador</p>
-        <h2 id="rayban-editorial-titulo" className="mt-1 text-[2.6rem] font-bold leading-[1] tracking-tight sm:text-5xl lg:mt-2 lg:text-7xl">
-          Feito para o sol.
+        <h2 id="rayban-editorial-titulo" className="mt-1 text-balance text-[2.6rem] font-bold leading-[1] tracking-tight sm:text-5xl lg:mt-2 lg:text-7xl">
+          Todo mundo já quis um.
         </h2>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 p-6 text-white sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-8 lg:p-12">
-        <p className="max-w-sm text-sm leading-relaxed sm:text-base lg:text-lg">
-          Armação dourada, lentes verdes e um desenho que atravessa gerações.
+        <p className="max-w-sm text-balance text-sm leading-relaxed sm:text-base lg:text-lg">
+          O dourado de lente verde, original e com nota fiscal. Falta só o seu.
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
           <button
@@ -67,7 +67,7 @@ export const RayBanEditorial: React.FC<{ products: EyewearProduct[] }> = ({ prod
               onClick={() => navigate(productPath(photoProduct))}
               className="text-sm font-bold text-white underline decoration-white/50 underline-offset-4 transition-colors hover:decoration-white lg:text-base cursor-pointer"
             >
-              Ver o da foto
+              Quero esse da foto
             </button>
           )}
         </div>
