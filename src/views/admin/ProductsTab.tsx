@@ -19,6 +19,7 @@ import {
   useSiteData,
 } from '../../lib/siteStore';
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
+import { internalNameOf, matchesProduct, referenceOf } from '../../lib/productNames';
 import { BulkEditModal } from './BulkEditModal';
 import { autoVariantKey, groupByVariant, isColorCode, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
@@ -132,7 +133,8 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
   useSiteData();
   const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();
-  const [p, setP] = useState<EyewearProduct>(initial);
+  // Nome interno e referência já vêm preenchidos com o que está no VM7
+  const [p, setP] = useState<EyewearProduct>(() => ({ ...initial, internalName: internalNameOf(initial), reference: referenceOf(initial) }));
   // O campo Preço mostra o preço cheio (VM7); com desconto, o preço de venda é o preço cheio menos o desconto
   const [priceInput, setPriceInput] = useState(() => {
     const base = initial.originalPrice && initial.originalPrice > initial.price ? initial.originalPrice : initial.price;
@@ -238,6 +240,9 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
     const next: EyewearProduct = {
       ...p,
       name: p.name.trim(),
+      // Igual ao do VM7 não é gravado: continua acompanhando o cadastro de lá
+      internalName: p.internalName?.trim() && p.internalName.trim() !== internalNameOf({ ...p, internalName: undefined }) ? p.internalName.trim() : undefined,
+      reference: p.reference?.trim() || undefined,
       image: gallery[0],
       gallery,
       originalPrice: p.originalPrice && p.originalPrice > p.price ? p.originalPrice : undefined,
@@ -393,7 +398,7 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
         </div>
         <div className={stepCls('basics')}>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-12">
-            <Field label="Nome" required className="col-span-2 md:col-span-6">
+            <Field label="Nome na loja" hint="O cliente vê este nome" required className="col-span-2 md:col-span-6">
               <input
                 autoFocus
                 aria-invalid={invalidFields.name}
@@ -406,10 +411,16 @@ const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: 
                 }}
               />
             </Field>
-            <Field label="SKU" className="col-span-1 md:col-span-3">
+            <Field label="Nome interno" hint="Só aparece no painel" className="col-span-2 md:col-span-6">
+              <input className={inputCls} placeholder="Vazio = mesmo nome do VM7" value={p.internalName ?? ''} onChange={(e) => set('internalName', e.target.value)} />
+            </Field>
+            <Field label="SKU" className="col-span-1 md:col-span-4">
               <input className={inputCls} placeholder="Código SKU" value={p.sku ?? ''} onChange={(e) => set('sku', e.target.value)} />
             </Field>
-            <Field label="Marca" className="col-span-1 md:col-span-3">
+            <Field label="Referência" className="col-span-1 md:col-span-4">
+              <input className={inputCls} placeholder="Ex.: RB4578" value={p.reference ?? ''} onChange={(e) => set('reference', e.target.value)} />
+            </Field>
+            <Field label="Marca" className="col-span-2 md:col-span-4">
               <input className={inputCls} placeholder="Marca do produto" value={p.brand} onChange={(e) => set('brand', e.target.value)} />
             </Field>
             <Field label="Categoria" className="col-span-1 md:col-span-3">
@@ -976,7 +987,7 @@ export const ProductsTab: React.FC = () => {
         (quickFilter === 'discounted'
           ? Boolean(p.originalPrice && p.originalPrice > p.price)
           : p.category === quickFilter)) &&
-      (!q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)) &&
+      matchesProduct(p, q) &&
       (subcategory === 'all' || (p.subcategory?.trim() ?? '') === subcategory) &&
       (brand === 'all' || (p.brand?.trim() ?? '') === brand) &&
       (storeFilter === 'all' || Boolean(p.stockByStore?.some((s) => s.store === storeFilter))) &&
@@ -1045,10 +1056,10 @@ export const ProductsTab: React.FC = () => {
       return `"${safe.replace(/"/g, '""')}"`;
     };
     const money = (value: number | null | undefined) => (value == null ? '' : value.toFixed(2).replace('.', ','));
-    const header = ['SKU', 'Nome', 'Marca', 'Categoria', 'Subcategoria', 'Custo', 'Preço', 'Preço cheio', 'Margem %', storeFilter === 'all' ? 'Estoque' : `Estoque loja ${storeFilter}`, 'Status', 'Foto', 'Descrição'];
+    const header = ['SKU', 'Referência', 'Nome interno', 'Nome na loja', 'Marca', 'Categoria', 'Subcategoria', 'Custo', 'Preço', 'Preço cheio', 'Margem %', storeFilter === 'all' ? 'Estoque' : `Estoque loja ${storeFilter}`, 'Status', 'Foto', 'Descrição'];
     const rows = products.map((p) => {
       const m = marginOf(p);
-      return [p.sku || p.id, p.name, p.brand, categoryLabel(p.category), p.subcategory || '', money(p.cost), money(p.price), money(p.originalPrice ?? null),
+      return [p.sku || p.id, referenceOf(p), internalNameOf(p), p.name, p.brand, categoryLabel(p.category), p.subcategory || '', money(p.cost), money(p.price), money(p.originalPrice ?? null),
         m === null ? '' : m.toFixed(1).replace('.', ','), stockOf(p), p.active === true ? 'Ativo' : 'Inativo', p.image ? 'Sim' : 'Não', (p.description || '').trim() ? 'Sim' : 'Não'];
     });
     const csv = `\uFEFF${[header, ...rows].map((row) => row.map(cell).join(';')).join('\r\n')}`;
@@ -1518,7 +1529,10 @@ export const ProductsTab: React.FC = () => {
                           ? <img src={p.image} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-xl border border-[#eceef0] bg-white object-contain p-0.5" />
                           : <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#d5d9e2] bg-[#fafbfc] text-[#b4bccb]" title="Sem foto"><span className="material-symbols-outlined text-[22px]">hide_image</span></span>}
                         <div className="min-w-0">
-                          <p className="font-bold text-[#061748] truncate max-w-[180px] lg:max-w-[260px]">{p.name}</p>
+                          <p className="font-bold text-[#061748] truncate max-w-[180px] lg:max-w-[260px]" title={internalNameOf(p)}>{internalNameOf(p)}</p>
+                          {internalNameOf(p) !== p.name.replace(/\s+/g, ' ').trim() && (
+                            <p className="truncate max-w-[180px] lg:max-w-[260px] text-[11px] text-[#4a5671]" title={`Na loja: ${p.name}`}>Na loja: {p.name}</p>
+                          )}
                           <p className="text-[11px] text-[#767680]">
                             {p.brand}{isCustomProduct(p.id) && ' • novo'}
                             {(() => {
@@ -1531,7 +1545,8 @@ export const ProductsTab: React.FC = () => {
                       </div>
                     </td>
                     <td className="px-2 py-3">
-                      <span className="text-[11px] font-mono text-[#475569]">{p.sku || p.id}</span>
+                      <span className="block text-[11px] font-mono text-[#475569]">{p.sku || p.id}</span>
+                      {referenceOf(p) && <span className="block max-w-[110px] truncate text-[10px] font-mono text-[#767680]" title={`Referência: ${referenceOf(p)}`}>{referenceOf(p)}</span>}
                     </td>
                     <td className="px-2 py-3">
                       <span className="text-[11px] font-bold bg-[#eef1fb] text-[#4156b8] px-2.5 py-1 rounded-full">{categoryLabel(p.category)}</span>
@@ -1636,7 +1651,7 @@ export const ProductsTab: React.FC = () => {
           <div className="space-y-4">
             <div className="rounded-xl border border-[#e8ebf1] bg-[#fafbfc] px-4 py-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8992a4]">{stockDetail.sku || stockDetail.id}</p>
-              <p className="mt-1 truncate text-sm font-semibold text-[#24324b]">{stockDetail.name}</p>
+              <p className="mt-1 truncate text-sm font-semibold text-[#24324b]">{internalNameOf(stockDetail)}</p>
             </div>
             <StoreStockList product={stockDetail} />
           </div>
@@ -1648,7 +1663,7 @@ export const ProductsTab: React.FC = () => {
           <ul className="divide-y divide-[#eceef0]">
             {removed.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-2.5 text-sm">
-                <span className="text-[#45464f]">{p.name}</span>
+                <span className="text-[#45464f]">{internalNameOf(p)}</span>
                 <button onClick={() => {
                   if (restoreProduct(p.id)) toast.success('Produto restaurado', p.name);
                   else toast.error('Não foi possível restaurar o produto', STORAGE_FULL_MSG);

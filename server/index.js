@@ -284,6 +284,13 @@ const loadStoreState = async () => {
   return rows[0]?.data ?? null;
 };
 
+/* Nome interno e nome do VM7 são só do painel: saem de tudo o que vai para a loja ou fica salvo no pedido */
+const withoutInternalNames = (product) => {
+  if (!product || typeof product !== 'object') return product;
+  const { internalName: _internalName, erpName: _erpName, ...visible } = product;
+  return visible;
+};
+
 const currentProducts = (state) => {
   const removed = new Set(Array.isArray(state?.removed) ? state.removed : []);
   const overrides = state?.overrides && typeof state.overrides === 'object' ? state.overrides : {};
@@ -434,7 +441,12 @@ app.get('/api/store/state', async (_req, res, next) => {
   try {
     const state = await loadStoreState();
     // Os códigos de cupom não vão para o navegador: são conferidos só pelo servidor
-    res.json({ state: state ? { ...state, coupons: null } : null });
+    res.json({ state: state ? {
+      ...state,
+      coupons: null,
+      overrides: Object.fromEntries(Object.entries(state.overrides || {}).map(([id, product]) => [id, withoutInternalNames(product)])),
+      custom: (Array.isArray(state.custom) ? state.custom : []).map(withoutInternalNames),
+    } : null });
   } catch (error) {
     next(error);
   }
@@ -522,7 +534,7 @@ const withReviewStats = (product, stats, stock) => {
   const row = stats.get(product.id);
   const total = stock?.get(String(product.sku || product.id).trim())?.total;
   const lowStock = typeof total === 'number' && total > 0 && total <= LOW_STOCK_MAX;
-  return { ...product, ...(row ? { rating: row.average, reviewCount: row.count } : {}), lowStock };
+  return { ...withoutInternalNames(product), ...(row ? { rating: row.average, reviewCount: row.count } : {}), lowStock };
 };
 
 app.get('/api/store/products', async (req, res, next) => {
@@ -2153,7 +2165,7 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     // Entrega em casa: o endereço entra na lista de endereços salvos (ou só sobe para o topo se já existir)
     if (deliveryMethod === 'sedex' && !isGuest) await rememberAddress(client, req.session.id, safeAddress);
     for (const item of orderItems) {
-      const productSnapshot = { ...item.product, selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
+      const productSnapshot = { ...withoutInternalNames(item.product), selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
       await client.query(
         `INSERT INTO order_items (order_id, product_id, product_snapshot, quantity, unit_price)
          VALUES ($1, $2, $3::jsonb, $4, $5)`,

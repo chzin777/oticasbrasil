@@ -95,6 +95,10 @@ export const productReference = (erpName, brand = '') => {
   return prefix && label && prefix[1].startsWith(`${label} `) && /\d/.test(prefix[1]) ? prefix[1].slice(label.length + 1) : '';
 };
 
+/* Nome usado só no painel: o cadastrado ou, sem ele, o do VM7 */
+const internalProductName = (product, erpName) =>
+  String(product?.internalName || erpName || product?.erpName || '').replace(/\s+/g, ' ').trim();
+
 export const registerAdminRoutes = (app, deps) => {
   const {
     pool,
@@ -850,15 +854,19 @@ export const registerAdminRoutes = (app, deps) => {
          ORDER BY o.created_at DESC
          LIMIT 500`,
       );
-      // O nome do produto pode ter sido trocado na loja: a referência sai do nome atual no VM7 ou, sem ele, do que ficou salvo no pedido
+      // Referência: a do cadastro; sem ela, sai do nome atual no VM7 ou do que ficou salvo no pedido
       const catalog = await getCatalogStock().catch(() => null);
+      const productById = new Map(currentProducts(await loadStoreState()).map((product) => [String(product.id), product]));
       for (const order of rows) {
         for (const item of order.items) {
           const product = item.product || {};
           const brand = product.brand;
           const savedName = String(product.description || '').replace(/ - .*$/, '');
           item.sku = String(product.sku || item.productId);
-          item.reference = productReference(catalog?.get(item.sku)?.name, brand)
+          const current = productById.get(String(item.productId));
+          item.internalName = internalProductName(current, catalog?.get(item.sku)?.name);
+          item.reference = String(current?.reference || product.reference || '').trim()
+            || productReference(catalog?.get(item.sku)?.name, brand)
             || productReference(product.name, brand)
             || (/^(?:ARM|OCS) /i.test(savedName) ? productReference(savedName, brand) : '');
         }
@@ -965,13 +973,16 @@ export const registerAdminRoutes = (app, deps) => {
   const packingItems = async (order) => {
     const ids = [...new Set(order.items.map((item) => String(item.productId)))];
     const { rows } = await pool.query('SELECT code, product_id FROM product_barcodes WHERE product_id = ANY($1::text[])', [ids]);
+    const catalog = await getCatalogStock().catch(() => null);
+    const productById = new Map(currentProducts(await loadStoreState()).map((product) => [String(product.id), product]));
     return order.items.map((item) => {
       const codes = new Set([normalizeCode(item.productId), normalizeCode(item.product?.sku), normalizeCode(item.product?.id)]);
       rows.filter((row) => row.product_id === String(item.productId)).forEach((row) => codes.add(normalizeCode(row.code)));
       codes.delete('');
       return {
         productId: String(item.productId),
-        name: item.product?.name || String(item.productId),
+        name: internalProductName(productById.get(String(item.productId)), catalog?.get(String(item.product?.sku || item.productId))?.name)
+          || item.product?.name || String(item.productId),
         image: item.product?.image || null,
         variant: [item.product?.selectedOptions?.color, item.product?.selectedOptions?.size && item.product.selectedOptions.size !== 'N/A' ? `Calibre ${item.product.selectedOptions.size}` : ''].filter(Boolean).join(' · '),
         quantity: Number(item.quantity) || 1,

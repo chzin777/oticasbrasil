@@ -5,6 +5,7 @@ import { useCatalogProducts } from '../../lib/siteStore';
 import { DEFAULT_PROMOTIONS, emptyScope, FlashOffer, matchesScope, ProductKit, PromoScope, Promotions } from '../../lib/promotions';
 import { Countdown } from '../../components/ProductPromotions';
 import type { EyewearProduct } from '../../types';
+import { internalNameOf, matchesProduct } from '../../lib/productNames';
 import { Field, fmtBRL, ghostBtn, inputCls, Modal, primaryBtn } from './ui';
 import { ConfirmDialog, Toggle } from './controls';
 
@@ -100,7 +101,7 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
   const q = query.trim().toLowerCase();
   const results = q
     ? products.filter((product) => !exclude.includes(product.id)
-      && [product.name, product.id, product.sku, product.brand].some((value) => value?.toLowerCase().includes(q))).slice(0, 8)
+      && matchesProduct(product, q)).slice(0, 8)
     : [];
   return (
     <div className="relative">
@@ -117,7 +118,7 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
             >
               <img src={product.image} alt="" className="h-9 w-9 shrink-0 rounded-md bg-[#eceef0] object-cover" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold text-[#24324b]">{product.name}</span>
+                <span className="block truncate text-xs font-semibold text-[#24324b]">{internalNameOf(product)}</span>
                 <span className="block text-[11px] text-[#7b8497]">{product.brand} · {fmtBRL(product.price)}{product.active !== true ? ' · inativo' : ''}</span>
               </span>
             </button>

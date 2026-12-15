@@ -78,6 +78,7 @@ function mapOracleToEyewear(item: OracleProduct): EyewearProduct {
     id: sku,
     sku,
     name: item.PRODUTO.trim(),
+    erpName: item.PRODUTO.trim(),
     category,
     subcategory: item.SUBCATEGORIA?.trim() || undefined,
     brand,

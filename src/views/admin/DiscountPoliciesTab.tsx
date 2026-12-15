@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { CATALOG_PRODUCTS } from '../../lib/siteStore';
+import { internalNameOf, matchesProduct } from '../../lib/productNames';
 import {
   deleteDiscountPolicy,
   DiscountPolicy,
@@ -462,11 +463,7 @@ const DiscountPoliciesTab: React.FC = () => {
                 const active = policy.active && !expired;
                 const expanded = expandedId === policy.id;
                 const search = (productSearch[policy.id] ?? '').trim().toLocaleLowerCase('pt-BR');
-                const matches = CATALOG_PRODUCTS.filter((product) => (
-                  !search ||
-                  product.name.toLocaleLowerCase('pt-BR').includes(search) ||
-                  product.brand.toLocaleLowerCase('pt-BR').includes(search)
-                ));
+                const matches = CATALOG_PRODUCTS.filter((product) => matchesProduct(product, search));
                 const assignedProducts = policy.productIds.map((id) => productsById.get(id)).filter((product) => product !== undefined);
                 const assignedProductPreview = assignedProducts.slice(0, 8);
                 const trigger = triggerOptions.find((item) => item.value === policy.trigger);
@@ -592,7 +589,7 @@ const DiscountPoliciesTab: React.FC = () => {
                                     <input type="checkbox" checked={assigned} onChange={(event) => updateProducts(policy, product.id, event.target.checked)} className="h-4 w-4 accent-[#4156b8]" />
                                     <img src={product.image} alt="" className="h-9 w-11 rounded-md border border-[#eceef0] bg-white object-cover" />
                                     <span className="min-w-0 flex-1">
-                                      <span className="block truncate text-xs font-medium text-[#34415e]">{product.name}</span>
+                                      <span className="block truncate text-xs font-medium text-[#34415e]">{internalNameOf(product)}</span>
                                       <span className="block truncate text-[10px] text-[#8992a4]">{product.brand}</span>
                                     </span>
                                     <span className="shrink-0 text-[11px] font-semibold text-[#566176]">{fmtBRL(product.price)}</span>
@@ -606,7 +603,7 @@ const DiscountPoliciesTab: React.FC = () => {
                           <div className="mt-3 flex flex-wrap gap-1.5">
                             {assignedProductPreview.map((product) => (
                               <button key={product.id} type="button" onClick={() => updateProducts(policy, product.id, false)} className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#eef1fb] px-2.5 py-1 text-[10px] font-medium text-[#4156b8] hover:cursor-pointer hover:bg-red-50 hover:text-red-600">
-                                <span className="max-w-40 truncate">{product.name}</span>
+                                <span className="max-w-40 truncate">{internalNameOf(product)}</span>
                                 <span className="material-symbols-outlined text-[13px]">close</span>
                               </button>
                             ))}

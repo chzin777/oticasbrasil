@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { EyewearProduct } from '../../types';
+import { internalNameOf, matchesProduct } from '../../lib/productNames';
 import {
   getHomeLists,
   HOME_LIST_PLACEMENTS,
@@ -40,8 +41,7 @@ const moveItem = <T,>(items: T[], from: number, to: number): T[] => {
   return next;
 };
 
-const matches = (p: EyewearProduct, q: string) =>
-  p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+const matches = matchesProduct;
 
 /* Página das vitrines (/admin/vitrines): seções de produtos da home e da página Todos os produtos */
 export const ShowcasesTab: React.FC = () => {
@@ -330,7 +330,7 @@ export const ShowcasesTab: React.FC = () => {
                             </span>
                           </div>
                           <div className="border-t border-[#f0f1f4] p-2">
-                            <p className="line-clamp-2 text-xs font-semibold leading-snug text-[#24324b]">{p.name}</p>
+                            <p className="line-clamp-2 text-xs font-semibold leading-snug text-[#24324b]">{internalNameOf(p)}</p>
                             <p className="mt-0.5 text-[11px] text-[#7b8497]">{fmtBRL(p.price)}</p>
                           </div>
                         </button>

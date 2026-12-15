@@ -298,9 +298,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   {product.brand}
                 </span>
               </div>
-              {product.sku && (
+              {(product.reference || product.sku) && (
                 <span className="inline-flex w-fit items-center rounded-md border border-[#d9e0ed] bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-[#52617a]">
-                  REF. {product.sku}
+                  REF. {product.reference || product.sku}
                 </span>
               )}
               <p className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">
@@ -662,9 +662,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   <WishlistToggle productId={product.id} />
                 </span>
               </div>
-              {product.sku && (
+              {(product.reference || product.sku) && (
                 <span className="inline-flex w-fit items-center rounded-md border border-[#d9e0ed] bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-[#52617a]">
-                  REF. {product.sku}
+                  REF. {product.reference || product.sku}
                 </span>
               )}
               <h1 className="text-xl sm:text-2xl font-bold text-[#061748] tracking-tight leading-tight">

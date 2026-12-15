@@ -39,6 +39,8 @@ interface OrderRecord {
     sku?: string;
     /* Referência do fabricante, tirada do nome do produto no VM7 */
     reference?: string;
+    /* Nome usado só no painel; product.name é o nome que o cliente viu na compra */
+    internalName?: string;
     product: { name?: string; image?: string; selectedOptions?: { color?: string; size?: string } };
     quantity: number;
     unitPrice: string;
@@ -584,8 +586,11 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
                     </span>
                     <div className="min-w-0 flex-1">
                       <a href={`/produto/${encodeURIComponent(item.productId)}`} target="_blank" rel="noreferrer" className="block text-[13px] font-semibold text-[#0b1736] hover:underline break-words">
-                        {item.product.name || item.productId}
+                        {item.internalName || item.product.name || item.productId}
                       </a>
+                      {item.internalName && item.product.name && item.internalName !== item.product.name.replace(/\s+/g, ' ').trim() && (
+                        <p className="text-[11px] text-[#4a5671] break-words">Na loja: {item.product.name}</p>
+                      )}
                       <p className="text-[11px] text-[#8a93a8]">{[variant, `${item.quantity} × ${currency(item.unitPrice)}`].filter(Boolean).join(' · ')}</p>
                       <p className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-[#8a93a8]">
                         <span>SKU <span className="select-all font-mono font-semibold text-[#34415a]">{item.sku || item.productId}</span></span>
@@ -865,7 +870,8 @@ export const OrdersTab: React.FC = () => {
         || o.email.toLowerCase().includes(term)
         || (digits.length >= 4 && (o.phone || '').replace(/\D/g, '').includes(digits))
         || (o.tracking_code || '').toLowerCase().includes(term)
-        || o.items.some((item) => (item.product.name || '').toLowerCase().includes(term))));
+        || o.items.some((item) => [item.product.name, item.internalName, item.reference, item.sku]
+          .some((value) => (value || '').toLowerCase().includes(term)))));
   }, [orders, tab, query, method, delivery]);
 
   useEffect(() => { setPage(1); }, [tab, query, method, delivery]);

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { CATALOG_PRODUCTS } from '../../lib/siteStore';
+import { internalNameOf, matchesProduct } from '../../lib/productNames';
 import { assignProductsToTag, createProductTag, deleteProductTag, getProductTags, ProductTagRule, ProductTagWithRules, updateProductTag, useSiteData } from '../../lib/siteStore';
 import { Card, Field, inputCls, Modal, Notice, Pagination, primaryBtn } from './ui';
 
@@ -57,9 +58,7 @@ const TagsTab: React.FC = () => {
     'rayban-meta': 'Ray-Ban Meta',
   };
   const matchingProducts = CATALOG_PRODUCTS.filter((product) => (
-    (!productSearch ||
-      product.name.toLocaleLowerCase('pt-BR').includes(productSearch) ||
-      product.brand.toLocaleLowerCase('pt-BR').includes(productSearch)) &&
+    matchesProduct(product, productSearch) &&
     (productCategory === 'all' || product.category === productCategory) &&
     (productBrand === 'all' || product.brand === productBrand) &&
     (productMaterial === 'all' || product.material === productMaterial) &&
@@ -502,7 +501,7 @@ const TagsTab: React.FC = () => {
                         />
                         <img src={product.image} alt="" className="h-10 w-12 rounded-md border border-[#eceef0] bg-white object-cover" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium text-[#34415e]">{product.name}</span>
+                          <span className="block truncate text-xs font-medium text-[#34415e]">{internalNameOf(product)}</span>
                           <span className="block truncate text-[10px] text-[#8992a4]">{product.brand}</span>
                         </span>
                         <span className="shrink-0 text-[11px] font-semibold text-[#566176]">
@@ -584,11 +583,7 @@ const TagsTab: React.FC = () => {
                     {(() => {
                       const term = editProductSearch.trim().toLocaleLowerCase('pt-BR');
                       const filtered = term
-                        ? CATALOG_PRODUCTS.filter((p) =>
-                            p.name.toLocaleLowerCase('pt-BR').includes(term) ||
-                            (p.sku && p.sku.toLocaleLowerCase('pt-BR').includes(term)) ||
-                            p.brand.toLocaleLowerCase('pt-BR').includes(term),
-                          )
+                        ? CATALOG_PRODUCTS.filter((p) => matchesProduct(p, term))
                         : CATALOG_PRODUCTS;
                       if (CATALOG_PRODUCTS.length === 0) {
                         return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto disponível.</p>;
@@ -614,7 +609,7 @@ const TagsTab: React.FC = () => {
                                     className="h-5 w-5 accent-[#4156b8]"
                                   />
                                   <img src={product.image} alt="" className="h-10 w-12 rounded border border-[#eceef0] bg-white object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{product.name}</span>
+                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{internalNameOf(product)}</span>
                                   <span className="shrink-0 text-xs text-[#8992a4]">{product.brand}</span>
                                 </label>
                               </li>
@@ -756,11 +751,7 @@ const TagsTab: React.FC = () => {
                     {(() => {
                       const term = createProductSearch.trim().toLocaleLowerCase('pt-BR');
                       const filtered = term
-                        ? CATALOG_PRODUCTS.filter((p) =>
-                            p.name.toLocaleLowerCase('pt-BR').includes(term) ||
-                            (p.sku && p.sku.toLocaleLowerCase('pt-BR').includes(term)) ||
-                            p.brand.toLocaleLowerCase('pt-BR').includes(term),
-                          )
+                        ? CATALOG_PRODUCTS.filter((p) => matchesProduct(p, term))
                         : CATALOG_PRODUCTS;
                       if (CATALOG_PRODUCTS.length === 0) {
                         return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto disponível.</p>;
@@ -786,7 +777,7 @@ const TagsTab: React.FC = () => {
                                     className="h-5 w-5 accent-[#4156b8]"
                                   />
                                   <img src={product.image} alt="" className="h-10 w-12 rounded border border-[#eceef0] bg-white object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{product.name}</span>
+                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{internalNameOf(product)}</span>
                                   <span className="shrink-0 text-xs text-[#8992a4]">{product.brand}</span>
                                 </label>
                               </li>

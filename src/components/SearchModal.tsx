@@ -9,7 +9,7 @@ const searchCatalog = (query: string) => {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   return CATALOG_PRODUCTS.filter((p) => {
     if (p.active !== true) return false;
-    const haystack = normalize([p.name, p.brand, p.id, p.material, p.shape, p.colorName, CATEGORY_WORDS[p.category] ?? ''].join(' '));
+    const haystack = normalize([p.name, p.brand, p.id, p.reference ?? '', p.material, p.shape, p.colorName, CATEGORY_WORDS[p.category] ?? ''].join(' '));
     return terms.every((term) => haystack.includes(term));
   });
 };

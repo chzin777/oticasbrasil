@@ -49,7 +49,14 @@ export interface ProductColorOption {
 export interface EyewearProduct {
   id: string;
   sku?: string;
+  /** Referência do fabricante (ex.: "RB4578") */
+  reference?: string;
+  /** Nome que o cliente vê na loja */
   name: string;
+  /** Nome usado só no painel; nunca vai para a loja. Vazio = nome do VM7 */
+  internalName?: string;
+  /** Nome do produto no VM7, sempre atualizado pelo catálogo do ERP */
+  erpName?: string;
   category: 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
   subcategory?: string;
   brand: string;
