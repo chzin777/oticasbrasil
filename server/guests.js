@@ -29,12 +29,16 @@ export const promoteGuest = async (client, email, { passwordHash = null, googleS
     `UPDATE customers
         SET guest = FALSE, email_verified = TRUE, updated_at = NOW(),
             password_hash = $2, google_sub = COALESCE($3, google_sub),
-            name = COALESCE($4, name), cpf = COALESCE($5, cpf), phone = COALESCE($6, phone)
-      WHERE id = (SELECT id FROM customers
-                   WHERE guest AND NOT blocked AND email = $1
-                   ORDER BY (cpf IS NOT DISTINCT FROM $5) DESC, created_at
+            name = COALESCE($4, name), cpf = COALESCE($5, cpf),
+            phone = COALESCE($6, CASE WHEN NOT EXISTS (
+              SELECT 1 FROM customers p WHERE NOT p.guest AND p.phone = customers.phone) THEN phone END)
+      WHERE id = (SELECT g.id FROM customers g
+                   WHERE g.guest AND NOT g.blocked AND g.email = $1
+                     -- CPF é único entre as contas: se já for de outra, a compra segue só pelo link
+                     AND NOT EXISTS (SELECT 1 FROM customers o WHERE NOT o.guest AND o.cpf = COALESCE($5, g.cpf))
+                   ORDER BY (g.cpf IS NOT DISTINCT FROM $5) DESC, g.created_at
                    LIMIT 1 FOR UPDATE)
-        AND NOT EXISTS (SELECT 1 FROM customers a WHERE NOT a.guest AND a.email = $1)
+        AND NOT EXISTS (SELECT 1 FROM customers a WHERE NOT a.guest AND (a.email = $1 OR a.phone = $6))
       RETURNING id, email, google_sub, name, cpf, phone, address, blocked, updated_at`,
     [email, passwordHash, googleSub, name, cpf, phone],
   );
@@ -45,8 +49,13 @@ export const promoteGuest = async (client, email, { passwordHash = null, googleS
    Devolve os pedidos alterados, para avisar o CRM. */
 export const claimGuestOrders = async (client, accountId, email) => {
   const { rows: guests } = await client.query(
-    'SELECT id FROM customers WHERE guest AND NOT blocked AND email = $1 FOR UPDATE',
-    [email],
+    // Conta sem CPF e CPF da compra já usado por outra conta: a compra fica como está, aberta pelo link
+    `SELECT g.id FROM customers g
+      WHERE g.guest AND NOT g.blocked AND g.email = $1
+        AND (EXISTS (SELECT 1 FROM customers a WHERE a.id = $2 AND COALESCE(a.cpf, '') <> '')
+             OR NOT EXISTS (SELECT 1 FROM customers o WHERE NOT o.guest AND o.id <> $2 AND o.cpf = g.cpf))
+      FOR UPDATE`,
+    [email, accountId],
   );
   const ids = guests.map((row) => row.id);
   // O link secreto deixa de valer: dali em diante o pedido abre só pela conta
@@ -60,7 +69,9 @@ export const claimGuestOrders = async (client, accountId, email) => {
     // Conta sem CPF ou telefone (ex.: criada pelo Google) fica com os da compra: a etiqueta dos Correios precisa deles
     await client.query(
       `UPDATE customers a
-          SET cpf = COALESCE(NULLIF(a.cpf, ''), g.cpf), phone = COALESCE(NULLIF(a.phone, ''), g.phone), updated_at = NOW()
+          SET cpf = COALESCE(NULLIF(a.cpf, ''), g.cpf), updated_at = NOW(),
+              phone = COALESCE(NULLIF(a.phone, ''), CASE WHEN NOT EXISTS (
+                SELECT 1 FROM customers p WHERE NOT p.guest AND p.id <> $1 AND p.phone = g.phone) THEN g.phone END)
          FROM (SELECT cpf, phone FROM customers WHERE id = ANY($2::uuid[]) ORDER BY created_at DESC LIMIT 1) g
         WHERE a.id = $1 AND (COALESCE(a.cpf, '') = '' OR COALESCE(a.phone, '') = '')`,
       [accountId, ids],

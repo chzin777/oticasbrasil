@@ -527,3 +527,8 @@ ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_email_key;
 CREATE INDEX IF NOT EXISTS customers_guest_email_idx ON customers (email) WHERE guest;
 CREATE INDEX IF NOT EXISTS customers_cpf_idx ON customers (cpf);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token TEXT;
+-- CPF e telefone únicos entre as contas, como já era; visitante pode repetir os de uma conta ou de outra compra
+CREATE UNIQUE INDEX IF NOT EXISTS customers_account_cpf_idx ON customers (cpf) WHERE NOT guest AND cpf IS NOT NULL AND cpf <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS customers_account_phone_idx ON customers (phone) WHERE NOT guest AND phone IS NOT NULL AND phone <> '';
+DROP INDEX IF EXISTS customers_cpf_unique;
+DROP INDEX IF EXISTS customers_phone_unique;
