@@ -66,6 +66,53 @@ export function storeFriendlyLabel(stores: StorePlace[], code: string | null | u
   return sameCity > 1 && district ? `${base} · ${district}, ${city}` : `${base} · ${city}`;
 }
 
+/**
+ * Telefone fixo e WhatsApp de cada unidade, pelo código do ERP (o cadastro das lojas não traz contato).
+ * Araguaína: na lista de atendimento os códigos 307 e 309 estão trocados em relação ao ERP; aqui vale o endereço do ERP.
+ */
+const STORE_CONTACTS: Record<string, { phone?: string; whatsapp?: string }> = {
+  '1': { phone: '(62) 3096-5601', whatsapp: '(62) 99273-4781' },
+  '2': { phone: '(62) 3638-4068', whatsapp: '(62) 99273-4796' },
+  '3': { phone: '(62) 3638-2948', whatsapp: '(62) 99273-4816' },
+  '4': { phone: '(62) 3638-3687', whatsapp: '(62) 99273-4827' },
+  '7': { phone: '(62) 3624-9256', whatsapp: '(62) 99273-4842' },
+  '8': { phone: '(62) 3638-5641', whatsapp: '(62) 99273-4859' },
+  '10': { phone: '(62) 3638-4725', whatsapp: '(62) 99273-4865' },
+  '11': { phone: '(62) 3638-4093', whatsapp: '(62) 99273-4878' },
+  '12': { phone: '(62) 3638-5381', whatsapp: '(62) 99273-4887' },
+  '13': { whatsapp: '(62) 99273-4958' },
+  '14': { phone: '(62) 3636-5444', whatsapp: '(62) 99273-4963' },
+  '16': { phone: '(62) 3621-2797', whatsapp: '(62) 99375-5386' },
+  '17': { whatsapp: '(62) 99273-4999' },
+  '18': { phone: '(62) 3638-3166', whatsapp: '(62) 99273-5998' },
+  '19': { whatsapp: '(62) 99273-4832' },
+  '21': { phone: '(62) 3638-7054', whatsapp: '(62) 99273-5632' },
+  '22': { phone: '(62) 3638-3609', whatsapp: '(62) 99273-4985' },
+  '23': { whatsapp: '(62) 99273-5405' },
+  '25': { whatsapp: '(62) 99273-5514' },
+  '27': { phone: '(62) 3638-2039', whatsapp: '(62) 99214-9914' },
+  '28': { whatsapp: '(62) 99115-2309' },
+  '29': { whatsapp: '(62) 99114-7229' },
+  '30': { whatsapp: '(62) 99211-2294' },
+  '31': { phone: '(62) 3605-8191', whatsapp: '(62) 99273-5520' },
+  '33': { phone: '(62) 3638-5225', whatsapp: '(62) 99649-6864' },
+  '35': { phone: '(62) 3281-9739', whatsapp: '(62) 99137-7298' },
+  '36': { phone: '(62) 3636-5335', whatsapp: '(62) 99375-4150' },
+  '37': { phone: '(62) 3636-7673', whatsapp: '(62) 99273-4977' },
+  '201': { whatsapp: '(61) 99842-9117' },
+  '202': { whatsapp: '(61) 99858-9236' },
+  '203': { phone: '(61) 3326-9202', whatsapp: '(61) 99878-7302' },
+  '301': { whatsapp: '(63) 98468-4956' },
+  '303': { whatsapp: '(63) 98415-6085' },
+  '305': { whatsapp: '(63) 99106-4501' },
+  '306': { whatsapp: '(63) 99280-0836' },
+  '307': { whatsapp: '(63) 99109-4370' },
+  '309': { whatsapp: '(63) 99112-4874' },
+};
+
+/** Contato da unidade pelo nome cadastrado ("LJ 13 UNILENTES..."); vazio quando não há número conhecido. */
+export const storeContact = (name: string | null | undefined) => STORE_CONTACTS[storeErpCode(name) ?? ''] ?? {};
+
 /** Ordem natural ("Loja 2" antes de "Loja 10"). */
 export const compareStoreNames = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 

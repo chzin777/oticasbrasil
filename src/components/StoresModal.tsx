@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { retailStores, storeErpCode, storeFriendlyLabel, titlePlace } from '../lib/stores';
+import { retailStores, storeContact, storeErpCode, storeFriendlyLabel, titlePlace } from '../lib/stores';
 
 interface StoreFromApi {
   id: string;
@@ -85,6 +85,7 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
     let list = stores.map((s) => ({
       ...s,
       label: storeFriendlyLabel(stores, storeErpCode(s.name)),
+      contact: storeContact(s.name),
       distanceKm:
         userLat != null && userLng != null && s.lat != null && s.lng != null
           ? haversineKm(userLat, userLng, s.lat, s.lng)
@@ -247,6 +248,28 @@ export const StoresModal: React.FC<StoresModalProps> = ({ isOpen, onClose }) => 
                   <p className="text-xs text-[#45464f] truncate">{formatNeighborhoods(store)}</p>
                   {store.postal_code && (
                     <p className="text-[11px] text-[#6b6d76]">CEP: {store.postal_code}</p>
+                  )}
+                  {(store.contact.phone || store.contact.whatsapp) && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-bold text-[#061748]">
+                      {store.contact.phone && (
+                        <a href={`tel:+55${store.contact.phone.replace(/\D/g, '')}`} className="flex items-center gap-1 py-1 hover:underline">
+                          <span className="material-symbols-outlined text-[16px] text-[#4156b8]" aria-hidden="true">call</span>
+                          <span className="sr-only">Telefone: </span>
+                          {store.contact.phone}
+                        </a>
+                      )}
+                      {store.contact.whatsapp && (
+                        <a
+                          href={`https://wa.me/55${store.contact.whatsapp.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-1 py-1 hover:underline"
+                        >
+                          <span className="material-symbols-outlined text-[16px] text-emerald-600" aria-hidden="true">chat</span>
+                          WhatsApp {store.contact.whatsapp}
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
 
