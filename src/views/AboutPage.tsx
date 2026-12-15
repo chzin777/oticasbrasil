@@ -21,7 +21,7 @@ const VALUES = [
 
 const STEPS = [
   { icon: 'search', title: 'Escolha', text: 'Explore armações e óculos de sol com filtros e provador virtual.' },
-  { icon: 'medical_information', title: 'Receita', text: 'Envie sua receita e personalize as lentes ideais para você.' },
+  { icon: 'credit_card', title: 'Pagamento', text: 'Pague com Pix, cartão de crédito ou boleto.' },
   { icon: 'local_shipping', title: 'Entrega', text: 'Receba em casa ou retire em uma de nossas lojas.' },
 ];
 
@@ -99,7 +99,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenStores }) => {
             e em marcas que valorizam estilo e conforto.
           </p>
           <p className="text-[#45464f] mt-4 leading-relaxed">
-            Hoje, levamos essa experiência também para o ambiente digital, com provador virtual, personalização de lentes
+            Hoje, levamos essa experiência também para o ambiente digital, com provador virtual
             e uma compra simples e segura, sem abrir mão do cuidado de uma ótica de bairro.
           </p>
         </div>

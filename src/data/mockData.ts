@@ -1,4 +1,4 @@
-import { CustomerData, AddressData, OrderItem, EyewearProduct, OpticalStore, PrescriptionData } from '../types';
+import { CustomerData, AddressData, OrderItem, EyewearProduct, OpticalStore } from '../types';
 
 export const INITIAL_CUSTOMER: CustomerData = {
   name: 'Beatriz Mendonça Silveira',
@@ -27,21 +27,6 @@ export const INITIAL_ORDER_ITEM: OrderItem = {
   price: 890.00,
   image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK6Q9sp0EkuT2BBPBwpS1ymxpYnoVyeirTvgYVtAZVTgg50f0izUbTEX5GaSeT56C2i7RJeE_Pknp6CPrzFUrW8ytgTkwgHLRKGCISjUNiSGL9uPi3YSUNdQXyoC20woa862zUi72Qjd4rcHOylYIO4qyS5UTl6jWzcbH6aWgoigPCN3gqn8n-QerbopG-vygRNmRgf_Z-05zarrI8I1Q0SwaPVvSDhxy_q_vo-AX5t5FAfqUWh2FwNw',
   quantity: 1
-};
-
-export const INITIAL_PRESCRIPTION: PrescriptionData = {
-  file: null,
-  filePreviewUrl: '',
-  fileName: '',
-  sendViaWhatsApp: false,
-  manualEntered: false,
-  odSph: '-1.75',
-  odCyl: '-0.50',
-  odAxis: '180°',
-  oeSph: '-1.50',
-  oeCyl: '-0.25',
-  oeAxis: '175°',
-  dnp: '62 mm'
 };
 
 export const CATALOG_PRODUCTS: EyewearProduct[] = [

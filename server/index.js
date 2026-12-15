@@ -1715,7 +1715,7 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
   let createdCharge = null;
   if (!client) return;
   try {
-    const { items, address, deliveryMethod, paymentMethod, prescription, couponCode } = req.body || {};
+    const { items, address, deliveryMethod, paymentMethod, couponCode } = req.body || {};
     const idempotencyKey = typeof req.body?.idempotencyKey === 'string' && IDEMPOTENCY_KEY.test(req.body.idempotencyKey)
       ? req.body.idempotencyKey
       : null;
@@ -2002,7 +2002,8 @@ app.post('/api/orders', requireSameOrigin, requireCustomer, async (req, res, nex
         paymentMethod,
         deliveryMethod,
         JSON.stringify(safeAddress),
-        prescription && typeof prescription === 'object' ? JSON.stringify(prescription) : null,
+        // A loja online não vende lentes: nenhum pedido guarda receita
+        null,
         normalizedCode || null,
         subtotal,
         discount,

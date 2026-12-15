@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 
-const UPDATED_AT = '14 de dezembro de 2026';
+const UPDATED_AT = '15 de dezembro de 2026';
 const CONTACT_EMAIL = 'suporte@oticasbrasil.com.br';
 
 /* Política de trocas e devoluções da loja online (mesmas regras do pedido em Minhas compras: 30 dias após o recebimento,
@@ -43,10 +43,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <ul>
         <li>O produto deve voltar sem sinais de uso indevido, com estojo, flanela, etiquetas e acessórios que o acompanharam.</li>
         <li>Envie junto a nota fiscal ou o número do pedido.</li>
-        <li>
-          Lentes de grau são feitas sob medida para a sua receita. Se você tiver dificuldade de adaptação, refazemos as lentes
-          conforme as condições informadas na compra; defeitos de fabricação são sempre trocados.
-        </li>
+        <li>Defeitos de fabricação são sempre trocados.</li>
       </ul>
     ),
   },

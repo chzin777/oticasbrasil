@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { PaymentInfo, PaymentInstructions } from './PaymentInstructions';
-import { CustomerData, AddressData, OrderItem, PaymentMethod, PrescriptionData } from '../types';
+import { CustomerData, AddressData, OrderItem, PaymentMethod } from '../types';
 
 const methodLabel: Record<PaymentMethod, string> = { pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto' };
 
@@ -16,7 +16,6 @@ interface OrderSuccessModalProps {
   items: OrderItem[];
   paymentMethod: PaymentMethod;
   totalAmount: number;
-  prescription: PrescriptionData;
   pickup?: boolean;
   pickupLabel?: string | null;
 }
@@ -32,7 +31,6 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   items,
   paymentMethod,
   totalAmount,
-  prescription,
   pickup = false,
   pickupLabel = null,
 }) => {

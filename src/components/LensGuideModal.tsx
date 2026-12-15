@@ -18,7 +18,7 @@ export const LensGuideModal: React.FC<LensGuideModalProps> = ({ isOpen, onClose 
               Guia Técnico Óptico
             </span>
             <h2 className="text-xl md:text-2xl font-bold tracking-tight">
-              Medidas de Armação &amp; Leitura de Receita
+              Medidas de Armação
             </h2>
           </div>
           <button
@@ -35,7 +35,7 @@ export const LensGuideModal: React.FC<LensGuideModalProps> = ({ isOpen, onClose 
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-bold text-[#061748] flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[18px] text-[#4156b8]">straighten</span>
-              <span>1. Como funciona o Calibre da Armação?</span>
+              <span>Como funciona o Calibre da Armação?</span>
             </h3>
             <p className="leading-relaxed">
               O calibre representa o diâmetro horizontal de uma lente em milímetros (ex: 50mm no modelo <strong>Aura Titanium Round</strong>).
@@ -53,45 +53,6 @@ export const LensGuideModal: React.FC<LensGuideModalProps> = ({ isOpen, onClose 
                 <strong className="block text-sm text-[#061748]">G (53-56mm)</strong>
                 <span className="text-[11px]">Rostos largos ou formato oversized</span>
               </div>
-            </div>
-          </div>
-
-          {/* Section 2: Reading the prescription */}
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-bold text-[#061748] flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-[#4156b8]">description</span>
-              <span>2. Entendendo sua Receita Oftalmológica</span>
-            </h3>
-            <div className="bg-[#f2f4f6] p-4 rounded-xl border border-[#e0e3e5] flex flex-col gap-2">
-              <div className="flex gap-2">
-                <strong className="text-[#061748] w-24 flex-shrink-0">SPH (Esférico):</strong>
-                <span>Indica Miopia (sinal negativo &ndash;) ou Hipermetropia (sinal positivo +).</span>
-              </div>
-              <div className="flex gap-2">
-                <strong className="text-[#061748] w-24 flex-shrink-0">CYL (Cilíndrico):</strong>
-                <span>Indica Astigmatismo. Se preenchido, é obrigatório informar o Eixo correspondente.</span>
-              </div>
-              <div className="flex gap-2">
-                <strong className="text-[#061748] w-24 flex-shrink-0">Eixo (0° a 180°):</strong>
-                <span>Ângulo de posicionamento da correção do astigmatismo na lente.</span>
-              </div>
-              <div className="flex gap-2">
-                <strong className="text-[#061748] w-24 flex-shrink-0">DNP / DP:</strong>
-                <span>Distância Naso-Pupilar em milímetros para alinhamento do centro óptico da lente com a pupila.</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Safe Guarantee */}
-          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-start gap-3 text-emerald-900">
-            <span className="material-symbols-outlined text-[24px] text-emerald-600 flex-shrink-0">verified</span>
-            <div>
-              <strong className="block text-xs font-bold text-emerald-900">
-                Garantia de Adaptação Óptica de 60 Dias
-              </strong>
-              <p className="text-[11px] mt-0.5 leading-relaxed">
-                Se você sentir qualquer desconforto visual ou dificuldade de adaptação com suas lentes graduadas, refazemos as lentes gratuitamente ou realizamos a troca imediata em nosso laboratório central.
-              </p>
             </div>
           </div>
         </div>

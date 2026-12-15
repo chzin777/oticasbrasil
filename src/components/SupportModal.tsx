@@ -6,7 +6,7 @@ interface SupportModalProps {
 }
 
 export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) => {
-  const [msg, setMsg] = useState('Olá! Tenho uma dúvida sobre a conferência da minha receita médica para o modelo Aura Titanium.');
+  const [msg, setMsg] = useState('Olá! Tenho uma dúvida sobre a minha compra.');
 
   if (!isOpen) return null;
 

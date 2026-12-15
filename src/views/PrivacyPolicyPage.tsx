@@ -1,6 +1,6 @@
 import React from 'react';
 
-const UPDATED_AT = '7 de dezembro de 2026';
+const UPDATED_AT = '15 de dezembro de 2026';
 const CONTACT_EMAIL = 'suporte@oticasbrasil.com.br';
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
@@ -20,7 +20,6 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
         <li><strong>Cadastro:</strong> nome, e-mail, CPF, telefone e endereço de entrega.</li>
         <li><strong>Login com Google:</strong> nome, e-mail e identificador da sua conta Google. Não temos acesso à sua senha do Google.</li>
         <li><strong>Compras:</strong> itens do pedido, valores, forma de pagamento e endereço de entrega.</li>
-        <li><strong>Receita oftalmológica:</strong> quando você envia a receita para a confecção de lentes de grau.</li>
         <li><strong>Navegação:</strong> carrinho, lista de desejos e preferências salvos no seu navegador, além de dados técnicos de acesso (como endereço IP e tipo de dispositivo).</li>
       </ul>
     ),
@@ -31,7 +30,6 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <ul>
         <li>Criar e manter sua conta e permitir o acesso com e-mail ou Google.</li>
         <li>Processar pagamentos, emitir documentos fiscais e entregar seus pedidos.</li>
-        <li>Confeccionar lentes conforme a sua receita.</li>
         <li>Enviar e-mails sobre sua conta e seus pedidos (como códigos de verificação e atualizações de entrega).</li>
         <li>Prevenir fraudes e proteger a segurança da loja.</li>
         <li>Melhorar o site e, quando autorizado, enviar ofertas — você pode cancelar a qualquer momento.</li>

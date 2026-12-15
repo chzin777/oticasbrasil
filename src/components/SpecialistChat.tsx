@@ -12,7 +12,6 @@ const TOPICS = [
   { id: 'armacoes', label: 'Escolher Armação', icon: 'eyeglasses', message: 'Olá! Preciso de ajuda para escolher uma armação.' },
   { id: 'medidas', label: 'Guia de Medidas', icon: 'straighten', message: 'Olá! Gostaria de ajuda com o guia de medidas.' },
   { id: 'pagamento', label: 'Pagamento e Prazos', icon: 'credit_card', message: 'Olá! Tenho dúvidas sobre pagamento e prazos.' },
-  { id: 'receita', label: 'Enviar Receita', icon: 'description', message: 'Olá! Gostaria de enviar minha receita.' },
   { id: 'outros', label: 'Outro Assunto', icon: 'chat', message: 'Olá! Gostaria de falar com um especialista.' },
 ];
 

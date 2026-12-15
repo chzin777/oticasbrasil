@@ -15,8 +15,7 @@ import {
   AddressData,
   OrderItem,
   PaymentMethod,
-  DeliveryMethod,
-  PrescriptionData
+  DeliveryMethod
 } from '../types';
 
 const STEPS = [
@@ -50,8 +49,6 @@ interface CheckoutPageProps {
   onSelectDeliveryMethod: (method: DeliveryMethod) => void;
   pickupStoreId: string | null;
   onSelectPickupStore: (storeId: string | null) => void;
-  prescription: PrescriptionData;
-  onUpdatePrescription: (updated: Partial<PrescriptionData>) => void;
   paymentMethod: PaymentMethod;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   installments: number;
@@ -89,8 +86,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onSelectDeliveryMethod,
   pickupStoreId,
   onSelectPickupStore,
-  prescription,
-  onUpdatePrescription,
   paymentMethod,
   onSelectPaymentMethod,
   installments,

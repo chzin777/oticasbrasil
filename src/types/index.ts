@@ -4,21 +4,6 @@ export type DeliveryMethod = 'sedex' | 'boutique';
 
 export type AppPage = 'home' | 'product' | 'checkout' | 'frames' | 'sunglasses' | 'lenses' | 'wishlist' | 'allProducts' | 'about' | 'profile' | 'orders' | 'taxas' | 'privacy' | 'returnsPolicy' | 'compare' | 'raybanMeta' | 'quiz' | 'referral';
 
-export interface PrescriptionData {
-  file: File | null;
-  filePreviewUrl?: string;
-  fileName?: string;
-  sendViaWhatsApp: boolean;
-  manualEntered: boolean;
-  odSph: string;
-  odCyl: string;
-  odAxis: string;
-  oeSph: string;
-  oeCyl: string;
-  oeAxis: string;
-  dnp: string;
-}
-
 export interface CustomerData {
   name: string;
   cpf: string;

@@ -58,9 +58,6 @@ import { CompareBar } from './components/CompareContext';
 import { usePickupStores } from './components/StoreAvailability';
 import { PendingPaymentBanner } from './components/PendingPaymentBanner';
 
-import {
-  INITIAL_PRESCRIPTION,
-} from './data/mockData';
 import { CATALOG_PRODUCTS } from './lib/siteStore';
 import {
   CustomerData,
@@ -68,7 +65,6 @@ import {
   OrderItem,
   PaymentMethod,
   DeliveryMethod,
-  PrescriptionData,
   EyewearProduct,
   AppPage
 } from './types';
@@ -244,7 +240,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<AddressData>(EMPTY_ADDRESS);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('sedex');
   const [pickupStoreId, setPickupStoreId] = useState<string | null>(null);
-  const [prescription, setPrescription] = useState<PrescriptionData>(INITIAL_PRESCRIPTION);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [installments, setInstallments] = useState(1);
   const [protection, setProtection] = useState(false);
@@ -656,10 +651,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     setCustomer((prev) => ({ ...prev, ...updated }));
   };
 
-  const handleUpdatePrescription = (updated: Partial<PrescriptionData>) => {
-    setPrescription((prev) => ({ ...prev, ...updated }));
-  };
-
   const handleApplyCoupon = (code: string | null, discountAmount: number) => {
     setAppliedCoupon(code);
     setCouponDiscount(discountAmount);
@@ -749,18 +740,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
           policyDiscount,
           subtotal,
           totalAmount,
-          prescription: {
-            fileName: prescription.fileName || '',
-            sendViaWhatsApp: prescription.sendViaWhatsApp,
-            manualEntered: prescription.manualEntered,
-            odSph: prescription.odSph,
-            odCyl: prescription.odCyl,
-            odAxis: prescription.odAxis,
-            oeSph: prescription.oeSph,
-            oeCyl: prescription.oeCyl,
-            oeAxis: prescription.oeAxis,
-            dnp: prescription.dnp,
-          },
         }),
       });
       const orderResult = await readJsonResponse<{
@@ -1128,8 +1107,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
               onSelectDeliveryMethod={setDeliveryMethod}
               pickupStoreId={pickupStoreId}
               onSelectPickupStore={setPickupStoreId}
-              prescription={prescription}
-              onUpdatePrescription={handleUpdatePrescription}
               paymentMethod={paymentMethod}
               onSelectPaymentMethod={setPaymentMethod}
               installments={installments}
@@ -1210,7 +1187,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         items={items}
         paymentMethod={paymentMethod}
         totalAmount={totalAmount}
-        prescription={prescription}
         pickup={deliveryMethod === 'boutique'}
         pickupLabel={pickupStores?.find((store) => store.id === pickupStoreId)?.label ?? null}
       />
