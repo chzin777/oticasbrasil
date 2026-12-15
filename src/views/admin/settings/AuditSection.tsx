@@ -49,7 +49,7 @@ const ACTIONS: Record<string, { label: string; icon: string }> = {
   'discount_policy.delete': { label: 'Excluiu uma política de desconto', icon: 'percent' },
   'promotions.update': { label: 'Alterou as promoções (frete grátis, kits, ofertas relâmpago)', icon: 'local_offer' },
   'integration.backfill': { label: 'Enviou o histórico da loja para o CRM', icon: 'sync' },
-  'question.answered': { label: 'Respondeu uma pergunta de produto', icon: 'quick_reply' },
+  'question.answered': { label: 'Respondeu uma pergunta de produto', icon: 'quickreply' },
   'question.hidden': { label: 'Ocultou uma pergunta de produto', icon: 'visibility_off' },
   'question.pending': { label: 'Voltou uma pergunta para pendente', icon: 'help' },
   'review.approved': { label: 'Aprovou uma avaliação de produto', icon: 'thumb_up' },

@@ -15,6 +15,7 @@ import { loadSettings, maxInstallmentsFor, protectionCostFor } from './settings.
 import { evaluateReferralCoupon, grantReferralRewards, referralInvite, referralSummary } from './referrals.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
+import { externalizeInlineImages, resizedMedia } from './media.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
@@ -279,9 +280,21 @@ let seedProducts;
 // Sem cupons de exemplo: só valem os cupons cadastrados no painel ou enviados pelo CRM
 const seedCoupons = {};
 
+/* Os dados da loja passam de 5 MB por causa de fotos embutidas: aqui elas viram arquivos em /media e o resultado leve
+   fica guardado até o registro mudar no banco (xmin/ctid). Quem chama recebe sempre uma cópia própria.
+   O painel lê e salva os dados originais por /api/admin/state. */
+let storeStateCache = { version: null, json: 'null' };
 const loadStoreState = async () => {
-  const { rows } = await pool.query('SELECT data FROM store_state WHERE id = 1');
-  return rows[0]?.data ?? null;
+  const { rows: [current] } = await pool.query(`SELECT xmin::text || ctid::text AS version FROM store_state WHERE id = 1`);
+  if (!current) return null;
+  if (current.version !== storeStateCache.version) {
+    const { rows: [row] } = await pool.query(`SELECT xmin::text || ctid::text AS version, data FROM store_state WHERE id = 1`);
+    if (!row) return null;
+    const complete = await externalizeInlineImages(row.data, path.join(root, 'media'));
+    if (!complete) return row.data;
+    storeStateCache = { version: row.version, json: JSON.stringify(row.data ?? null) };
+  }
+  return JSON.parse(storeStateCache.json);
 };
 
 /* Nome interno e nome do VM7 são só do painel: saem de tudo o que vai para a loja ou fica salvo no pedido */
@@ -437,14 +450,15 @@ app.get('/api/health', async (_req, res, next) => {
   }
 });
 
-app.get('/api/store/state', async (_req, res, next) => {
+app.get('/api/store/state', async (req, res, next) => {
   try {
     const state = await loadStoreState();
     // Os códigos de cupom não vão para o navegador: são conferidos só pelo servidor
-    res.json({ state: state ? {
+    // As edições dos produtos também não: a vitrine já recebe os produtos prontos em /api/store/products
+    sendJsonCompressed(req, res, { state: state ? {
       ...state,
       coupons: null,
-      overrides: Object.fromEntries(Object.entries(state.overrides || {}).map(([id, product]) => [id, withoutInternalNames(product)])),
+      overrides: {},
       custom: (Array.isArray(state.custom) ? state.custom : []).map(withoutInternalNames),
     } : null });
   } catch (error) {
@@ -543,13 +557,13 @@ app.get('/api/store/products', async (req, res, next) => {
     const products = currentProducts(state);
     const [stats, stock] = await Promise.all([loadReviewStats().catch(() => new Map()), getCatalogStock().catch(() => null)]);
     if (req.query.scope === 'active') {
-      return res.json({ products: products.filter((product) => product.active === true).map((product) => withReviewStats(product, stats, stock)) });
+      return sendJsonCompressed(req, res, { products: products.filter((product) => product.active === true).map((product) => withReviewStats(product, stats, stock)) });
     }
 
     const [promotions, flashSold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
     const now = Date.now();
     // Preço da oferta relâmpago já aplicado (a sacola restaurada usa este preço)
-    res.json({ products: products.map((product) => withReviewStats(withFlashOffer(product, promotions.flashOffers, flashSold, now), stats, stock)) });
+    sendJsonCompressed(req, res, { products: products.map((product) => withReviewStats(withFlashOffer(product, promotions.flashOffers, flashSold, now), stats, stock)) });
   } catch (error) {
     next(error);
   }
@@ -2900,6 +2914,7 @@ const promotionsModule = registerPromotions(app, {
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
 // Fotos de produtos hospedadas no servidor (volume oticas_site_media); nomes nunca mudam, então cache longo
+app.use('/media', resizedMedia(path.join(root, 'media')));
 app.use('/media', express.static(path.join(root, 'media'), { maxAge: '365d', immutable: true, index: false, fallthrough: false }));
 // Tudo o que não é /api é atendido pelo Next.js (páginas, assets e arquivos de public/).
 app.all('*', (req, res) => handleNext(req, res));

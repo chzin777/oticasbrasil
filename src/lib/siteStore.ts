@@ -13,7 +13,7 @@ let catalogLoading = false;
 let catalogError = false;
 import type { AdminUser } from './adminApi';
 import { fetchProducts } from './integrationApi';
-import { emptyPageBuilderData, hasNativeSectionLayout, NATIVE_SECTIONS, nativeSectionTypes, type PageBuilderData } from './pageBuilder';
+import { emptyPageBuilderData, hasNativeSectionLayout, NATIVE_SECTIONS, nativeSectionTypes, type PageBuilderData } from './pageLayout';
 
 const STORAGE_KEY = 'oticas-admin-data-v2';
 

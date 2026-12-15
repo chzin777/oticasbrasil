@@ -1,0 +1,20 @@
+/* Formas do fundo deslizam de leve com a rolagem. Feito só em CSS (o navegador anima sozinho, sem script na rolagem);
+   onde não há suporte elas ficam paradas. */
+@keyframes section-shapes-drift {
+  from { translate: 0 calc(-1 * var(--drift)); }
+  to { translate: 0 var(--drift); }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.site-lite) .section-shapes {
+      view-timeline: --section-shapes block;
+    }
+
+    html:not(.site-lite) .section-shapes [data-shape] {
+      --drift: clamp(-6vh, 120px * var(--speed, 0), 6vh);
+      animation: section-shapes-drift linear both;
+      animation-timeline: --section-shapes;
+    }
+  }
+}

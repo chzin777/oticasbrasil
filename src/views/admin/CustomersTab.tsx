@@ -420,7 +420,7 @@ const CustomerDetailsModal: React.FC<{
                     {details.cart.items.map((item, index) => (
                       <div key={`${item.productId}-${index}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                         {item.image ? <img src={item.image} alt="" className="h-12 w-12 rounded-lg bg-[#f3f5f8] object-contain" /> : (
-                          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#f3f5f8] text-[#8992a4]"><span className="material-symbols-outlined">glasses</span></span>
+                          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#f3f5f8] text-[#8992a4]"><span className="material-symbols-outlined">eyeglasses</span></span>
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[#34415a]">{item.name}</p>

@@ -3,7 +3,7 @@ import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
 import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { EyewearProduct } from '../types';
-import { THEME_CONFIG, type HeroTheme } from './HeroCapa';
+import { THEME_CONFIG, type HeroTheme } from './themeConfig';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
 import { FramedProductImage } from './FramedProductImage';
 import { MobileRowSkeleton } from './ProductSkeleton';
@@ -113,7 +113,7 @@ const BrandsRow: React.FC = () => {
             className="group flex w-[72px] shrink-0 flex-col items-center gap-1.5 sm:w-[104px] sm:gap-2 cursor-pointer"
           >
             <span className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#e0e3e5] bg-white shadow-sm transition-all duration-300 ease-out active:scale-95 group-hover:-translate-y-1 group-hover:border-[#4156b8] group-hover:shadow-[0_10px_20px_-8px_rgba(6,23,72,0.45)] sm:h-20 sm:w-20">
-              <FramedProductImage src={image} alt="" ratio={1} className="transition-transform duration-300 group-hover:scale-110" />
+              <FramedProductImage src={image} alt="" ratio={1} width={400} className="transition-transform duration-300 group-hover:scale-110" />
             </span>
             <span className="line-clamp-2 text-center text-[11px] font-semibold leading-tight text-[#45464f] transition-colors group-hover:text-[#061748] sm:text-sm">{titleCase(brand)}</span>
           </button>

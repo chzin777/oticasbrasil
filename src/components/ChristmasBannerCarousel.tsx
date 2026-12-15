@@ -215,6 +215,16 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
     },
   ];
 
+  // Só baixa a foto do banner atual e dos vizinhos (os outros entram conforme o carrossel anda)
+  const seenRef = useRef(new Set<number>());
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNearby(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const seen = seenRef.current;
+  (nearby ? [active - 1, active, active + 1] : [active]).forEach((index) => seen.add((index + slides.length) % slides.length));
+
   const goTo = useCallback((index: number) => {
     const row = rowRef.current;
     if (!row) return;
@@ -272,7 +282,7 @@ export const ChristmasBannerCarousel: React.FC<{ maxDiscount: number }> = ({ max
               <>
                 <span
                   className="absolute inset-y-0 right-0 w-full sm:w-[62%]"
-                  style={{ backgroundImage: `url("${slide.photo}")`, backgroundSize: 'cover', backgroundPosition: slide.photoPosition ?? '70% center' }}
+                  style={{ backgroundImage: seen.has(index % slides.length) ? `url("${slide.photo}")` : undefined, backgroundSize: 'cover', backgroundPosition: slide.photoPosition ?? '70% center' }}
                   aria-hidden="true"
                 />
                 <span

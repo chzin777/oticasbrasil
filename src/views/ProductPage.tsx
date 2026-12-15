@@ -12,7 +12,10 @@ import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { ShareButton } from '../components/ShareButton';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, colorOptionsOf, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
-import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
+import { getNativeSectionLayout } from '../lib/pageLayout';
+import { PageBuilderBlocks } from '../components/PageBuilderBlocks';
+import { photo, photoSet } from '../lib/photo';
+import { useIsWide } from '../lib/useMedia';
 import { productPath } from '../lib/productUrl';
 import { ProductReviewsSection, ReviewStars, useProductReviews } from '../components/ProductReviews';
 import { StockAlertForm } from '../components/StockAlertForm';
@@ -148,6 +151,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     setTimeout(() => { isScrollingProgrammatically.current = false; }, 600);
   };
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const isWide = useIsWide();
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
   const colorOptions = useMemo(() => colorOptionsOf(product), [product]);
   const [selectedColor, setSelectedColor] = useState(colorOptions[0] || { name: product.colorName, hex: product.colorHex });
@@ -347,7 +351,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               >
                 {images.map((imgUrl, idx) => (
                   <div key={idx} className="w-full shrink-0 snap-center aspect-square flex items-center justify-center p-2">
-                    <img src={imgUrl} alt={`${product.name} - foto ${idx + 1}`} className="w-full h-full object-contain" loading={idx === 0 ? 'eager' : 'lazy'} />
+                    <img src={photo(imgUrl, 800)} srcSet={photoSet(imgUrl)} sizes="100vw" alt={`${product.name} - foto ${idx + 1}`} className="w-full h-full object-contain" loading={idx === 0 && !isWide ? 'eager' : 'lazy'} decoding="async" />
                   </div>
                 ))}
               </div>
@@ -419,7 +423,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                     onMouseLeave={() => setZoomOrigin(null)}
                   >
                     <img
-                      src={images[selectedImageIndex]}
+                      loading={isWide ? 'eager' : 'lazy'}
+                      src={photo(images[selectedImageIndex], 1400)}
                       alt={product.name}
                       className="h-full w-full object-contain transition-transform duration-150 ease-out"
                       style={zoomOrigin
@@ -466,7 +471,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                       : 'border-[#eceef0] hover:border-[#c6c5d0]'
                   }`}
                 >
-                  <img src={imgUrl} alt={`Ângulo ${idx + 1}`} className="w-full h-full object-contain" />
+                  <img src={photo(imgUrl, 400)} alt={`Ângulo ${idx + 1}`} className="w-full h-full object-contain" loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>
@@ -956,7 +961,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
         </div>
       </div>
 
-      <PageBuilderRender data={pageEditor.puck.product} />
+      <PageBuilderBlocks data={pageEditor.puck.product} />
 
       {/* Mobile sticky buy bar */}
       <div

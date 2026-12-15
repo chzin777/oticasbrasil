@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FreeShippingBar, useCartPromotions } from './CartPromotions';
 import { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
+import { photo } from '../lib/photo';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -112,7 +113,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 className="flex items-center gap-3 p-3 bg-[#f2f4f6] rounded-2xl border border-[#e0e3e5]"
               >
                 <img
-                  src={item.image}
+                  src={photo(item.image, 160)}
                   alt={item.name}
                   className="w-16 h-16 object-contain bg-white rounded-xl p-1 shadow-xs border border-[#c6c5d0]/30"
                 />
@@ -171,7 +172,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
                   >
                     <img
-                      src={suggestion.image}
+                      src={photo(suggestion.image, 160)}
+                      loading="lazy"
                       alt={suggestion.name}
                       className="w-12 h-12 shrink-0 object-contain bg-white rounded-lg p-0.5 border border-[#c6c5d0]/30"
                     />

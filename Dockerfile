@@ -32,6 +32,7 @@ COPY --from=build /app/server/promotions.js ./server/promotions.js
 COPY --from=build /app/server/referrals.js ./server/referrals.js
 COPY --from=build /app/server/guests.js ./server/guests.js
 COPY --from=build /app/server/correios.js ./server/correios.js
+COPY --from=build /app/server/media.js ./server/media.js
 COPY --from=build /app/server/productUrl.js ./server/productUrl.js
 EXPOSE 3000
 CMD ["node", "server/index.js"]

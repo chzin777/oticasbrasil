@@ -4,6 +4,7 @@ import { productPath } from '../lib/productUrl';
 import { EyewearProduct } from '../types';
 import { CompactProductCard, ProductCard } from './ProductCard';
 import { Countdown } from './ProductPromotions';
+import { useIsWide } from '../lib/useMedia';
 
 /* Fileira que se arrasta para o lado: 1 card e meio na tela (o pedaço do segundo mostra que dá para arrastar);
    no computador usa o mesmo card (e tamanho) das outras vitrines da home, com troca de foto ao passar o mouse;
@@ -13,6 +14,7 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
 }) => {
   const openProduct = (item: EyewearProduct) => navigate(productPath(item));
   const navigate = useNavigate();
+  const isWide = useIsWide();
   const [visibleCount, setVisibleCount] = useState(10);
   const rowRef = useRef<HTMLDivElement>(null);
   // Computador: setas para passar a fileira (no celular é só arrastar)
@@ -70,12 +72,15 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
       >
         {products.slice(0, visibleCount).map((product) => (
           <div key={product.id} className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start">
-            <div className="flex w-full sm:hidden">
-              <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} />
-            </div>
-            <div className="hidden w-full sm:block">
-              <ProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} onGoToCheckoutWithProduct={onGoToCheckoutWithProduct ?? openProduct} className="h-full" />
-            </div>
+            {isWide ? (
+              <div className="w-full">
+                <ProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} onGoToCheckoutWithProduct={onGoToCheckoutWithProduct ?? openProduct} className="h-full" />
+              </div>
+            ) : (
+              <div className="flex w-full">
+                <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} />
+              </div>
+            )}
           </div>
         ))}
         {morePath && visibleCount >= products.length && (

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { usePathname } from 'next/navigation';
 import { useNavigate } from '../lib/navigation';
 import { CATALOG_PRODUCTS, useSiteData } from '../lib/siteStore';
+import { photo } from '../lib/photo';
 import { useToast } from './ToastContext';
 
 const STORAGE_KEY = 'oticas-compare';
@@ -124,7 +125,7 @@ export const CompareBar: React.FC = () => {
             title={`Remover ${product.name}`}
             className="relative w-10 h-10 rounded-full border-2 border-white bg-[#eceef0] overflow-hidden cursor-pointer group/item"
           >
-            <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+            <img src={photo(product.image, 160)} alt={product.name} className="w-full h-full object-cover" />
             <span className="absolute inset-0 bg-black/50 text-white hidden group-hover/item:flex items-center justify-center">
               <span className="material-symbols-outlined text-[16px]">close</span>
             </span>

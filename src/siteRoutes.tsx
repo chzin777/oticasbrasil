@@ -45,6 +45,20 @@ export function SeoContent({ children }: { children: ReactNode }) {
 // A loja usa localStorage, canvas e animações no carregamento: renderiza só no navegador.
 const LazyAppRoot = dynamic(() => import('./AppRoot'), { ssr: false });
 
+if (typeof window !== 'undefined') {
+  // Aparelho fraco ou economia de dados: enfeites parados (regras .site-lite em index.css)
+  const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if ((device.deviceMemory ?? 8) <= 2 || (device.hardwareConcurrency || 8) <= 2 || device.connection?.saveData) {
+    document.documentElement.classList.add('site-lite');
+  }
+  // Baixa o código da página de entrada junto com o da loja, em vez de um depois do outro
+  const { pathname } = window.location;
+  if (!pathname.startsWith('/admin') && !pathname.startsWith('/comprovante')) void import('./AppRoot').catch(() => {});
+  if (pathname === '/') void import('./views/HomePage').catch(() => {});
+  else if (pathname.startsWith('/produto/')) void import('./views/ProductPage').catch(() => {});
+  else if (['/todos-os-produtos', '/armacoes'].includes(pathname)) void import('./views/FramesPage').catch(() => {});
+}
+
 /* No servidor (e até o navegador montar) só o conteúdo da rota vai para o HTML: dados estruturados e SeoContent,
    que os buscadores leem sem rodar a loja. Depois a loja assume com o mesmo conteúdo da rota. */
 export function ClientApp({ children }: { children: ReactNode }) {

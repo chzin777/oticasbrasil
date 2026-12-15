@@ -15,3 +15,6 @@ AGENTS.md
 
 # Estado do deploy blue/green no servidor (cor ativa, releases)
 /runtime/
+
+# Fotos de produtos geradas localmente (em produção ficam no volume)
+/media/

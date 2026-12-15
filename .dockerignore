@@ -6,3 +6,4 @@ dist
 !.env.example
 server/catalog-seed.json
 .next
+media

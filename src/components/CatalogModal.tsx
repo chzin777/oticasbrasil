@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
+import { photo } from '../lib/photo';
 import { EyewearProduct, OrderItem } from '../types';
 
 interface CatalogModalProps {
@@ -107,7 +108,8 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                 >
                   <div className="relative w-full h-44 bg-white rounded-xl p-2 flex items-center justify-center overflow-hidden mb-3 border border-[#c6c5d0]/30">
                     <img
-                      src={prod.image}
+                      src={photo(prod.image, 400)}
+                      loading="lazy"
                       alt={prod.name}
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     />
@@ -144,7 +146,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
               <div className="md:w-1/2 flex flex-col gap-3">
                 <div className="w-full h-64 bg-white rounded-2xl p-4 flex items-center justify-center border border-[#c6c5d0]/30 shadow-xs">
                   <img
-                    src={selectedProduct.image}
+                    src={photo(selectedProduct.image, 800)}
                     alt={selectedProduct.name}
                     className="w-full h-full object-contain"
                   />

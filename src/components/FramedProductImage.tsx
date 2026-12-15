@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { photo, type PhotoWidth } from '../lib/photo';
 
 /* Enquadramento da foto do óculos: onde ele está na foto (0 a 1), a proporção da foto e o quanto clarear o fundo até ficar branco */
 interface PhotoFrame {
@@ -108,7 +109,9 @@ export const FramedProductImage: React.FC<{
   ratio?: number;
   className?: string;
   decorative?: boolean;
-}> = ({ src, alt, ratio = 4 / 3, className = '', decorative = false }) => {
+  /** Largura da versão baixada (lib/photo) */
+  width?: PhotoWidth;
+}> = ({ src, alt, ratio = 4 / 3, className = '', decorative = false, width = 800 }) => {
   const ref = useRef<HTMLImageElement>(null);
   const [result, setResult] = useState<{ src: string; fit: PhotoFit } | null>(null);
   const fit = result?.src === src ? result.fit : measured.get(src) ?? 'contain';
@@ -134,7 +137,7 @@ export const FramedProductImage: React.FC<{
   return (
     <img
       ref={ref}
-      src={src}
+      src={photo(src, width)}
       alt={alt}
       aria-hidden={decorative || undefined}
       loading="lazy"

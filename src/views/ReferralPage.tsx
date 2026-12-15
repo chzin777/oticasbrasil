@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings, DEFAULT_SETTINGS } from '../lib/storeSettings';
 import { useToast } from '../components/ToastContext';
+import { REFERRAL_PARAM } from '../lib/referral';
 
 /* Indique e ganhe (/indique-e-ganhe): explica o programa e, para quem entrou, mostra o link de indicação,
    os amigos que já compraram e os cupons de crédito ganhos */
@@ -25,9 +26,6 @@ interface ReferralSummary {
   friendsPending: number;
   rewards: ReferralReward[];
 }
-
-export const REFERRAL_CODE_KEY = 'oticas-referral-code';
-export const REFERRAL_PARAM = 'indicacao';
 
 const brl = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const dateBR = (value: string | null) => (value ? new Date(value).toLocaleDateString('pt-BR') : '');

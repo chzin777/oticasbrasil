@@ -6,6 +6,8 @@ import { useSalesBadge } from '../lib/salesStats';
 import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
+import { photo } from '../lib/photo';
+import { useIsWide } from '../lib/useMedia';
 
 /* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só com 2 cores ou mais).
    Mouse sobre a bolinha mostra a foto daquela cor no card (onPreview). */
@@ -21,7 +23,7 @@ export const VariantSwatches: React.FC<{ product: EyewearProduct; className?: st
                   className="h-4 w-4 rounded-full border-2 border-white ring-1 ring-[#d5d9e2] transition-transform hover:z-10 hover:scale-125"
                   style={swatch.hex
                     ? { backgroundColor: swatch.hex }
-                    : { backgroundImage: `url("${swatch.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                    : { backgroundImage: `url("${photo(swatch.image, 160)}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
                 />
               ))}
             </div>
@@ -46,6 +48,7 @@ export const ProductCard: React.FC<{
   showListActions?: boolean;
 }> = ({ product, pixDiscountPercent, onSelectProduct, onGoToCheckoutWithProduct, className = '', showListActions = false }) => {
   const cardPlan = useCardInstallmentPlan();
+  const isWide = useIsWide();
   const original = product.originalPrice && product.originalPrice > product.price ? product.originalPrice : product.price;
   const pixPrice = product.price * (1 - pixDiscountPercent / 100);
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
@@ -53,12 +56,9 @@ export const ProductCard: React.FC<{
   const parts = { product, original, pixPrice, pixDiscountPercent, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct };
   if (showListActions) {
     // Listagens: no celular a linha horizontal (estilo Mercado Livre); do tablet para cima, o card normal
-    return (
-      <>
-        <MobileListRow {...parts} />
-        <GridCard {...parts} showListActions={showListActions} className={`hidden sm:flex ${className}`} />
-      </>
-    );
+    return isWide
+      ? <GridCard {...parts} showListActions={showListActions} className={`offscreen-card flex ${className}`} />
+      : <MobileListRow {...parts} />;
   }
   return <GridCard {...parts} showListActions={showListActions} className={`flex ${className}`} />;
 };
@@ -148,7 +148,7 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
   const { product, onSelectProduct } = parts;
   const colors = product.variantSwatches?.length ?? 0;
   return (
-    <div className="group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
+    <div className="offscreen-card group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
       <div className="relative w-[52%] shrink-0 self-start">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
           <ProductCardImage product={product} className="" ratio={1} />

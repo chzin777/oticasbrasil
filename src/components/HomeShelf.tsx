@@ -3,6 +3,7 @@ import { EyewearProduct } from '../types';
 import type { HomeProductList } from '../lib/siteStore';
 import { ProductCard } from './ProductCard';
 import { MobileProductRow } from './MobileProductRow';
+import { useIsWide } from '../lib/useMedia';
 
 interface HomeShelfProps {
   list: HomeProductList;
@@ -29,6 +30,8 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(8);
+  const isWide = useIsWide();
 
   useEffect(() => {
     const track = trackRef.current;
@@ -38,7 +41,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
     const observer = new ResizeObserver(measure);
     observer.observe(track);
     return () => observer.disconnect();
-  }, [products.length]);
+  }, [products.length, isWide]);
 
   const scroll = (direction: 'left' | 'right') => {
     const track = trackRef.current;
@@ -53,14 +56,19 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   const rows = Math.min(3, Math.max(1, list.rows ?? 1));
   const morePath = MORE_PATHS[list.source] ?? '/todos-os-produtos';
 
+  /* Celular: fileira de cards compactos que se arrasta para o lado (igual às Ofertas do dia do topo) */
+  if (!isWide) {
+    return (
+      <div className="offscreen-shelf relative z-10 w-full">
+        <MobileProductRow title={list.title} subtitle={list.subtitle} products={products} morePath={morePath} pixDiscountPercent={pixDiscountPercent} className="" />
+      </div>
+    );
+  }
+
   return (
     <>
-    {/* Celular: fileira de cards compactos que se arrasta para o lado (igual às Ofertas do dia do topo) */}
-    <div className="relative z-10 w-full sm:hidden">
-      <MobileProductRow title={list.title} subtitle={list.subtitle} products={products} morePath={morePath} pixDiscountPercent={pixDiscountPercent} className="" />
-    </div>
     {/* w-full: dentro da coluna flex da home, sem largura explícita a vitrine encolhia e os cards (em %) ficavam finos */}
-    <div className={`relative z-10 hidden w-full max-w-[1440px] mx-auto sm:block ${flush ? '' : 'px-4 sm:px-8 md:px-12'}`}>
+    <div className={`offscreen-shelf relative z-10 w-full max-w-[1440px] mx-auto ${flush ? '' : 'px-4 sm:px-8 md:px-12'}`}>
       <div className={isRow ? 'mb-4 flex flex-wrap items-center justify-between gap-3' : 'mb-8 flex flex-col items-center text-center gap-2'}>
         {isRow ? (
           <div className="min-w-0">
@@ -113,9 +121,16 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
       ) : (
       <div
         ref={trackRef}
+        // Monta mais 8 cards quando chega perto do fim (a fileira pode ter a loja inteira)
+        onScroll={(event) => {
+          const track = event.currentTarget;
+          if (visibleCount < products.length && track.scrollLeft + track.clientWidth > track.scrollWidth - track.clientWidth) {
+            setVisibleCount((count) => Math.min(products.length, count + 8));
+          }
+        }}
         className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
       >
-        {products.map((product) => (
+        {products.slice(0, visibleCount).map((product) => (
           <ProductCard
             key={product.id}
             product={product}

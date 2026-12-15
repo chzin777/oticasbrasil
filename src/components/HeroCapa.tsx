@@ -8,7 +8,8 @@ import HeroBackground from './HeroBackground';
 import CountUp from './CountUp';
 import BFConfetti from './BFConfetti';
 import FoldText from './FoldText';
-import { ChristmasHeroDecorations } from './ChristmasTheme';
+import { ChristmasHeroDecorations } from './ChristmasHeroDecorations';
+import { THEME_CONFIG, type HeroTheme } from './themeConfig';
 import { SITE_CONFIG, useSiteData } from '../lib/siteStore';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -31,39 +32,12 @@ const prefersReduced = () =>
    - Layout centralizado com confete, contagem animada
    ============================================================ */
 
-export type HeroTheme = 'default' | 'blackfriday';
-
 interface HeroCapaProps {
   onSelectProduct?: (product: EyewearProduct) => void;
   onOpenCatalog?: (category: 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau') => void;
   theme?: HeroTheme;
   christmasEnabled?: boolean;
 }
-
-export const THEME_CONFIG = {
-  default: {
-    brandBadge: 'RAY-BAN META',
-    headlineCom: 'COM',
-    headlinePercent: '5%',
-    headlineOff: 'OFF',
-    subtitle: 'O óculos inteligente que une tecnologia, estilo e exclusividade agora com preço especial na Óticas Brasil.',
-    primaryCta: 'Quero o meu',
-    secondaryCta: 'Explorar catálogo',
-    trustRating: '4.9',
-    trustCustomers: '+2.400 clientes satisfeitos',
-  },
-  blackfriday: {
-    brandBadge: 'BLACK FRIDAY',
-    headlineCom: 'PRODUTOS COM ATÉ',
-    headlinePercent: '50%',
-    headlineOff: 'OFF',
-    subtitle: 'As melhores marcas com descontos imperdíveis. Aproveite as ofertas mais agressivas do ano na Óticas Brasil.',
-    primaryCta: 'Ver Ofertas',
-    secondaryCta: 'Explorar tudo',
-    trustRating: '4.9',
-    trustCustomers: '+2.400 clientes satisfeitos',
-  },
-};
 
 export default function HeroCapa({ onSelectProduct, onOpenCatalog, theme = 'default', christmasEnabled = false }: HeroCapaProps) {
   const navigate = useNavigate();

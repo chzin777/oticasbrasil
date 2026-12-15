@@ -1,9 +1,5 @@
-import { useRef } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(ScrollTrigger);
+import { useLayoutEffect, useRef } from 'react';
+import './SectionShapes.css';
 
 interface SectionShapesProps {
   /** Qual conjunto de formas renderizar — varia por seção para evitar repetição */
@@ -16,7 +12,7 @@ interface SectionShapesProps {
 /* ============================================================
    SECTION SHAPES — Formas geométricas sutis baseadas no manual
    da marca Óticas Brasil (pág 15-17). Espalhadas como elementos
-   decorativos de fundo com parallax via GSAP ScrollTrigger.
+   decorativos de fundo, com parallax leve feito em CSS.
 
    Paleta: Verde-limão #C4D600, Azul-marinho #061748,
            Azul-médio #002cdb, Bege #d4dfa0
@@ -25,31 +21,12 @@ interface SectionShapesProps {
 const SectionShapes = ({ variant, bg = 'white', className = '' }: SectionShapesProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useGSAP(() => {
-    if (!containerRef.current) return;
-
-    const shapes = containerRef.current.querySelectorAll('[data-shape]');
-    if (!shapes.length) return;
-
-    shapes.forEach((shape) => {
-      const speed = parseFloat(shape.getAttribute('data-speed') || '0.3');
-      const distance = Math.sign(speed) * Math.min(120 * Math.abs(speed), window.innerHeight * 0.06);
-      gsap.fromTo(
-        shape,
-        { y: -distance },
-        {
-          y: distance,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: 0.8,
-          },
-        },
-      );
+  /* A velocidade de cada forma vai para o CSS, que faz o movimento (SectionShapes.css) */
+  useLayoutEffect(() => {
+    containerRef.current?.querySelectorAll<SVGElement>('[data-shape]').forEach((shape) => {
+      shape.style.setProperty('--speed', shape.dataset.speed || '0.3');
     });
-  }, { scope: containerRef });
+  }, [variant]);
 
   const isNavy = bg === 'navy';
 
@@ -61,7 +38,7 @@ const SectionShapes = ({ variant, bg = 'white', className = '' }: SectionShapesP
   return (
     <div
       ref={containerRef}
-      className={`absolute inset-0 pointer-events-none ${className}`}
+      className={`section-shapes absolute inset-0 pointer-events-none ${className}`}
       aria-hidden="true"
     >
       <svg

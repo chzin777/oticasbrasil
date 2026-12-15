@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { AVAILABLE_COUPONS, Coupon } from '../../data/mockData';
-import { THEME_CONFIG } from '../../components/HeroCapa';
+import { THEME_CONFIG } from '../../components/themeConfig';
 import {
   CustomBanner,
   deleteCoupon,

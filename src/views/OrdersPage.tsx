@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings } from '../lib/storeSettings';
 import { orderHeaders } from '../lib/guestOrders';
+import { photo } from '../lib/photo';
 import { ReviewStars } from '../components/ProductReviews';
 import {
   CancelOrder,
@@ -97,7 +98,7 @@ const buyAgain = (order: CustomerOrder) => window.dispatchEvent(new CustomEvent(
 const ItemThumb: React.FC<{ src?: string; size?: string }> = ({ src, size = 'w-16 h-16' }) => (
   <div className={`${size} shrink-0 rounded-xl border border-[#eceef0] bg-[#f7f9fb] flex items-center justify-center overflow-hidden`}>
     {src
-      ? <img src={src} alt="" className="max-w-full max-h-full object-contain p-1" />
+      ? <img src={photo(src, 160)} alt="" loading="lazy" className="max-w-full max-h-full object-contain p-1" />
       : <span className="material-symbols-outlined text-[24px] text-[#c6c5d0]">eyeglasses</span>}
   </div>
 );

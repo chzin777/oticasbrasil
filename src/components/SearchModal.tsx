@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
+import { photo } from '../lib/photo';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
 
@@ -180,7 +181,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                 className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#f2f4f6] transition-colors cursor-pointer border border-transparent hover:border-[#e0e3e5]"
               >
                 <img
-                  src={prod.image}
+                  src={photo(prod.image, 160)}
+                  loading="lazy"
                   alt={prod.name}
                   className="w-12 h-12 object-contain bg-[#f2f4f6] rounded-lg p-1 border border-[#c6c5d0]/30"
                 />

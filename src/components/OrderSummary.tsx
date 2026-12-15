@@ -6,7 +6,8 @@ import { OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
 import { PENDING_COUPON_KEY } from './ChristmasTheme';
-import { REFERRAL_CODE_KEY } from '../views/ReferralPage';
+import { REFERRAL_CODE_KEY } from '../lib/referral';
+import { photo } from '../lib/photo';
 
 const formatBRL = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`;
 
@@ -134,7 +135,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               {/* Product Thumbnail */}
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-lg flex-shrink-0 p-1 flex items-center justify-center shadow-sm border border-[#c6c5d0]/30 overflow-hidden">
                 <img
-                  src={item.image}
+                  src={photo(item.image, 160)}
                   alt={item.name}
                   className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                 />

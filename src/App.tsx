@@ -11,38 +11,44 @@ import { useCartPromotions } from './components/CartPromotions';
 import { EMPTY_SHIPPING, type ShippingState } from './components/ShippingOptions';
 import { useParams, usePathname } from 'next/navigation';
 import { useNavigate } from './lib/navigation';
-import { QuizPage } from './views/QuizPage';
 import { SiteRoutesContext } from './siteRoutes';
 import { Header } from './components/Header';
-import { HomePage } from './views/HomePage';
-import { ProductPage } from './views/ProductPage';
-import { FramesPage } from './views/FramesPage';
-import { CheckoutPage } from './views/CheckoutPage';
-import { NotFoundPage } from './views/NotFoundPage';
-import { TaxasAsaasPage } from './views/TaxasAsaasPage';
-import { PrivacyPolicyPage } from './views/PrivacyPolicyPage';
-import { ReturnsPolicyPage } from './views/ReturnsPolicyPage';
-import { ReferralPage, REFERRAL_CODE_KEY, REFERRAL_PARAM } from './views/ReferralPage';
-import { RayBanMetaPage } from './views/RayBanMetaPage';
-import { SunglassesPage } from './views/SunglassesPage';
-import { LensesPage } from './views/LensesPage';
-import { WishlistPage } from './views/WishlistPage';
-import { ProfilePage } from './views/ProfilePage';
-import { OrdersPage } from './views/OrdersPage';
-import { GuestOrderPage } from './views/GuestOrderPage';
+import {
+  AboutPage,
+  CatalogModal,
+  CepModal,
+  CheckoutPage,
+  ComparePage,
+  FramesPage,
+  GuestOrderPage,
+  HomePage,
+  LensesPage,
+  LensGuideModal,
+  LoginPage,
+  NotFoundPage,
+  OrdersPage,
+  preloadViews,
+  PrivacyPolicyPage,
+  ProductPage,
+  ProfilePage,
+  QuizPage,
+  RayBanMetaPage,
+  ReferralPage,
+  ReturnsPolicyPage,
+  SearchModal,
+  SpecialistChat,
+  StoresModal,
+  SunglassesPage,
+  SupportModal,
+  TaxasAsaasPage,
+  WishlistPage,
+} from './views/lazyViews';
+import { REFERRAL_CODE_KEY, REFERRAL_PARAM } from './lib/referral';
 import { GuestOrderLookup } from './components/GuestOrderLookup';
 import { clearGuestOrders, orderPath, saveGuestOrder } from './lib/guestOrders';
-import { AboutPage } from './views/AboutPage';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
-import { CatalogModal } from './components/CatalogModal';
-import { StoresModal } from './components/StoresModal';
-import { SearchModal } from './components/SearchModal';
-import { LensGuideModal } from './components/LensGuideModal';
-import { CepModal } from './components/CepModal';
-import { SupportModal } from './components/SupportModal';
 import { CartDrawer } from './components/CartDrawer';
 import { ADD_TO_BAG_EVENT } from './components/ProductCard';
-import { SpecialistChat } from './components/SpecialistChat';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from './lib/storeSettings';
 import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
 import type { PaymentInfo } from './components/PaymentInstructions';
@@ -55,8 +61,6 @@ import { MaintenancePage } from './components/MaintenancePage';
 import { ChristmasCardLights, ChristmasOrnaments } from './components/ChristmasTheme';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
-import { LoginPage } from './views/LoginPage';
-import { ComparePage } from './views/ComparePage';
 import { CompareBar } from './components/CompareContext';
 import { usePickupStores } from './components/StoreAvailability';
 import { PendingPaymentBanner } from './components/PendingPaymentBanner';
@@ -196,6 +200,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = { pathname: usePathname() };
   const toast = useToast();
+  useEffect(preloadViews, []);
 
   // Indique e ganhe: quem chega pelo link (?indicacao=CODIGO) guarda o código; ele entra sozinho como cupom na sacola
   useEffect(() => {

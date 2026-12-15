@@ -4,13 +4,14 @@ import { useCatalogProducts } from '../lib/siteStore';
 import { MobileRowSkeleton } from '../components/ProductSkeleton';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
-import { type HeroTheme } from '../components/HeroCapa';
+import { type HeroTheme } from '../components/themeConfig';
 import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { HomeShelf } from '../components/HomeShelf';
 import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
-import { getNativeSectionLayout, PageBuilderRender } from '../lib/pageBuilder';
+import { getNativeSectionLayout } from '../lib/pageLayout';
+import { PageBuilderBlocks } from '../components/PageBuilderBlocks';
 import { useStoreSettings } from '../lib/storeSettings';
 import { useNavigate } from '../lib/navigation';
 import '../components/HeroCapa.css';
@@ -290,7 +291,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             ].map((item) => (
               <div
                 key={item.title}
-                className="bg-white/10 rounded-2xl p-6 sm:p-8 border border-white/20 hover:bg-white hover:border-white/40 hover:-translate-y-2 hover:scale-[1.03] transition-all duration-300 flex flex-col items-center text-center group cursor-default backdrop-blur-sm"
+                className="bg-white/10 rounded-2xl p-6 sm:p-8 border border-white/20 hover:bg-white hover:border-white/40 hover:-translate-y-2 hover:scale-[1.03] transition-all duration-300 flex flex-col items-center text-center group cursor-default"
               >
                 <div className="w-14 h-14 rounded-full bg-[#C4D600] text-[#061748] flex items-center justify-center mb-5 group-hover:bg-[#061748] group-hover:text-[#C4D600] transition-colors duration-300">
                   <span className="material-symbols-outlined text-[28px]">{item.icon}</span>
@@ -342,11 +343,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     </section>
 
       {/* 5. NEWSLETTER SECTION */}
-      <section style={{ order: sectionOrder('newsletter') }} hidden={sectionHidden('newsletter')} className="w-full bg-[#061748] py-16 sm:py-20 relative overflow-hidden">
+      <section style={{ order: sectionOrder('newsletter') }} hidden={sectionHidden('newsletter')} className="w-full bg-[#061748] py-16 sm:py-20 relative overflow-clip">
         <SectionShapes variant="mixed" bg="navy" />
         {/* Decorative background element */}
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-[#C4D600]/10 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-[#4156b8]/10 rounded-full blur-[80px] pointer-events-none" />
+        {/* Brilho em degradê: mesmo efeito do desfoque, sem o custo dele */}
+        <div className="absolute -top-[120px] -right-[120px] w-[640px] h-[640px] pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(196,214,0,0.09), rgba(196,214,0,0.05) 45%, transparent)' }} />
+        <div className="absolute -bottom-[100px] -left-[100px] w-[500px] h-[500px] pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(65,86,184,0.09), rgba(65,86,184,0.05) 45%, transparent)' }} />
 
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10">
           <div className="max-w-2xl mx-auto text-center flex flex-col items-center gap-6">
@@ -364,7 +366,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="email"
                 required
                 placeholder="Seu melhor e-mail"
-                className="w-full bg-white/10 border border-white/20 rounded-full px-6 py-3.5 text-white placeholder:text-white/50 text-sm focus:outline-none focus:border-[#C4D600] focus:bg-white/15 transition-all backdrop-blur-sm"
+                className="w-full bg-white/10 border border-white/20 rounded-full px-6 py-3.5 text-white placeholder:text-white/50 text-sm focus:outline-none focus:border-[#C4D600] focus:bg-white/15 transition-all"
               />
               <button
                 type="submit"
@@ -381,7 +383,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      <PageBuilderRender data={pageEditor.puck.home} interleave />
+      <PageBuilderBlocks data={pageEditor.puck.home} interleave />
 
     </div>
   );

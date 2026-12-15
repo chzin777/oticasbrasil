@@ -1,6 +1,8 @@
 import React from 'react';
 import type { EyewearProduct } from '../types';
 import { FramedProductImage } from './FramedProductImage';
+import { photo } from '../lib/photo';
+import { useCanHover } from '../lib/useMedia';
 
 /* Foto do card, padronizada (óculos inteiro, centralizado e do mesmo tamanho em todos os cards). Ao passar o mouse troca
    para a foto do produto no rosto (hoverImage), como no site antigo. O pai precisa ser `relative` e `overflow-hidden`, ter a
@@ -11,7 +13,9 @@ export const ProductCardImage: React.FC<{ product: EyewearProduct; className?: s
   preview = null,
   ratio = 4 / 3,
 }) => {
-  const hover = product.hoverImage && product.hoverImage !== product.image ? product.hoverImage : '';
+  // No toque não existe passar o mouse: a segunda foto nem é baixada
+  const canHover = useCanHover();
+  const hover = canHover && product.hoverImage && product.hoverImage !== product.image ? product.hoverImage : '';
   return (
     <>
       <FramedProductImage
@@ -22,10 +26,11 @@ export const ProductCardImage: React.FC<{ product: EyewearProduct; className?: s
       />
       {hover && (
         <img
-          src={hover}
+          src={photo(hover, 800)}
           alt=""
           aria-hidden="true"
           loading="lazy"
+          fetchPriority="low"
           decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         />
