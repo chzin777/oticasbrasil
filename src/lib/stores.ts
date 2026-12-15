@@ -109,8 +109,10 @@ const STORE_CONTACTS: Record<string, { phone?: string; whatsapp?: string }> = {
   '203': { phone: '(61) 3771-4400', whatsapp: '(61) 99878-7302' },
   '303': { whatsapp: '(63) 98415-6085' },
   '306': { whatsapp: '(63) 99280-0836' },
-  // Franquias: telefone fixo do cadastro no banco das franquias
-  '501': { phone: '(62) 3991-9006' },
+  // Franquias: telefones do cadastro no banco das franquias (a 508 não tem)
+  '501': { phone: '(62) 3991-9006', whatsapp: '(62) 99311-0484' },
+  '503': { whatsapp: '(62) 98282-0123' },
+  '506': { whatsapp: '(62) 99131-2137' },
   '509': { phone: '(45) 3038-6898' },
 };
 
