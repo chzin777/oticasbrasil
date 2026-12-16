@@ -8,28 +8,53 @@ import { AdminLogin } from './admin/AdminLogin';
 import { FirstAccessPassword } from './admin/FirstAccessPassword';
 
 /* Cada tela só baixa o próprio código quando é aberta pela primeira vez */
-const DashboardTab = React.lazy(() => import('./admin/DashboardTab').then((m) => ({ default: m.DashboardTab })));
-const OrdersTab = React.lazy(() => import('./admin/OrdersTab').then((m) => ({ default: m.OrdersTab })));
-const CustomersTab = React.lazy(() => import('./admin/CustomersTab').then((m) => ({ default: m.CustomersTab })));
-const ProductAlertsTab = React.lazy(() => import('./admin/ProductAlertsTab').then((m) => ({ default: m.ProductAlertsTab })));
-const ProductsTab = React.lazy(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
-const TagsTab = React.lazy(() => import('./admin/TagsTab'));
-const ShowcasesTab = React.lazy(() => import('./admin/ShowcasesTab').then((m) => ({ default: m.ShowcasesTab })));
-const ReviewsTab = React.lazy(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
-const QuestionsTab = React.lazy(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
-const InsightsTab = React.lazy(() => import('./admin/InsightsTab').then((m) => ({ default: m.InsightsTab })));
-const ReturnsTab = React.lazy(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
-const PackingPage = React.lazy(() => import('./admin/PackingPage').then((m) => ({ default: m.PackingPage })));
-const DiscountsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
-const CouponsTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
-const FreeShippingTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
-const FlashOffersTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FlashOffersTab })));
-const KitsTab = React.lazy(() => import('./admin/PromotionsTab').then((m) => ({ default: m.KitsTab })));
-const BannersTab = React.lazy(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
-const SettingsTab = React.lazy(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
-const PageEditorTab = React.lazy(() =>
-  import('./admin/PageEditorTab').then(({ PageEditorTab: Component }) => ({ default: Component })),
+const screenImports: (() => Promise<unknown>)[] = [];
+
+/* Versão nova publicada com o painel aberto: o arquivo desta tela já não existe. As outras telas abertas continuam como estão. */
+const ScreenUnavailable: React.FC = () => (
+  <div className="rounded-2xl border border-dashed border-[#cfd6e2] bg-white p-10 text-center">
+    <p className="font-bold text-[#142344]">Não foi possível abrir esta tela</p>
+    <p className="mt-1 text-sm text-[#69758a]">O painel pode ter sido atualizado. Salve o que estiver fazendo nas outras telas e recarregue.</p>
+    <button type="button" onClick={() => window.location.reload()} className="mt-4 cursor-pointer rounded-lg bg-[#051647] px-4 py-2 text-sm font-bold text-white">Recarregar</button>
+  </div>
 );
+const screen = <C extends React.ComponentType<any>>(importer: () => Promise<{ default: C }>, preload = true) => {
+  if (preload) screenImports.push(importer);
+  return React.lazy(() => importer().catch(() => ({ default: ScreenUnavailable as unknown as C })));
+};
+
+/* Adianta o código das outras telas com o navegador ocioso: assim elas abrem mesmo depois de uma versão nova */
+const preloadScreens = () => {
+  const queue = [...screenImports];
+  let timer = 0;
+  const next = () => {
+    const importer = queue.shift();
+    if (importer) void importer().catch(() => {}).then(() => { timer = window.setTimeout(next, 200); });
+  };
+  timer = window.setTimeout(next, 3000);
+  return () => { queue.length = 0; window.clearTimeout(timer); };
+};
+
+const DashboardTab = screen(() => import('./admin/DashboardTab').then((m) => ({ default: m.DashboardTab })));
+const OrdersTab = screen(() => import('./admin/OrdersTab').then((m) => ({ default: m.OrdersTab })));
+const CustomersTab = screen(() => import('./admin/CustomersTab').then((m) => ({ default: m.CustomersTab })));
+const ProductAlertsTab = screen(() => import('./admin/ProductAlertsTab').then((m) => ({ default: m.ProductAlertsTab })));
+const ProductsTab = screen(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
+const TagsTab = screen(() => import('./admin/TagsTab'));
+const ShowcasesTab = screen(() => import('./admin/ShowcasesTab').then((m) => ({ default: m.ShowcasesTab })));
+const ReviewsTab = screen(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
+const QuestionsTab = screen(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
+const InsightsTab = screen(() => import('./admin/InsightsTab').then((m) => ({ default: m.InsightsTab })));
+const ReturnsTab = screen(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
+const PackingPage = screen(() => import('./admin/PackingPage').then((m) => ({ default: m.PackingPage })));
+const DiscountsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
+const CouponsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
+const FreeShippingTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
+const FlashOffersTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FlashOffersTab })));
+const KitsTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.KitsTab })));
+const BannersTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
+const SettingsTab = screen(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const PageEditorTab = screen(() => import('./admin/PageEditorTab').then((m) => ({ default: m.PageEditorTab })), false);
 
 /* Endereço de cada tela: /admin/<caminho> */
 const TAB_PATHS: Record<string, string> = {
@@ -133,6 +158,8 @@ const AdminPage: React.FC = () => {
   const toast = useToast();
   const [logged, setLogged] = useState<boolean | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
+  const signedIn = Boolean(user);
+  useEffect(() => (signedIn ? preloadScreens() : undefined), [signedIn]);
   /* Senha provisória digitada no login, para não pedir de novo na troca */
   const [provisionalPassword, setProvisionalPassword] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState(() => readAdminTabs().tab);

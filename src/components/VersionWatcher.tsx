@@ -7,7 +7,6 @@ import { waitForPendingAdminSaves } from '../lib/siteStore';
 /* Commit deste build (vem do deploy); em desenvolvimento fica "dev" e nada acontece */
 const BUILD_COMMIT = process.env.NEXT_PUBLIC_GIT_COMMIT || 'dev';
 const CHECK_INTERVAL_MS = 90_000;
-const IDLE_BEFORE_RELOAD_MS = 15_000;
 const RELOAD_GUARD_KEY = 'oticas-version-reload';
 
 const fetchLiveCommit = async (): Promise<string | null> => {
@@ -39,20 +38,11 @@ const reloadFor = (commit: string) => {
   window.location.reload();
 };
 
-/* Painel: só recarrega sem campo em edição, sem janela aberta e após alguns segundos parado */
-const adminIsBusy = () => {
-  const active = document.activeElement as HTMLElement | null;
-  const editing = !!active && (
-    active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)
-  );
-  const dialogOpen = !!document.querySelector('[role="dialog"], [aria-modal="true"], dialog[open]');
-  return editing || dialogOpen;
-};
-
 export function VersionWatcher() {
   const pathname = usePathname();
   const [pendingCommit, setPendingCommit] = useState<string | null>(null);
-  const lastActivity = useRef(Date.now());
+  const [dismissedCommit, setDismissedCommit] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const firstPath = useRef(pathname);
   const isAdmin = pathname?.startsWith('/admin') ?? false;
 
@@ -87,34 +77,23 @@ export function VersionWatcher() {
     if (pathname !== firstPath.current && !pendingCommit) firstPath.current = pathname;
   }, [pathname, pendingCommit]);
 
-  /* Painel: espera os salvamentos terminarem e a pessoa parar de editar, então recarrega */
-  useEffect(() => {
-    if (!pendingCommit || !isAdmin) return;
-    const markActivity = () => { lastActivity.current = Date.now(); };
-    const events = ['keydown', 'input', 'pointerdown'] as const;
-    events.forEach((name) => window.addEventListener(name, markActivity, true));
-    let reloading = false;
-    const timer = window.setInterval(async () => {
-      if (reloading || adminIsBusy() || Date.now() - lastActivity.current < IDLE_BEFORE_RELOAD_MS) return;
-      reloading = true;
-      await waitForPendingAdminSaves();
-      if (adminIsBusy()) {
-        reloading = false;
-        return;
-      }
-      reloadFor(pendingCommit);
-    }, 2_000);
-    return () => {
-      window.clearInterval(timer);
-      events.forEach((name) => window.removeEventListener(name, markActivity, true));
-    };
-  }, [pendingCommit, isAdmin]);
+  /* Painel: nunca recarrega sozinho (apagava o que a pessoa estava fazendo); ela escolhe a hora */
+  const updateNow = async () => {
+    if (!pendingCommit) return;
+    if (document.querySelector('[role="dialog"], [aria-modal="true"], dialog[open]')) {
+      setBlocked(true);
+      return;
+    }
+    await waitForPendingAdminSaves();
+    reloadFor(pendingCommit);
+  };
 
-  if (!pendingCommit || !isAdmin) return null;
+  if (!pendingCommit || !isAdmin || dismissedCommit === pendingCommit) return null;
   return (
-    <div className="fixed bottom-4 left-1/2 z-[100] flex max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#00327d] px-4 py-2 text-sm font-medium text-white shadow-lg">
-      <span className="material-symbols-outlined shrink-0 animate-spin text-[18px]">progress_activity</span>
-      <span>Nova versão disponível. O painel será atualizado assim que você terminar a edição atual.</span>
+    <div role="status" className="fixed bottom-4 left-1/2 z-[100] flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-[#051647] py-2.5 pl-4 pr-2.5 text-sm text-white shadow-lg">
+      <span className="min-w-0">{blocked ? 'Salve ou feche a janela aberta antes de atualizar.' : 'Nova versão do painel. Atualize quando terminar o que está fazendo.'}</span>
+      <button type="button" onClick={() => void updateNow()} className="shrink-0 cursor-pointer rounded-lg bg-[#C4D600] px-3 py-1.5 text-xs font-bold text-[#051647]">Atualizar</button>
+      <button type="button" onClick={() => { setDismissedCommit(pendingCommit); setBlocked(false); }} className="shrink-0 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-bold text-white/80 hover:text-white">Depois</button>
     </div>
   );
 }
