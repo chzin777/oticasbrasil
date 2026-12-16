@@ -58,7 +58,8 @@ export const withCustomerName = (product) => {
 /* Modelo do fabricante tirado do nome do VM7, igual para todas as cores e tamanhos: "OCS RAY BAN REF 0RB4437L 601/8G55" e
    "... 0RB4437L 710/7355" -> "OCS|RAY BAN|4437". null = nome sem referência confiável */
 export const modelKeyOf = (erpName, brandName) => {
-  const name = tidy(erpName).toUpperCase();
+  // Produto fora do catálogo do VM7: lê do nome da loja ("Óculos de Sol Ray Ban RB3768")
+  const name = tidy(erpName).toUpperCase().replace(/^ÓCULOS DE SOL /, 'OCS ').replace(/^ÓCULOS DE GRAU /, 'ARM ');
   const brand = tidy(brandName).toUpperCase();
   const prefix = name.match(/^(OCS|ARM) /)?.[1];
   if (!prefix || !brand) return null;

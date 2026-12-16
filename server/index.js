@@ -570,7 +570,7 @@ const withReviewStats = (product, stats, stock) => {
   const row = stats.get(product.id);
   const erp = stock?.get(String(product.sku || product.id).trim());
   const total = erp?.total;
-  const modelKey = modelKeyOf(erp?.name || product.erpName, product.brand);
+  const modelKey = modelKeyOf(erp?.name || product.erpName || product.name, product.brand);
   const lowStock = typeof total === 'number' && total > 0 && total <= LOW_STOCK_MAX;
   return { ...withoutInternalNames(product), ...(row ? { rating: row.average, reviewCount: row.count } : {}), ...(modelKey ? { modelKey } : {}), lowStock };
 };
