@@ -54,3 +54,21 @@ export const withCustomerName = (product) => {
     .replace(/ 0([A-Z]{2}) ?(?=\d{4})/, ' $1');
   return fixed === product.name ? product : { ...product, name: fixed };
 };
+
+/* Modelo do fabricante tirado do nome do VM7, igual para todas as cores e tamanhos: "OCS RAY BAN REF 0RB4437L 601/8G55" e
+   "... 0RB4437L 710/7355" -> "OCS|RAY BAN|4437". null = nome sem referência confiável */
+export const modelKeyOf = (erpName, brandName) => {
+  const name = tidy(erpName).toUpperCase();
+  const brand = tidy(brandName).toUpperCase();
+  const prefix = name.match(/^(OCS|ARM) /)?.[1];
+  if (!prefix || !brand) return null;
+  const rest = name.slice(4);
+  const reference = name.match(/\bREF(?=[\s\-_.\d])[\s\-_.]*(.+)$/)?.[1] ?? (rest.startsWith(`${brand} `) ? rest.slice(brand.length + 1) : '');
+  const parts = reference.split(/[\s\-_]+/).filter(Boolean).map((part) => part.replace(/^0+(?=[A-Z])/, ''));
+  if (!parts.length) return null;
+  // "MU 04UV", "PR 52ZV": a sigla da marca vem separada do modelo
+  let model = /^[A-Z]{1,3}$/.test(parts[0]) && parts[1] ? parts[0] + parts[1] : parts[0];
+  // Ray-Ban: 3025 e 3025L, 3548N e 3548NL são tamanhos e lentes do mesmo desenho
+  if (/RAY\s*-?\s*BAN/.test(brand)) model = model.replace(/^(?:RB|RX|RY)+(?=\d)/, '').replace(/^(\d{4})(?:NL|L|N)$/, '$1');
+  return /\d/.test(model) && model.length >= 3 ? `${prefix}|${brand}|${model}` : null;
+};

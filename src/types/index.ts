@@ -102,6 +102,8 @@ export interface EyewearProduct {
   /** Grupo de variações no site (vários códigos do VM7 viram um produto com opções).
       Vazio = grupo automático pelo modelo do nome; 'none' = produto sem variações. */
   variantGroup?: string;
+  /** Modelo do fabricante (referência do VM7 sem cor nem tamanho), enviado pela loja para não repetir o mesmo óculos na home */
+  modelKey?: string;
   /** Nome da cor na escolha de variação (ex.: "Preto"); vazio = código da cor do VM7 */
   variantLabel?: string;
   /** Cor do círculo na escolha de variação (#rrggbb); vazio = deduzida do nome da cor */

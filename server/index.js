@@ -20,7 +20,7 @@ import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { registerAnalytics } from './analytics.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
-import { withCustomerName } from './productNames.js';
+import { modelKeyOf, withCustomerName } from './productNames.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -568,9 +568,11 @@ const LOW_STOCK_MAX = 3;
 /* Estrelas (avaliações aprovadas) e selo "Últimas unidades" (estoque atual do ERP entre 1 e 3) */
 const withReviewStats = (product, stats, stock) => {
   const row = stats.get(product.id);
-  const total = stock?.get(String(product.sku || product.id).trim())?.total;
+  const erp = stock?.get(String(product.sku || product.id).trim());
+  const total = erp?.total;
+  const modelKey = modelKeyOf(erp?.name || product.erpName, product.brand);
   const lowStock = typeof total === 'number' && total > 0 && total <= LOW_STOCK_MAX;
-  return { ...withoutInternalNames(product), ...(row ? { rating: row.average, reviewCount: row.count } : {}), lowStock };
+  return { ...withoutInternalNames(product), ...(row ? { rating: row.average, reviewCount: row.count } : {}), ...(modelKey ? { modelKey } : {}), lowStock };
 };
 
 app.get('/api/store/products', async (req, res, next) => {

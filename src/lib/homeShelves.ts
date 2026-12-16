@@ -3,7 +3,7 @@ import { resolveHomeList, type HomeProductList } from './siteStore';
 import { collapseVariants, variantKeyOf } from './variants';
 
 /* Home sem produto repetido: cada óculos entra em uma vitrine só. Conta como o mesmo: o produto, outra cor do mesmo
-   modelo, a mesma foto ou o mesmo nome (para quem olha a página, são iguais). */
+   modelo (mesmo com nome, preço e código diferentes), a mesma foto ou o mesmo nome (para quem olha a página, são iguais). */
 
 const text = (value?: string) => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
 
@@ -12,6 +12,7 @@ const marksOf = (product: EyewearProduct): string[] => {
   return [
     `id:${product.id}`,
     ...(group ? [`grupo:${group}`] : []),
+    ...(product.modelKey ? [`modelo:${product.modelKey}`] : []),
     ...(product.image && !product.image.includes('placehold.co') ? [`foto:${product.image}`] : []),
     ...(text(product.name) ? [`nome:${text(product.name)}`] : []),
   ];
