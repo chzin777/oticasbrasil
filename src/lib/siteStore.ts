@@ -340,6 +340,19 @@ const emptyData = (): StoredData => ({
   homeListSeeds: [],
 });
 
+/* Vitrines salvas antes de existirem as origens por venda e por data: com o nome original, passam a seguir o próprio nome.
+   Vazia e "a dedo" é o que um painel de versão antiga grava quando não conhece a origem nova. */
+const RULED_LISTS: Record<string, { title: string; before: HomeListSource; source: HomeListSource }> = {
+  'mais-vendidos': { title: 'Mais Vendidos', before: 'armacoes', source: 'best-sellers' },
+  lancamentos: { title: 'Lançamentos', before: 'oculos-de-sol', source: 'launches' },
+  'novidades-da-semana': { title: 'Novidades da Semana', before: 'all', source: 'this-week' },
+};
+const ruledSource = (list: HomeProductList): HomeProductList => {
+  const rule = RULED_LISTS[list.id];
+  const outdated = rule && list.title.trim() === rule.title && (list.source === rule.before || (list.source === 'manual' && !list.productIds.length));
+  return outdated ? { ...list, source: rule.source } : list;
+};
+
 const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
   if (!Array.isArray(value)) return null;
   const sources = HOME_LIST_SOURCES.map((s) => s.value);
@@ -350,7 +363,7 @@ const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
     const list = item as Partial<HomeProductList>;
     if (typeof list.id !== 'string' || !list.id || ids.has(list.id)) return [];
     ids.add(list.id);
-    return [{
+    return [ruledSource({
       id: list.id.slice(0, 80),
       title: typeof list.title === 'string' ? list.title.slice(0, 120) : '',
       subtitle: typeof list.subtitle === 'string' ? list.subtitle.slice(0, 300) : '',
@@ -367,7 +380,7 @@ const normalizeHomeLists = (value: unknown): HomeProductList[] | null => {
           .filter((pin, index, all) => all.findIndex((other) => other.productId === pin.productId) === index)
           .slice(0, 40)
         : [],
-    }];
+    })];
   });
 };
 
