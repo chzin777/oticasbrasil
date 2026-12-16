@@ -30,6 +30,7 @@ import {
   startPixReminderWorker,
   validateIntegrationConfig,
   crmCustomerProfile,
+  crmMarketPrice,
 } from './integration.js';
 
 const { Pool } = pg;
@@ -2942,6 +2943,7 @@ const promotionsModule = registerPromotions(app, {
   evaluateCoupon,
   couponLimitError,
   crmCustomerProfile,
+  crmMarketPrice,
   limitByIp: engagement.limitByIp,
   siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });

@@ -137,12 +137,46 @@ const suggestCoupon = (profile: AlertProfile, maxPercent: number | null): Coupon
   return percent >= 3 ? { ...base, percent } : null;
 };
 
-/* Preço terminado em 9,90 logo abaixo do alvo, sem furar o mínimo */
-const suggestPrice = (current: number, asked: number, minimum: number | null) => {
-  const target = Math.min(current, asked) * 0.9;
+/* Ofertas de outras lojas; `igual` = mesmo modelo, senão parecido da mesma marca */
+interface MarketOffer { loja: string; titulo: string; preco: number; url: string; igual: boolean }
+interface Market { offers: MarketOffer[]; checkedAt: string }
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+/* Sem custo cadastrado não há piso de margem: a sugestão não passa deste desconto */
+const MAX_DROP_WITHOUT_COST = 0.25;
+
+/* Preço terminado em 9,90 a partir do que as outras lojas cobram (ou 10% abaixo, sem pesquisa), sem furar o mínimo.
+   Fica sempre abaixo do preço de quando a pessoa pediu o aviso. */
+const suggestPrice = (current: number, asked: number, minimum: number | null, market: Market | null): { price: number | null; reason: string } => {
+  const base = Math.min(current, asked);
+  /* Muito abaixo do nosso preço costuma ser réplica, usado ou peça avulsa */
+  const offers = (market?.offers ?? []).filter((offer) => offer.preco >= current * 0.35);
+  const same = offers.filter((offer) => offer.igual).map((offer) => offer.preco);
+  const reference = same.length ? median(same) : offers.length >= 2 ? median(offers.map((offer) => offer.preco)) : null;
+  let target = base * 0.9;
+  let reason = market ? 'Sem ofertas suficientes na internet para comparar: cerca de 10% abaixo do preço atual.' : '';
+  if (reference !== null) {
+    const typical = `${same.length > 1 ? 'O mesmo modelo sai em torno de' : same.length ? 'Achamos o mesmo modelo por' : 'Modelos parecidos saem em torno de'} ${fmtBRL(reference)} na internet`;
+    if (reference >= base) {
+      target = base * 0.95;
+      reason = `${typical}: já estamos na média ou abaixo, uma baixa pequena resolve.`;
+    } else {
+      /* Com uma oferta só, ou só parecidos, a internet pesa metade */
+      target = Math.min(base * 0.95, same.length > 1 ? reference : (reference + base * 0.9) / 2);
+      reason = `${typical}.`;
+    }
+  }
+  const floor = minimum ?? current * (1 - MAX_DROP_WITHOUT_COST);
   const rounded = target >= 100 ? Math.floor((target + 0.1) / 10) * 10 - 0.1 : Math.floor(target) - 0.1;
-  const value = minimum !== null && rounded < minimum ? Math.ceil(minimum) - 0.1 + (Math.ceil(minimum) - 0.1 < minimum ? 1 : 0) : rounded;
-  return value > 0 && value <= current * 0.97 ? Math.round(value * 100) / 100 : null;
+  const limited = rounded < floor;
+  const value = limited ? Math.ceil(floor + 0.1) - 0.1 : rounded;
+  if (limited) reason = `${reason} ${minimum === null ? 'Sem o custo cadastrado, não sugerimos baixar mais de 25%.' : 'Paramos no limite da nossa margem.'}`.trim();
+  return { price: value > 0 && value <= base * 0.97 ? Math.round(value * 100) / 100 : null, reason };
 };
 
 const newCode = (name: string) => `${name.normalize('NFD').replace(/[^a-zA-Z]/g, '').slice(0, 10).toUpperCase() || 'VOCE'}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}`;
@@ -236,7 +270,20 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; /* Quem ainda es
     ? suggestCoupon(profile, minimum === null ? null : (1 - minimum / price) * 100)
     : null;
   const inOffer = Boolean(product && price !== null && Math.abs(product.price - price) > 0.009);
-  const newPrice = product && price !== null && !inOffer ? suggestPrice(price, alert.basePrice ?? price, minimum) : null;
+  const canSuggestPrice = canEditCatalog && Boolean(product) && price !== null && !inOffer;
+  /* undefined = pesquisando; null = não deu para pesquisar */
+  const [market, setMarket] = useState<Market | null | undefined>(undefined);
+  useEffect(() => {
+    if (!canSuggestPrice) return;
+    let cancelled = false;
+    setMarket(undefined);
+    adminRequest<{ market: Market | null }>(`/api/admin/market-price/${encodeURIComponent(alert.productId)}`)
+      .then((data) => { if (!cancelled) setMarket(data.market); })
+      .catch(() => { if (!cancelled) setMarket(null); });
+    return () => { cancelled = true; };
+  }, [canSuggestPrice, alert.productId]);
+  const priceIdea = canSuggestPrice && price !== null && market !== undefined ? suggestPrice(price, alert.basePrice ?? price, minimum, market) : null;
+  const newPrice = priceIdea?.price ?? null;
   const reached = newPrice === null ? 0 : waiting.filter((item) => item.basePrice !== null && newPrice < item.basePrice - 0.009).length;
 
   const useSuggestedCoupon = () => {
@@ -497,6 +544,7 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; /* Quem ainda es
                     {newPrice !== null ? (
                       <>
                         <p className="text-base font-black text-[#142344]">{fmtBRL(newPrice)}</p>
+                        {priceIdea?.reason && <p>{priceIdea.reason}</p>}
                         <p>
                           Vale para todos os clientes.
                           {cost !== null ? ` Margem de ${Math.round((newPrice - cost) / newPrice * 100)}%.` : ' Custo não cadastrado: confira a margem.'}
@@ -504,11 +552,27 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; /* Quem ainda es
                         </p>
                       </>
                     ) : (
-                      <p className="font-semibold text-[#34415a]">{!product ? (catalogLoading ? 'Calculando...' : 'Produto fora do catálogo.') : inOffer ? 'Já está em oferta relâmpago.' : 'Manter o atual: a margem já está no limite.'}</p>
+                      <p className="font-semibold text-[#34415a]">{!product ? (catalogLoading ? 'Calculando...' : 'Produto fora do catálogo.') : inOffer ? 'Já está em oferta relâmpago.' : market === undefined ? 'Pesquisando preços na internet...' : `Manter o atual. ${priceIdea?.reason || 'A margem já está no limite.'}`}</p>
                     )}
+                    {canSuggestPrice && market === null && <p className="mt-1">A pesquisa na internet não respondeu agora. Feche e abra de novo para tentar.</p>}
                   </div>
                   {newPrice !== null && <button type="button" onClick={useSuggestedPrice} className={`${smallBtn} shrink-0`}>Usar preço</button>}
                 </div>
+                {canSuggestPrice && market && market.offers.length > 0 && (
+                  <div className="p-3">
+                    <p className="text-xs text-[#47536a]">Na internet, {dateTime(market.checkedAt)}</p>
+                    <ul className="mt-1.5 space-y-1.5">
+                      {market.offers.map((offer) => (
+                        <li key={offer.url}>
+                          <a href={offer.url} target="_blank" rel="noopener noreferrer" title={offer.titulo} className="flex items-baseline justify-between gap-3 text-xs text-[#34415a] hover:underline">
+                            <span className="min-w-0 truncate">{offer.loja}{!offer.igual && <span className="text-[#5b6478]"> (parecido)</span>}</span>
+                            <span className="shrink-0 font-bold tabular-nums text-[#142344]">{fmtBRL(offer.preco)}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
             <Field label="Cupom">

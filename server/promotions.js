@@ -231,7 +231,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const registerPromotions = (app, deps) => {
   const {
     pool, redis, jsonError, requireSameOrigin, requireAdmin, getSession, loadStoreState, currentProducts,
-    sendEmail, emailLayout, itemsTable, escapeHtml, limitByIp, siteUrl, evaluateCoupon, couponLimitError, crmCustomerProfile,
+    sendEmail, emailLayout, itemsTable, escapeHtml, limitByIp, siteUrl, evaluateCoupon, couponLimitError, crmCustomerProfile, crmMarketPrice,
   } = deps;
 
   /* Configuração pública: o que a loja precisa para mostrar preços, barra de frete e kits */
@@ -421,6 +421,17 @@ export const registerPromotions = (app, deps) => {
         crm: { available: Boolean(crm), profile: crm?.profile ?? null },
         messages: messages.map((row) => ({ id: row.id, message: row.message, couponCode: row.coupon_code, price: row.price, actor: row.actor_name, at: row.created_at })),
       });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* Painel: por quanto outras lojas da internet vendem este produto (base do preço sugerido) */
+  app.get('/api/admin/market-price/:productId', requireAdmin('catalog'), async (req, res, next) => {
+    try {
+      const product = currentProducts(await loadStoreState()).find((item) => item.id === req.params.productId);
+      if (!product) return jsonError(res, 404, 'Produto não encontrado.');
+      res.json({ market: await crmMarketPrice({ code: text(product.id, 64), name: text(product.name, 160), brand: text(product.brand, 60) }) });
     } catch (error) {
       next(error);
     }

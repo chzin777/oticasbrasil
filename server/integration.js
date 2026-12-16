@@ -323,6 +323,25 @@ export const crmCustomerProfile = async (identity) => {
   }
 };
 
+/* Preço do mesmo produto em outras lojas da internet (o CRM pesquisa e guarda por um dia); null = não deu para pesquisar */
+export const crmMarketPrice = async (product) => {
+  if (!integrationConfigured) return null;
+  try {
+    const response = await fetch(`${crmApiUrl}/api/integrations/ecommerce/market-price`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${integrationSecret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(product),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()).market ?? null;
+  } catch (error) {
+    console.error('[avisos:crm] falha ao pesquisar o preço na internet:', error.message);
+    return null;
+  }
+};
+
 export const startIntegrationWorker = (pool) => {
   if (!integrationConfigured) {
     console.warn('Integração com o CRM desabilitada; configure CRM_API_URL e INTEGRATION_SHARED_SECRET.');
