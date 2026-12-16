@@ -20,6 +20,7 @@ import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { registerAnalytics } from './analytics.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
+import { withCustomerName } from './productNames.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -323,7 +324,7 @@ const currentProducts = (state) => {
     ...erpProducts,
     ...custom,
     accessoryProduct,
-  ];
+  ].map(withCustomerName);
 };
 
 const lowerEmail = (value) => String(value || '').trim().toLowerCase();
@@ -472,7 +473,7 @@ app.get('/api/store/state', async (req, res, next) => {
       ...state,
       coupons: null,
       overrides: {},
-      custom: (Array.isArray(state.custom) ? state.custom : []).map(withoutInternalNames),
+      custom: (Array.isArray(state.custom) ? state.custom : []).map(withCustomerName).map(withoutInternalNames),
     } : null });
   } catch (error) {
     next(error);

@@ -7,7 +7,9 @@ import { EyewearProduct } from '../types';
 import { type HeroTheme } from '../components/themeConfig';
 import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
-import { getHomeLists, getPageEditorConfig, resolveHomeList, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
+import { getHomeLists, getPageEditorConfig, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
+import { buildHomeShelves } from '../lib/homeShelves';
+import { usePromotions } from '../lib/promotions';
 import { HomeShelf } from '../components/HomeShelf';
 import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
 import { getNativeSectionLayout } from '../lib/pageLayout';
@@ -53,23 +55,15 @@ export const HomePage: React.FC<HomePageProps> = ({
       }),
     [CATALOG_PRODUCTS],
   );
-  const topDiscountProducts = useMemo(() => discountedProducts.slice(0, 8), [discountedProducts]);
-  const mobileFallbackProducts = useMemo(() => collapseVariants(CATALOG_PRODUCTS), [CATALOG_PRODUCTS]);
   /* Ativados por último no painel primeiro */
   const newestFirst = useMemo(
     () => [...CATALOG_PRODUCTS].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || '')),
     [CATALOG_PRODUCTS],
   );
-  const newestProducts = useMemo(() => collapseVariants(newestFirst), [newestFirst]);
   /* Vitrines configuradas no painel; listas vazias não aparecem */
   const homeLists = getHomeLists().filter((list) => list.active);
   /* A vitrine em destaque com todos os produtos é a de novidades: mostra os mais novos primeiro e substitui a fileira "Chegaram agora" */
   const isNewestList = (list: (typeof homeLists)[number]) => list.placement === 'featured' && list.source === 'all';
-  const shelves = homeLists
-    .map((list) => ({ list, items: collapseVariants(resolveHomeList(list, isNewestList(list) ? newestFirst : CATALOG_PRODUCTS)) }))
-    .filter(({ items }) => items.length > 0);
-  const shelvesFor = (placement: HomeListPlacement) => shelves.filter(({ list }) => list.placement === placement);
-
   const renderShowcaseState = () => {
     if (catalogLoading && !hasProducts) {
       return (
@@ -135,6 +129,21 @@ export const HomePage: React.FC<HomePageProps> = ({
   const sectionOrder = (id: string) => pageLayout.order[id] ?? 0;
   const sectionHidden = (id: string) => pageLayout.isHidden(id);
   const hasNewestShelf = !sectionHidden('featured') && homeLists.some(isNewestList);
+  const { flashOffers } = usePromotions();
+  /* Cada produto aparece uma vez só na página; as vitrines escolhem na ordem em que aparecem */
+  const visibleLists = homeLists
+    .filter((list) => list.placement !== 'catalog' && !sectionHidden(list.placement))
+    .sort((a, b) => sectionOrder(a.placement) - sectionOrder(b.placement));
+  const home = buildHomeShelves({
+    catalog: CATALOG_PRODUCTS,
+    newestFirst,
+    discounted: discountedProducts,
+    lists: visibleLists,
+    flashOfferIds: sectionHidden('featured') ? [] : flashOffers.filter((offer) => offer.showOnHome).map((offer) => offer.id),
+    isNewestList,
+    showNewestRow: !hasNewestShelf,
+  });
+  const shelvesFor = (placement: HomeListPlacement) => home.lists.filter(({ list }) => list.placement === placement);
   const [internalHeroTheme, setInternalHeroTheme] = useState<HeroTheme>('default');
   const setHeroTheme = onSetHeroTheme ?? setInternalHeroTheme;
   const selectedHeroTheme = externalHeroTheme ?? internalHeroTheme;
@@ -162,10 +171,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         <MobileHomeTop
           theme={heroTheme}
           christmasEnabled={storeSettings.seasonal.christmasEnabled}
-          products={discountedProducts.length >= 2 ? discountedProducts : mobileFallbackProducts}
-          productsTitle={topDiscountProducts.length >= 2 ? 'Ofertas do dia' : 'Destaques'}
+          products={home.top}
+          productsTitle={home.topIsOffers ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-          newestProducts={hasNewestShelf ? undefined : newestProducts}
+          newestProducts={hasNewestShelf ? undefined : home.newest}
           loading={catalogLoading && !hasProducts}
           onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
           onOpenStores={onOpenStores}
@@ -191,10 +200,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago) */}
             <FlashOfferShelves
               products={CATALOG_PRODUCTS}
-              renderShelf={(offerId, items) => (
+              renderShelf={(offerId) => (
                 <HomeShelf
-                  list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: items.length, active: true, placement: 'featured', rows: 1 }}
-                  products={collapseVariants(items)}
+                  list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: 40, active: true, placement: 'featured', rows: 1 }}
+                  products={home.flash.get(offerId) ?? []}
                   variant="row"
                   pixDiscountPercent={storeSettings.payment.pix.discountPercent}
                   onSelectProduct={onSelectProduct}
