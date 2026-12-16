@@ -609,3 +609,19 @@ CREATE TABLE IF NOT EXISTS vm7_sync (
   id SMALLINT PRIMARY KEY CHECK (id = 1),
   started_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Conferência do pedido gravado no VM7 (valor, frete, peças e administradora financeira iguais aos da loja)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_verified BOOLEAN;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_verified_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_issues TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_status TEXT;
+-- Registros da integração (envios, conferências, falhas e quedas de conexão)
+CREATE TABLE IF NOT EXISTS vm7_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+  level TEXT NOT NULL CHECK (level IN ('info', 'warn', 'error')),
+  event TEXT NOT NULL,
+  message TEXT NOT NULL,
+  actor TEXT,
+  details JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

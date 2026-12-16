@@ -48,6 +48,7 @@ const InsightsTab = screen(() => import('./admin/InsightsTab').then((m) => ({ de
 const MarketPricesTab = screen(() => import('./admin/MarketPricesTab').then((m) => ({ default: m.MarketPricesTab })));
 const ReturnsTab = screen(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
 const PackingPage = screen(() => import('./admin/PackingPage').then((m) => ({ default: m.PackingPage })));
+const Vm7Tab = screen(() => import('./admin/Vm7Tab').then((m) => ({ default: m.Vm7Tab })));
 const DiscountsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
 const CouponsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
 const FreeShippingTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
@@ -65,6 +66,7 @@ const TAB_PATHS: Record<string, string> = {
   customers: 'clientes',
   'product-alerts': 'avisos-de-produtos',
   returns: 'trocas-e-devolucoes',
+  vm7: 'integracao-vm7',
   products: 'produtos',
   showcases: 'vitrines',
   tags: 'tags',
@@ -107,6 +109,7 @@ const TABS: TabDef[] = [
   { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', ownHeader: true, el: <OrdersTab /> },
   { id: 'packing', label: 'Conferência', desc: 'Confira os produtos, imprima a etiqueta e marque o envio', icon: 'barcode_scanner', permission: 'orders', ownHeader: true, el: <PackingPage /> },
   { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', ownHeader: true, el: <ReturnsTab /> },
+  { id: 'vm7', label: 'Integração VM7', desc: 'Conexão, pedidos enviados, falhas e registros', icon: 'sync', permission: 'orders', ownHeader: true, el: <Vm7Tab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', ownHeader: true, el: <CustomersTab /> },
   { id: 'product-alerts', label: 'Avisos de produtos', desc: 'Quem pediu aviso de preço ou de volta ao estoque', icon: 'notifications', permission: 'customers', ownHeader: true, el: <ProductAlertsTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', ownHeader: true, el: <ProductsTab /> },
@@ -128,7 +131,7 @@ const TABS: TabDef[] = [
 ];
 
 const NAV_GROUPS = [
-  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers', 'product-alerts'] },
+  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'vm7', 'customers', 'product-alerts'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights', 'market-prices'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'banners', 'page-editor'] },
 ];

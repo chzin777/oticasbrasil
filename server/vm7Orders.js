@@ -10,14 +10,11 @@ const catalogKey = env('INTEGRATION_API_KEY');
 
 export const vm7OrdersEnabled = Boolean(ordersUrl && catalogKey);
 
-/* Nome da forma de pagamento no VM7 */
-const PAYMENT_FORMS = {
-  pix: env('VM7_PAYMENT_PIX') || 'PIX',
-  card: env('VM7_PAYMENT_CARD'),
-  boleto: env('VM7_PAYMENT_BOLETO'),
-};
-const PAYMENT_LABELS = { pix: 'Pix', card: 'cartão', boleto: 'boleto' };
+/* Todo pedido da loja é recebido pelo Asaas (Pix, cartão e boleto): no VM7, forma ligada à administradora financeira Asaas */
+const PAYMENT_FORM = env('VM7_PAYMENT_FORM') || 'ASAAS PARCELADO';
+const PAYMENT_ADMIN = /ASAAS/i;
 
+const ORDERS_USER = env('VM7_ORDERS_USER') || 'horus';
 const SEND_TIMEOUT_MS = 60_000;
 const RETRY_MAX_SECONDS = 1800;
 // Falhas antes de a conexão abrir: o pedido com certeza não foi gravado
@@ -62,7 +59,7 @@ export const splitItems = (items, targetCents) => {
 };
 
 /* order: linha do pedido; codes: Map código do produto -> { productId, packageId, price } do VM7 */
-export const buildVm7Order = ({ order, items, codes, storeCode, recipient, paymentForm, user }) => {
+export const buildVm7Order = ({ order, items, codes, storeCode, recipient, user }) => {
   const shippingCents = cents(order.shipping_cost);
   const lines = splitItems(items, cents(order.total) - shippingCents);
   const name = String(order.name).trim().slice(0, FIELD_MAX);
@@ -73,7 +70,7 @@ export const buildVm7Order = ({ order, items, codes, storeCode, recipient, payme
       cnpjCpf: digits(order.cpf),
       tpMovEstoque: 'Venda',
       condicaoPagto: `${order.installments || 1}x`,
-      formaPagto: paymentForm,
+      formaPagto: PAYMENT_FORM,
       valorPago: cents(order.total) / 100,
       p_pdsd_nome_cliente: name,
       p_pdsd_status: 'Aberto',
@@ -104,16 +101,21 @@ export const buildVm7Order = ({ order, items, codes, storeCode, recipient, payme
   };
 };
 
+/* Consulta de leitura ao banco do VM7, pela API de integração */
+const readVm7 = async (path, params, timeout = 45_000) => {
+  const url = new URL(path, catalogUrl);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  const response = await fetch(url, { headers: { 'x-api-key': catalogKey }, signal: AbortSignal.timeout(timeout) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { data } = await response.json();
+  if (!Array.isArray(data)) throw new Error('resposta sem dados');
+  return data;
+};
+
 const productCodes = async (storeCode, skus) => {
   let rows;
   try {
-    const url = new URL('/v1/products/order-codes', catalogUrl);
-    url.searchParams.set('store', storeCode);
-    url.searchParams.set('skus', skus.join(','));
-    const response = await fetch(url, { headers: { 'x-api-key': catalogKey }, signal: AbortSignal.timeout(45_000) });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    rows = (await response.json()).data;
-    if (!Array.isArray(rows)) throw new Error('resposta sem dados');
+    rows = await readVm7('/v1/products/order-codes', { store: storeCode, skus: skus.join(',') });
   } catch (error) {
     throw new Vm7Error(`Não foi possível consultar os códigos dos produtos no VM7 (${error.message}).`, 'retry');
   }
@@ -165,10 +167,30 @@ const postOrder = async (payload) => {
   return { number: orderNumberIn(body), response: text.slice(0, 2000) };
 };
 
+/* O que está diferente entre o pedido da loja e o gravado no VM7 ([] = igual) */
+export const vm7Differences = (order, row) => {
+  const brl = (value) => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  if (order.status === 'canceled') return row.PEDIDO_STATUS === 'Cancelado' ? [] : ['Pedido cancelado na loja: cancele também no VM7'];
+  const issues = [];
+  if (row.PEDIDO_STATUS === 'Cancelado') issues.push('O pedido está cancelado no VM7');
+  else if (String(row.STATUS || '').trim() !== 'Ativo') issues.push(`O pedido ficou sem confirmação no VM7 (${String(row.STATUS || 'sem situação').trim()})`);
+  if (cents(row.TOTAL) !== cents(order.total)) issues.push(`Total ${brl(row.TOTAL)} no VM7 e ${brl(order.total)} na loja`);
+  if (cents(row.FRETE) !== cents(order.shipping_cost)) issues.push(`Frete ${brl(row.FRETE)} no VM7 e ${brl(order.shipping_cost)} na loja`);
+  if (Number(row.PECAS || 0) !== Number(order.units)) issues.push(`${Number(row.PECAS || 0)} peça(s) no VM7 e ${order.units} na loja`);
+  if (!PAYMENT_ADMIN.test(row.ADMINISTRADORA || '')) issues.push(`Administradora financeira no VM7: ${row.ADMINISTRADORA || 'nenhuma'} (deveria ser Asaas)`);
+  return issues;
+};
+
 export const createVm7Orders = ({ pool, loadSettings }) => {
+  /* Registro mostrado na página Integração VM7 */
+  const log = (level, event, message, { orderId = null, actor = null, details = null } = {}) => pool.query(
+    'INSERT INTO vm7_events (order_id, level, event, message, actor, details) VALUES ($1, $2, $3, $4, $5, $6::jsonb)',
+    [orderId, level, event, String(message).slice(0, 1000), actor, details && JSON.stringify(details)],
+  ).catch((error) => console.error('[vm7] Falha ao registrar o evento:', error.message));
+
   const prepare = async (orderId) => {
     const { rows } = await pool.query(
-      `SELECT o.id, o.total, o.shipping_cost, o.installments, o.payment_method, o.delivery_method, o.address,
+      `SELECT o.id, o.total, o.shipping_cost, o.installments, o.delivery_method, o.address,
               o.customer_id, c.name, c.cpf,
               (SELECT json_agg(json_build_object(
                  'productId', i.product_id, 'sku', i.product_snapshot->>'sku', 'name', i.product_snapshot->>'name',
@@ -181,11 +203,6 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
     const order = rows[0];
     if (!order?.items?.length) throw new Vm7Error('O pedido não tem itens.');
     if (digits(order.cpf).length !== 11) throw new Vm7Error('O cliente está sem CPF válido.');
-
-    const paymentForm = PAYMENT_FORMS[order.payment_method];
-    if (!paymentForm) {
-      throw new Vm7Error(`A forma de pagamento do VM7 para ${PAYMENT_LABELS[order.payment_method] || order.payment_method} não está configurada.`);
-    }
 
     const address = order.address || {};
     const pickup = order.delivery_method === 'boutique';
@@ -234,31 +251,92 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
     const missing = items.find((item) => !codes.get(item.sku)?.packageId);
     if (missing) throw new Vm7Error(`${missing.name || missing.sku} (código ${missing.sku}) não foi encontrado ativo no VM7.`);
 
-    return { storeCode, payload: buildVm7Order({ order, items, codes, storeCode, recipient, paymentForm, user: env('VM7_ORDERS_USER') || 'horus' }) };
+    return { storeCode, payload: buildVm7Order({ order, items, codes, storeCode, recipient, user: ORDERS_USER }) };
   };
 
   /* Reserva o pedido antes de enviar: blue e green, ou dois cliques, nunca mandam o mesmo pedido duas vezes */
   const claim = async (orderId, statuses) => {
     const { rowCount } = await pool.query(
-      `UPDATE orders SET vm7_status = 'sending', vm7_claimed_at = NOW(), vm7_attempts = vm7_attempts + 1, vm7_error = NULL
+      `UPDATE orders SET vm7_status = 'sending', vm7_claimed_at = NOW(), vm7_attempts = vm7_attempts + 1, vm7_error = NULL,
+              vm7_verified = NULL, vm7_verified_at = NULL, vm7_issues = NULL
         WHERE id = $1 AND payment_status = 'paid' AND status <> 'canceled' AND COALESCE(vm7_status, 'new') = ANY($2::text[])`,
       [orderId, statuses],
     );
     return rowCount > 0;
   };
 
-  const send = async (orderId) => {
+  /* Confere no banco do VM7 se o pedido existe e está igual ao da loja. Envio sem resposta que aparece lá vira "enviado" */
+  const verify = async (orderId) => {
+    const { rows } = await pool.query(
+      `SELECT o.id, o.status, o.total, o.shipping_cost, o.vm7_status, o.vm7_order_number, o.vm7_store, o.vm7_verified, o.vm7_issues, c.cpf,
+              CEIL(EXTRACT(EPOCH FROM (NOW() - o.vm7_claimed_at)) / 60)::int + 5 AS minutes,
+              (SELECT SUM(i.quantity)::int FROM order_items i WHERE i.order_id = o.id) AS units
+         FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE o.id = $1 AND o.vm7_status IN ('sent', 'check') AND o.vm7_store IS NOT NULL`,
+      [orderId],
+    );
+    const order = rows[0];
+    if (!order) return;
+    let found;
+    try {
+      found = await readVm7('/v1/vm7/orders', { store: order.vm7_store, cpf: digits(order.cpf), minutes: order.minutes });
+    } catch (error) {
+      console.error(`[vm7] Conferência do pedido ${orderId}:`, error.message);
+      await pool.query('UPDATE orders SET vm7_verified_at = NOW() WHERE id = $1', [orderId]);
+      return;
+    }
+    const { rows: taken } = await pool.query(
+      'SELECT vm7_order_number AS number FROM orders WHERE id <> $1 AND vm7_store = $2 AND vm7_order_number IS NOT NULL',
+      [orderId, order.vm7_store],
+    );
+    const others = new Set(taken.map((row) => row.number));
+    const free = found.filter((row) => !others.has(String(row.NUMERO)));
+    const sameTotal = free.filter((row) => cents(row.TOTAL) === cents(order.total) && row.PEDIDO_STATUS !== 'Cancelado');
+    const match = order.vm7_order_number
+      ? free.find((row) => String(row.NUMERO) === order.vm7_order_number)
+      : sameTotal[0];
+    // Sem número e sem valor igual, pode ser outra compra do cliente: mostra a diferença, mas não vincula
+    const closest = match || (order.vm7_status === 'sent' ? free[0] : null);
+    const issues = closest ? vm7Differences(order, closest) : ['O pedido não foi encontrado no VM7'];
+    const copies = sameTotal.filter((row) => row !== match).map((row) => row.NUMERO);
+    if (match && copies.length && order.status !== 'canceled') issues.push(`Possível pedido repetido no VM7: nº ${copies.join(', ')}`);
+    const verified = issues.length === 0;
+    const text = verified ? null : issues.join('. ').slice(0, 1000);
+    await pool.query(
+      `UPDATE orders SET vm7_verified = $2, vm7_verified_at = NOW(), vm7_issues = $3,
+              vm7_order_number = COALESCE($4, vm7_order_number), vm7_order_status = COALESCE($5, vm7_order_status),
+              vm7_status = CASE WHEN $6 THEN 'sent' ELSE vm7_status END,
+              vm7_sent_at = CASE WHEN $6 THEN COALESCE(vm7_sent_at, vm7_claimed_at) ELSE vm7_sent_at END,
+              vm7_error = CASE WHEN $6 THEN NULL ELSE vm7_error END
+        WHERE id = $1`,
+      [orderId, verified, text, match ? String(match.NUMERO) : null, match?.PEDIDO_STATUS ?? null, Boolean(match)],
+    );
+    // Só registra quando o resultado muda, para não repetir a mesma linha a cada conferência
+    if (order.vm7_verified !== verified || (order.vm7_issues || null) !== text) {
+      await log(verified ? 'info' : 'warn', verified ? 'verified' : 'mismatch',
+        verified ? `Conferido no VM7: pedido nº ${match.NUMERO} igual ao da loja` : text, { orderId, details: match ? { vm7: match } : null });
+    }
+  };
+
+  const send = async (orderId, actor = null) => {
     let posting = false;
+    let sent = null;
+    let response = null;
     try {
       const { storeCode, payload } = await prepare(orderId);
+      // Loja gravada antes do envio: sem resposta, é nela que o pedido é procurado
+      await pool.query('UPDATE orders SET vm7_store = $2 WHERE id = $1', [orderId, storeCode]);
+      // Sem documento nem endereço do cliente no registro
+      sent = { pedido: { ...payload.pedido, cnpjCpf: undefined }, itens: payload.itensPedido };
       posting = true;
       const result = await postOrder(payload);
+      response = result.response;
       await pool.query(
-        `UPDATE orders SET vm7_status = 'sent', vm7_sent_at = NOW(), vm7_order_number = $2, vm7_store = $3, vm7_response = $4, vm7_error = NULL
+        `UPDATE orders SET vm7_status = 'sent', vm7_sent_at = NOW(), vm7_order_number = $2, vm7_response = $3, vm7_error = NULL
           WHERE id = $1`,
-        [orderId, result.number, storeCode, result.response],
+        [orderId, result.number, result.response],
       );
-      console.info(`[vm7] Pedido ${orderId} gravado no VM7${result.number ? ` (nº ${result.number})` : ''}.`);
+      await log('info', 'sent', `Pedido gravado no VM7${result.number ? ` com o nº ${result.number}` : ''}, loja ${storeCode}`, { orderId, actor, details: { enviado: sent, resposta: response } });
     } catch (error) {
       const outcome = error instanceof Vm7Error ? error.outcome : posting ? 'check' : 'retry';
       const message = error instanceof Vm7Error ? error.message : 'Falha inesperada ao enviar o pedido ao VM7.';
@@ -269,7 +347,36 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
           WHERE id = $1`,
         [orderId, outcome, message.slice(0, 500), RETRY_MAX_SECONDS],
       );
+      await log(outcome === 'retry' ? 'warn' : 'error', outcome, message, { orderId, actor, details: sent && { enviado: sent, resposta: response } });
     }
+    await verify(orderId).catch((error) => console.error(`[vm7] Conferência do pedido ${orderId}:`, error.message));
+  };
+
+  /* Conexão: a API que grava os pedidos e a consulta ao banco do VM7 */
+  const probe = async (run) => {
+    const started = Date.now();
+    try {
+      await run();
+      return { ok: true, ms: Date.now() - started, error: null };
+    } catch (error) {
+      const reason = error?.cause?.code || (error?.name === 'TimeoutError' ? 'sem resposta em 6 segundos' : error.message);
+      return { ok: false, ms: Date.now() - started, error: String(reason).slice(0, 200) };
+    }
+  };
+  const checkConnection = async () => {
+    const [api, database] = await Promise.all([
+      // Só abre o endereço do servidor: qualquer resposta HTTP prova que ele está no ar, sem gravar nada
+      ordersUrl ? probe(async () => { await (await fetch(ordersUrl, { redirect: 'manual', signal: AbortSignal.timeout(6000) })).body?.cancel(); }) : null,
+      catalogKey ? probe(() => readVm7('/v1/products/order-codes', { store: '13', skus: '1' }, 6000)) : null,
+    ]);
+    return { api, database, checkedAt: new Date().toISOString() };
+  };
+  const logConnection = async () => {
+    const { api } = await checkConnection();
+    const { rows } = await pool.query("SELECT event FROM vm7_events WHERE event IN ('online', 'offline') ORDER BY id DESC LIMIT 1");
+    const event = api.ok ? 'online' : 'offline';
+    if (rows[0]?.event === event) return;
+    await log(api.ok ? 'info' : 'error', event, api.ok ? 'API do VM7 conectada' : `API do VM7 fora do ar (${api.error})`);
   };
 
   let running = false;
@@ -292,6 +399,16 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       for (const order of rows) {
         if (await claim(order.id, ['new', 'retry'])) await send(order.id);
       }
+      // Confere de novo, a cada 15 min, o que ainda não bateu e o cancelado na loja que segue aberto no VM7
+      const { rows: unverified } = await pool.query(
+        `SELECT id FROM orders
+          WHERE vm7_status IN ('sent', 'check') AND vm7_claimed_at > NOW() - INTERVAL '30 days'
+            AND (vm7_verified IS NOT TRUE OR (status = 'canceled' AND vm7_order_status IS DISTINCT FROM 'Cancelado'))
+            AND (vm7_verified_at IS NULL OR vm7_verified_at < NOW() - INTERVAL '15 minutes')
+          ORDER BY vm7_verified_at NULLS FIRST LIMIT 20`,
+      );
+      for (const order of unverified) await verify(order.id);
+      await logConnection();
     } catch (error) {
       console.error('[vm7] Falha ao enviar pedidos:', error.message);
     } finally {
@@ -301,10 +418,62 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
 
   return {
     /* Envio pelo painel; false = pedido já enviado, em envio, não pago ou cancelado */
-    resend: async (orderId) => {
+    resend: async (orderId, actor) => {
+      // Envio sem resposta: procura antes no VM7, para não criar uma segunda venda
+      const { rows } = await pool.query("SELECT id FROM orders WHERE id = $1 AND vm7_status = 'check'", [orderId]);
+      if (rows[0]) {
+        await verify(orderId);
+        const { rows: found } = await pool.query("SELECT id FROM orders WHERE id = $1 AND vm7_status = 'sent'", [orderId]);
+        if (found[0]) return true;
+      }
       if (!await claim(orderId, ['new', 'retry', 'error', 'check'])) return false;
-      await send(orderId);
+      await send(orderId, actor);
       return true;
+    },
+    overview: async () => {
+      const [connection, totals, problems, sync] = await Promise.all([
+        checkConnection(),
+        pool.query(
+          `SELECT COUNT(*) FILTER (WHERE vm7_status = 'sent')::int AS sent,
+                  COUNT(*) FILTER (WHERE vm7_status = 'sent' AND vm7_sent_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')::int AS sent_today,
+                  COUNT(*) FILTER (WHERE vm7_status = 'sent' AND vm7_verified)::int AS verified,
+                  COUNT(*) FILTER (WHERE vm7_status = 'sent' AND vm7_verified = FALSE)::int AS mismatched,
+                  COUNT(*) FILTER (WHERE vm7_status IN ('error', 'check') AND status <> 'canceled')::int AS failed,
+                  COUNT(*) FILTER (WHERE payment_status = 'paid' AND status <> 'canceled' AND (vm7_status IN ('retry', 'sending')
+                    OR (vm7_status IS NULL AND paid_at >= (SELECT started_at FROM vm7_sync WHERE id = 1))))::int AS queued,
+                  COALESCE(SUM(total) FILTER (WHERE vm7_status = 'sent'), 0)::float AS sent_value
+             FROM orders`,
+        ),
+        pool.query(
+          `SELECT o.id, c.name, o.total::float AS total, o.vm7_status AS status, o.vm7_order_number AS number, o.vm7_store AS store,
+                  o.vm7_attempts AS attempts, COALESCE(o.vm7_error, o.vm7_issues) AS reason, o.vm7_claimed_at AS at
+             FROM orders o JOIN customers c ON c.id = o.customer_id
+            WHERE (o.vm7_status IN ('error', 'check', 'retry') AND o.status <> 'canceled')
+               OR (o.vm7_status = 'sent' AND o.vm7_verified = FALSE)
+            ORDER BY o.vm7_claimed_at DESC LIMIT 50`,
+        ),
+        pool.query('SELECT started_at FROM vm7_sync WHERE id = 1'),
+      ]);
+      return {
+        enabled: vm7OrdersEnabled,
+        server: ordersUrl || null,
+        paymentForm: PAYMENT_FORM,
+        user: ORDERS_USER,
+        startedAt: sync.rows[0]?.started_at ?? null,
+        connection,
+        totals: totals.rows[0],
+        problems: problems.rows,
+      };
+    },
+    events: async ({ level, before }) => {
+      const { rows } = await pool.query(
+        `SELECT e.id::int, e.order_id, e.level, e.event, e.message, e.actor, e.details, e.created_at, c.name
+           FROM vm7_events e LEFT JOIN orders o ON o.id = e.order_id LEFT JOIN customers c ON c.id = o.customer_id
+          WHERE ($1::text IS NULL OR e.level = $1) AND ($2::bigint IS NULL OR e.id < $2)
+          ORDER BY e.id DESC LIMIT 51`,
+        [level, before],
+      );
+      return { events: rows.slice(0, 50), more: rows.length > 50 };
     },
     start: async () => {
       if (!vm7OrdersEnabled) {

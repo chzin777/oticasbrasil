@@ -36,6 +36,10 @@ interface OrderRecord {
   vm7_order_number?: string | null;
   vm7_store?: string | null;
   vm7_error?: string | null;
+  /* Conferência no banco do VM7: true = igual ao da loja, false = diferente (vm7_issues), null = ainda não conferido */
+  vm7_verified?: boolean | null;
+  vm7_issues?: string | null;
+  vm7_order_status?: string | null;
   email: string;
   name: string;
   phone: string | null;
@@ -108,6 +112,35 @@ const deliveryLabel = (order: OrderRecord) => {
   if (isPickup(order)) return pickupStoreOf(order)?.label ? `Retirada · ${pickupStoreOf(order)?.label}` : 'Retirada na loja';
   const service = order.shipping_service ? SHIPPING_NAMES[order.shipping_service] || order.shipping_service : '';
   return service ? `Correios · ${service}` : 'Entrega';
+};
+
+/* Integração com o VM7: foi gravado lá e está igual ao da loja? */
+type Vm7Key = 'ok' | 'checking' | 'mismatch' | 'failed' | 'queued' | 'none';
+const VM7: Record<Vm7Key, { label: string; icon: string; tone: string }> = {
+  ok: { label: 'Integrado e conferido', icon: 'check_circle', tone: 'text-emerald-700' },
+  checking: { label: 'Integrado, conferindo', icon: 'hourglass_top', tone: 'text-sky-700' },
+  mismatch: { label: 'Integrado com diferença', icon: 'warning', tone: 'text-amber-700' },
+  failed: { label: 'Falhou', icon: 'error', tone: 'text-red-700' },
+  queued: { label: 'Enviando', icon: 'sync', tone: 'text-sky-700' },
+  none: { label: 'Não integrado', icon: 'cloud_off', tone: 'text-[#8a93a8]' },
+};
+const vm7KeyOf = (order: OrderRecord): Vm7Key => {
+  switch (order.vm7_status) {
+    case 'sent': return order.vm7_verified === true ? 'ok' : order.vm7_verified === false ? 'mismatch' : 'checking';
+    case 'error': case 'check': return 'failed';
+    case 'retry': case 'sending': return 'queued';
+    default: return 'none';
+  }
+};
+const Vm7Badge: React.FC<{ order: OrderRecord }> = ({ order }) => {
+  const state = VM7[vm7KeyOf(order)];
+  const reason = order.vm7_error || order.vm7_issues || '';
+  return (
+    <span title={reason || undefined} className={`inline-flex items-center gap-1 text-[11px] font-semibold ${state.tone}`}>
+      <span className="material-symbols-outlined text-[16px]">{state.icon}</span>
+      {state.label}
+    </span>
+  );
 };
 
 /* Próximo passo sugerido para a equipe ("packing" abre a Conferência com o pedido) */
@@ -760,7 +793,9 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
                 <p className="text-[13px] text-[#4a5671]">
                   Pedido gravado{order.vm7_store ? ` na loja ${order.vm7_store}` : ''}
                   {order.vm7_order_number && <> · nº <span className="select-all font-bold text-[#0b1736]">{order.vm7_order_number}</span></>}
-                  {order.status === 'canceled' && <span className="mt-1 block font-semibold text-red-700">Pedido cancelado na loja: cancele também no VM7.</span>}
+                  {order.vm7_order_status && <> · {order.vm7_order_status}</>}
+                  <span className="mt-1.5 block"><Vm7Badge order={order} /></span>
+                  {order.vm7_issues && <span className="mt-1 block break-words text-amber-800">{order.vm7_issues}</span>}
                 </p>
               ) : order.vm7_status === 'sending' ? (
                 <p className="text-[13px] text-[#4a5671]">Enviando o pedido ao VM7.</p>
@@ -897,6 +932,7 @@ const TrackingField: React.FC<{ value: string; state: SaveState; onChange: (valu
 export const OrdersTab: React.FC = () => {
   const toast = useToast();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [vm7, setVm7] = useState('all');
   const [vm7Enabled, setVm7Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
@@ -940,23 +976,25 @@ export const OrdersTab: React.FC = () => {
     return orders.filter((o) => active.match(o)
       && (method === 'all' || o.payment_method === method)
       && (delivery === 'all' || (delivery === 'pickup' ? isPickup(o) : !isPickup(o)))
+      && (vm7 === 'all' || (vm7 === 'problem' ? ['mismatch', 'failed'].includes(vm7KeyOf(o)) : vm7KeyOf(o) === vm7))
       && (!term
         || o.id.toLowerCase().startsWith(term)
         || o.name.toLowerCase().includes(term)
         || o.email.toLowerCase().includes(term)
         || (digits.length >= 4 && (o.phone || '').replace(/\D/g, '').includes(digits))
         || (o.tracking_code || '').toLowerCase().includes(term)
+        || (o.vm7_order_number || '') === term
         || o.items.some((item) => [item.product.name, item.internalName, item.reference, item.sku]
           .some((value) => (value || '').toLowerCase().includes(term)))));
-  }, [orders, tab, query, method, delivery]);
+  }, [orders, tab, query, method, delivery, vm7]);
 
-  useEffect(() => { setPage(1); }, [tab, query, method, delivery]);
+  useEffect(() => { setPage(1); }, [tab, query, method, delivery, vm7]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const openOrder = openId ? orders.find((o) => o.id === openId) || null : null;
-  const hasFilters = !!query || method !== 'all' || delivery !== 'all';
+  const hasFilters = !!query || method !== 'all' || delivery !== 'all' || vm7 !== 'all';
 
   return (
     <section className="space-y-5">
@@ -1036,7 +1074,15 @@ export const OrdersTab: React.FC = () => {
               className="w-full rounded-xl border border-[#e1e6f0] bg-[#fafbfd] py-2.5 pl-10 pr-3 text-sm text-[#0b1736] placeholder:text-[#a3abbd] focus:border-[#4156b8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4156b8]/15"
             />
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <div className="w-48">
+              <CustomSelect
+                value={vm7}
+                onChange={setVm7}
+                aria-label="Integração com o VM7"
+                options={[{ value: 'all', label: 'VM7: todos' }, { value: 'ok', label: 'Integrados e conferidos' }, { value: 'problem', label: 'Com problema no VM7' }, { value: 'queued', label: 'Enviando ao VM7' }, { value: 'none', label: 'Não integrados' }]}
+              />
+            </div>
             <div className="w-48">
               <CustomSelect
                 value={method}
@@ -1074,7 +1120,7 @@ export const OrdersTab: React.FC = () => {
             <p className="mt-3 font-bold text-[#142344]">{orders.length ? 'Nenhum pedido encontrado' : 'Nenhum pedido ainda'}</p>
             <p className="mt-1 text-sm text-[#7b8495]">{orders.length ? 'Mude a aba ou os filtros.' : 'Os pedidos feitos na loja aparecem aqui.'}</p>
             {hasFilters && (
-              <button type="button" onClick={() => { setQuery(''); setMethod('all'); setDelivery('all'); }} className="mt-4 text-sm font-bold text-[#4156b8] hover:underline cursor-pointer">
+              <button type="button" onClick={() => { setQuery(''); setMethod('all'); setDelivery('all'); setVm7('all'); }} className="mt-4 text-sm font-bold text-[#4156b8] hover:underline cursor-pointer">
                 Limpar filtros
               </button>
             )}
@@ -1091,6 +1137,7 @@ export const OrdersTab: React.FC = () => {
                   <th className="px-3 py-2.5 font-semibold">Pagamento</th>
                   <th className="px-3 py-2.5 font-semibold">Entrega</th>
                   <th className="px-3 py-2.5 font-semibold">Situação</th>
+                  <th className="px-3 py-2.5 font-semibold">VM7</th>
                   <th className="px-5 py-2.5 text-right font-semibold">Total</th>
                 </tr>
               </thead>
@@ -1132,6 +1179,10 @@ export const OrdersTab: React.FC = () => {
                         {order.tracking_code && <span className="block font-mono text-[11px] text-[#8a93a8]">{order.tracking_code}</span>}
                       </td>
                       <td className="px-3 py-3.5"><StatusPill status={order.status} /></td>
+                      <td className="px-3 py-3.5">
+                        <Vm7Badge order={order} />
+                        {order.vm7_order_number && <span className="block text-[11px] text-[#8a93a8]">nº {order.vm7_order_number}{order.vm7_store ? ` · loja ${order.vm7_store}` : ''}</span>}
+                      </td>
                       <td className="px-5 py-3.5 text-right">
                         <span className="font-bold tabular-nums text-[#0b1736]">{currency(order.total)}</span>
                       </td>
@@ -1157,7 +1208,7 @@ export const OrdersTab: React.FC = () => {
                         <p className="mt-0.5 truncate text-[11px] text-[#8a93a8]">
                           #{shortId(order.id)} · {new Date(order.created_at).toLocaleDateString('pt-BR')} · <span className={p.tone}>{p.label}</span>
                         </p>
-                        <div className="mt-1.5"><StatusPill status={order.status} /></div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><StatusPill status={order.status} /><Vm7Badge order={order} /></div>
                       </div>
                       <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">chevron_right</span>
                     </button>

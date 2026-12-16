@@ -2716,10 +2716,28 @@ app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('orders'),
   try {
     if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     if (!vm7OrdersEnabled) return jsonError(res, 503, 'O envio de pedidos ao VM7 está desligado.');
-    if (!await vm7Orders.resend(req.params.id)) return jsonError(res, 409, 'Só dá para enviar pedido pago, não cancelado e que ainda não foi ao VM7.');
+    if (!await vm7Orders.resend(req.params.id, req.admin.name)) return jsonError(res, 409, 'Só dá para enviar pedido pago, não cancelado e que ainda não foi ao VM7.');
     const { rows } = await pool.query('SELECT vm7_status, vm7_order_number, vm7_error FROM orders WHERE id = $1', [req.params.id]);
     if (rows[0]?.vm7_status !== 'sent') return jsonError(res, 422, rows[0]?.vm7_error || 'O VM7 não gravou o pedido.');
     res.json({ orderNumber: rows[0].vm7_order_number });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* Página Integração VM7: conexão, totais, pedidos com problema e registros */
+app.get('/api/admin/vm7', requireAdmin('orders'), async (_req, res, next) => {
+  try {
+    res.json(await vm7Orders.overview());
+  } catch (error) {
+    next(error);
+  }
+});
+app.get('/api/admin/vm7/events', requireAdmin('orders'), async (req, res, next) => {
+  try {
+    const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
+    const before = /^\d{1,15}$/.test(String(req.query.before || '')) ? String(req.query.before) : null;
+    res.json(await vm7Orders.events({ level, before }));
   } catch (error) {
     next(error);
   }
