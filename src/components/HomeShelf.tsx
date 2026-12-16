@@ -150,6 +150,9 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
 /* "Ver todas" da fileira do celular conforme a origem da vitrine */
 const MORE_PATHS: Partial<Record<HomeProductList['source'], string>> = {
   discounted: '/todos-os-produtos?lista=ofertas',
+  'best-sellers': '/todos-os-produtos?lista=mais-vendidos',
+  launches: '/todos-os-produtos?lista=novos',
+  'this-week': '/todos-os-produtos?lista=novos',
   armacoes: '/armacoes',
   'oculos-de-sol': '/oculos-de-sol',
   'lentes-de-grau': '/lentes-de-grau',

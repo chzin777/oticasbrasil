@@ -45,6 +45,7 @@ const ShowcasesTab = screen(() => import('./admin/ShowcasesTab').then((m) => ({ 
 const ReviewsTab = screen(() => import('./admin/ReviewsTab').then((m) => ({ default: m.ReviewsTab })));
 const QuestionsTab = screen(() => import('./admin/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
 const InsightsTab = screen(() => import('./admin/InsightsTab').then((m) => ({ default: m.InsightsTab })));
+const MarketPricesTab = screen(() => import('./admin/MarketPricesTab').then((m) => ({ default: m.MarketPricesTab })));
 const ReturnsTab = screen(() => import('./admin/ReturnsTab').then((m) => ({ default: m.ReturnsTab })));
 const PackingPage = screen(() => import('./admin/PackingPage').then((m) => ({ default: m.PackingPage })));
 const DiscountsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.DiscountsTab })));
@@ -70,6 +71,7 @@ const TAB_PATHS: Record<string, string> = {
   reviews: 'avaliacoes',
   questions: 'perguntas',
   insights: 'relatorios',
+  'market-prices': 'precos-da-internet',
   discounts: 'descontos',
   coupons: 'cupons',
   'free-shipping': 'frete-gratis',
@@ -113,6 +115,7 @@ const TABS: TabDef[] = [
   { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', ownHeader: true, el: <ReviewsTab /> },
   { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', ownHeader: true, el: <QuestionsTab /> },
   { id: 'insights', label: 'Relatórios', desc: 'Acessos do site, cliques, conversão dos produtos e buscas', icon: 'query_stats', permission: 'catalog', ownHeader: true, el: <InsightsTab /> },
+  { id: 'market-prices', label: 'Preços da internet', desc: 'Onde estamos caros ou baratos em relação a outras lojas', icon: 'travel_explore', permission: 'catalog', ownHeader: true, el: <MarketPricesTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
   { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', ownHeader: true, el: <FreeShippingTab /> },
@@ -126,7 +129,7 @@ const TABS: TabDef[] = [
 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers', 'product-alerts'] },
-  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights'] },
+  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights', 'market-prices'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'banners', 'page-editor'] },
 ];
 

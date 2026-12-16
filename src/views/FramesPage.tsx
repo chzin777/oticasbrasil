@@ -1,4 +1,4 @@
-import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
+import { collapseVariants, colorFilterNameOf, colorFilterOptions, soldOutLast } from '../lib/variants';
 import { ProductCard } from '../components/ProductCard';
 import { ProductGridSkeleton } from '../components/ProductSkeleton';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -184,7 +184,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
     }));
   }, [framesProducts, filters, searchQuery]);
 
-  // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas do último mês; novos: ativados por último
+  // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas das lojas; novos: ativados por último
   const listedProducts = useMemo(() => {
     let base = filteredProducts;
     if (urlView?.brand) base = base.filter((p) => p.brand.trim().toLowerCase() === urlView.brand!.toLowerCase());
@@ -193,12 +193,13 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       const ids = genderProductIds(urlView.gender);
       base = base.filter((p) => ids.has(p.id));
     }
-    if (listMode === 'ofertas') return base.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a));
-    if (listMode === 'mais-vendidos') return [...base].sort((a, b) => monthSoldOf(b) - monthSoldOf(a));
-    if (listMode === 'novos') return [...base].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || ''));
+    const bySales = (a: EyewearProduct, b: EyewearProduct) => (a.salesRank ?? 1e9) - (b.salesRank ?? 1e9) || monthSoldOf(b) - monthSoldOf(a);
+    if (listMode === 'ofertas') return soldOutLast(base.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a)));
+    if (listMode === 'mais-vendidos') return soldOutLast([...base].sort(bySales));
+    if (listMode === 'novos') return soldOutLast([...base].sort((a, b) => (b.activatedAt || '').localeCompare(a.activatedAt || '')));
     // Presentes: os mais vendidos primeiro, depois os com mais desconto
-    if (listMode === 'presentes') return [...base].sort((a, b) => (monthSoldOf(b) - monthSoldOf(a)) || (discountOf(b) - discountOf(a)));
-    if (urlView?.maxPrice) return [...base].sort((a, b) => b.price - a.price);
+    if (listMode === 'presentes') return soldOutLast([...base].sort((a, b) => bySales(a, b) || (discountOf(b) - discountOf(a))));
+    if (urlView?.maxPrice) return soldOutLast([...base].sort((a, b) => b.price - a.price));
     return base;
   }, [filteredProducts, listMode, urlView, monthSoldOf, storeVersion]);
 

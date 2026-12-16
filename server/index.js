@@ -18,9 +18,11 @@ import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { externalizeInlineImages, resizedMedia } from './media.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { registerAnalytics } from './analytics.js';
+import { registerMarketPrices } from './marketPrices.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
-import { modelKeyOf, withCustomerName } from './productNames.js';
+import { withCustomerName } from './productNames.js';
+import { availableUnits, groupByModel, rankSales, withLiveStock, withSalesRank } from './catalogView.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -32,6 +34,7 @@ import {
   validateIntegrationConfig,
   crmCustomerProfile,
   crmMarketPrice,
+  crmSalesRanking,
 } from './integration.js';
 
 const { Pool } = pg;
@@ -324,7 +327,7 @@ const currentProducts = (state) => {
     ...erpProducts,
     ...custom,
     accessoryProduct,
-  ].map(withCustomerName);
+  ].map((product) => withCustomerName(product, catalogStockCache.map?.get(String(product?.id))?.name));
 };
 
 const lowerEmail = (value) => String(value || '').trim().toLowerCase();
@@ -473,7 +476,7 @@ app.get('/api/store/state', async (req, res, next) => {
       ...state,
       coupons: null,
       overrides: {},
-      custom: (Array.isArray(state.custom) ? state.custom : []).map(withCustomerName).map(withoutInternalNames),
+      custom: (Array.isArray(state.custom) ? state.custom : []).map((product) => withCustomerName(product)).map(withoutInternalNames),
     } : null });
   } catch (error) {
     next(error);
@@ -564,15 +567,34 @@ const loadReviewStats = async () => {
   reviewStatsCache = { at: Date.now(), map };
   return map;
 };
-const LOW_STOCK_MAX = 3;
-/* Estrelas (avaliações aprovadas) e selo "Últimas unidades" (estoque atual do ERP entre 1 e 3) */
+/* Estrelas das avaliações aprovadas + estoque atual do VM7 (selo "Últimas unidades" e "Esgotado") */
 const withReviewStats = (product, stats, stock) => {
   const row = stats.get(product.id);
-  const erp = stock?.get(String(product.sku || product.id).trim());
-  const total = erp?.total;
-  const modelKey = modelKeyOf(erp?.name || product.erpName || product.name, product.brand);
-  const lowStock = typeof total === 'number' && total > 0 && total <= LOW_STOCK_MAX;
-  return { ...withoutInternalNames(product), ...(row ? { rating: row.average, reviewCount: row.count } : {}), ...(modelKey ? { modelKey } : {}), lowStock };
+  return { ...withLiveStock(withoutInternalNames(product), stock), ...(row ? { rating: row.average, reviewCount: row.count } : {}) };
+};
+
+/* Vendas das lojas físicas nos últimos 90 dias (vêm do CRM), guardadas por 12h; sem resposta, vale a última lista recebida */
+const SALES_RANKING_KEY = 'store:sales-ranking:v1';
+let salesRanking = { at: 0, ranks: null, loading: null };
+const loadSalesRanking = () => {
+  if (!salesRanking.loading && Date.now() - salesRanking.at > 30 * 60 * 1000) {
+    salesRanking.loading = (async () => {
+      const saved = await redis.get(SALES_RANKING_KEY).then((value) => (value ? JSON.parse(value) : null)).catch(() => null);
+      let sales = saved?.sales;
+      if (!sales || Date.now() - saved.at > 12 * 60 * 60 * 1000) {
+        const fresh = await crmSalesRanking();
+        if (fresh?.length) {
+          sales = fresh;
+          await redis.set(SALES_RANKING_KEY, JSON.stringify({ at: Date.now(), sales })).catch(() => undefined);
+        }
+      }
+      salesRanking = { at: Date.now(), ranks: sales ? rankSales(sales) : salesRanking.ranks, loading: null };
+    })().catch((error) => {
+      console.warn('[mais-vendidos] Vendas das lojas indisponíveis:', error.message);
+      salesRanking = { ...salesRanking, at: Date.now(), loading: null };
+    });
+  }
+  return salesRanking.ranks;
 };
 
 app.get('/api/store/products', async (req, res, next) => {
@@ -581,7 +603,10 @@ app.get('/api/store/products', async (req, res, next) => {
     const products = currentProducts(state);
     const [stats, stock] = await Promise.all([loadReviewStats().catch(() => new Map()), getCatalogStock().catch(() => null)]);
     if (req.query.scope === 'active') {
-      return sendJsonCompressed(req, res, { products: products.filter((product) => product.active === true).map((product) => withReviewStats(product, stats, stock)) });
+      const ranks = loadSalesRanking();
+      const storefront = groupByModel(products.filter((product) => product.active === true).map((product) => withReviewStats(product, stats, stock)), stock)
+        .map((product) => withSalesRank(product, ranks));
+      return sendJsonCompressed(req, res, { products: storefront });
     }
 
     const [promotions, flashSold] = await Promise.all([loadPromotions(pool), loadFlashSold(pool)]);
@@ -790,10 +815,11 @@ const getCatalogStock = async () => {
     const quantity = isClosedStore(store) ? 0 : Number(row.QTDE_EST_DISP) || 0;
     let entry = map.get(sku);
     if (!entry) {
-      entry = { total: 0, byStore: new Map(), name: String(row.PRODUTO || '').trim() };
+      entry = { total: 0, byStore: new Map(), storeNames: new Map(), name: String(row.PRODUTO || '').trim() };
       map.set(sku, entry);
     }
     entry.total += quantity;
+    entry.storeNames.set(store, String(row.UNEM_NOME ?? '').trim());
     entry.byStore.set(store, (entry.byStore.get(store) || 0) + quantity);
   }
   catalogStockCache = { at: Date.now(), map };
@@ -952,8 +978,9 @@ async function fetchAllProductsFromIntegration() {
 
     // Página falhou (ERP lento): o catálogo veio pela metade e sumiria lojas e produtos.
     // Mantém o último catálogo completo e só tenta de novo na próxima visita.
-    if (failedPages > 0) {
-      const backup = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
+    // Por páginas o catálogo também para em 10 mil linhas: bem menor que o último completo, deixaria produto com estoque como esgotado
+    const backup = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
+    if (failedPages > 0 || (backup && allItems.length < backup.data.length * 0.8)) {
       const fallback = backup && backup.data.length >= allItems.length ? backup : result;
       try {
         await redis.set(ALL_PRODUCTS_CACHE_KEY, JSON.stringify(fallback), { EX: 120 });
@@ -2028,6 +2055,18 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
       });
     }
 
+    // Estoque do VM7 somado em todas as lojas: produto esgotado não é vendido, mesmo que já estivesse na sacola
+    const liveStock = await getCatalogStock().catch(() => null);
+    const wanted = new Map();
+    for (const item of orderItems) wanted.set(item.product, (wanted.get(item.product) || 0) + item.quantity);
+    for (const [product, quantity] of wanted) {
+      const units = product.id === accessoryProduct.id ? null : availableUnits(product, liveStock);
+      if (units === null || units >= quantity) continue;
+      return jsonError(res, 409, units === 0
+        ? `${product.name} esgotou. Remova o produto da sacola para continuar.`
+        : `${product.name} tem só ${units} ${units === 1 ? 'unidade' : 'unidades'} em estoque. Ajuste a quantidade.`);
+    }
+
     // Retirada: a loja escolhida precisa ter estoque de todos os itens (quando o ERP informa o estoque)
     if (deliveryMethod === 'boutique') {
       const pickupStoreId = String(req.body?.pickupStoreId || '').slice(0, 64);
@@ -2951,6 +2990,8 @@ const promotionsModule = registerPromotions(app, {
   siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });
 
+const marketPrices = registerMarketPrices(app, { pool, redis, requireAdmin, loadStoreState, currentProducts, getCatalogStock, crmMarketPrice });
+
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
 // Fotos de produtos hospedadas no servidor (volume oticas_site_media); nomes nunca mudam, então cache longo
 app.use('/media', resizedMedia(path.join(root, 'media')));
@@ -3007,8 +3048,11 @@ const start = async () => {
   }
   startIntegrationWorker(pool);
   startPixReminderWorker(pool);
+  void getCatalogStock().catch(() => undefined);
+  loadSalesRanking();
   engagement.start();
   promotionsModule.start();
+  if (integrationConfigured) marketPrices.start();
   setTimeout(() => void completeDeliveredOrders(), 2 * 60 * 1000);
   setInterval(() => void completeDeliveredOrders(), 30 * 60 * 1000);
   const cleanGuests = () => removeIdleGuests(pool).catch((error) => console.warn('[visitantes] limpeza:', error.message));

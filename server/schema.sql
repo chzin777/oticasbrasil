@@ -585,3 +585,11 @@ CREATE TABLE IF NOT EXISTS product_impressions (
   total INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, product_id)
 );
+
+-- Preços do mesmo modelo em outras lojas da internet (painel > Preços da internet), pesquisados uma vez por semana
+CREATE TABLE IF NOT EXISTS market_prices (
+  model_key TEXT PRIMARY KEY,
+  offers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  checked_at TIMESTAMPTZ,
+  attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

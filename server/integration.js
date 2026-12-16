@@ -323,6 +323,21 @@ export const crmCustomerProfile = async (identity) => {
   }
 };
 
+/* Óculos e armações vendidos nas lojas físicas nos últimos 90 dias, por código do VM7; null = CRM fora do ar */
+export const crmSalesRanking = async () => {
+  if (!integrationConfigured) return null;
+  const response = await fetch(`${crmApiUrl}/api/integrations/ecommerce/sales-ranking`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${integrationSecret}`, 'Content-Type': 'application/json' },
+    body: '{}',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { sales } = await response.json();
+  return Array.isArray(sales) ? sales : null;
+};
+
 /* Preço do mesmo produto em outras lojas da internet (o CRM pesquisa e guarda por um dia); null = não deu para pesquisar */
 export const crmMarketPrice = async (product) => {
   if (!integrationConfigured) return null;

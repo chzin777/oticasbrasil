@@ -11,7 +11,7 @@ import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { ShareButton } from '../components/ShareButton';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
-import { collapseVariants, colorOptionsOf, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
+import { collapseVariants, colorOptionsOf, isSoldOut, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout } from '../lib/pageLayout';
 import { PageBuilderBlocks } from '../components/PageBuilderBlocks';
 import { photo, photoSet } from '../lib/photo';
@@ -78,7 +78,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     // Outras cores do mesmo modelo já aparecem na escolha de variação, não nos similares
     const ownGroup = variantKeyOf(product);
     return collapseVariants(CATALOG_PRODUCTS.filter(
-      (p) => p.active === true && p.brand === product.brand && p.id !== product.id && (!ownGroup || variantKeyOf(p) !== ownGroup),
+      (p) => p.active === true && !isSoldOut(p) && p.brand === product.brand && p.id !== product.id && (!ownGroup || variantKeyOf(p) !== ownGroup),
     )).slice(0, 20).map(withOffer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.brand, product.id, CATALOG_PRODUCTS.length, promotions]);
@@ -187,7 +187,6 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const currentColor = variantColorOf(product);
   const currentSize = variantSizeOf(product);
   const colorLabel = hasVariants ? currentColor : selectedColor.name;
-  const isSoldOut = (p: EyewearProduct) => p.stockByStore !== undefined && (p.stock ?? 0) <= 0;
   // Cores do modelo (um círculo cada) e tamanhos da cor escolhida
   const variantColors = useMemo(() => {
     const map = new Map<string, { name: string; hex: string; image: string; soldOut: boolean }>();
@@ -774,7 +773,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                             current ? 'border-[#061748] ring-2 ring-white ring-inset' : 'border-[#e0e3e5] hover:scale-110'
                           } ${color.soldOut ? 'opacity-40' : ''}`}
                           // Sem cor definida no painel, o círculo mostra a foto da variação
-                          style={color.hex ? { backgroundColor: color.hex } : { backgroundImage: `url("${color.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                          style={color.hex ? { backgroundColor: color.hex } : { backgroundImage: `url("${photo(color.image, 160)}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
                         >
                           {color.soldOut && <span className="absolute left-1/2 top-1/2 h-[2px] w-9 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-[#767680]" />}
                         </button>

@@ -1,4 +1,5 @@
 import { loadFlashSold, loadPromotions, withFlashOffer } from './promotions.js';
+import { availableUnits } from './catalogView.js';
 import { productPath } from './productUrl.js';
 import { enqueueIntegrationEvent } from './integration.js';
 import { orderLink } from './guests.js';
@@ -250,7 +251,7 @@ export const registerEngagement = (app, deps) => {
         const now = Date.now();
         return new Map(products.map((raw) => {
           const product = withFlashOffer(raw, promotions.flashOffers, sold, now);
-          return [product.id, seoProduct(product, summaries.get(product.id), stock?.get(product.id)?.total)];
+          return [product.id, seoProduct(product, summaries.get(product.id), availableUnits(product, stock) ?? undefined)];
         }));
       });
     seoCatalog = { at: Date.now(), promise };

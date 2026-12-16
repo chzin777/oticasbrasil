@@ -204,7 +204,7 @@ export interface DiscountPolicy {
 }
 
 /* Vitrines da home: cada lista vira uma seção de produtos na página inicial */
-export type HomeListSource = 'manual' | 'all' | 'discounted' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
+export type HomeListSource = 'manual' | 'all' | 'best-sellers' | 'launches' | 'this-week' | 'discounted' | 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau' | 'rayban-meta';
 
 /** Onde a vitrine aparece na home: cada lugar é uma seção que pode ser reordenada no editor de páginas */
 export type HomeListPlacement = 'featured' | 'exclusive' | 'collection' | 'catalog';
@@ -228,6 +228,9 @@ export interface HomeProductList {
 export const HOME_LIST_SOURCES: { value: HomeListSource; label: string }[] = [
   { value: 'manual', label: 'Produtos escolhidos a dedo' },
   { value: 'all', label: 'Automático: todos os produtos ativos' },
+  { value: 'best-sellers', label: 'Automático: mais vendidos nas lojas (últimos 90 dias)' },
+  { value: 'launches', label: 'Automático: lançamentos (últimos cadastrados no VM7)' },
+  { value: 'this-week', label: 'Automático: ativados no site nos últimos 7 dias' },
   { value: 'discounted', label: 'Automático: produtos em promoção' },
   { value: 'armacoes', label: 'Automático: armações' },
   { value: 'oculos-de-sol', label: 'Automático: óculos de sol' },
@@ -285,9 +288,9 @@ export const DEFAULT_HOME_LISTS: HomeProductList[] = [
     placement: 'exclusive',
     rows: 3,
   }),
-  defaultList({ id: 'novidades-da-semana', title: 'Novidades da Semana', subtitle: '', source: 'all', limit: 20, placement: 'collection' }),
-  defaultList({ id: 'mais-vendidos', title: 'Mais Vendidos', subtitle: '', source: 'armacoes', limit: 20, placement: 'collection' }),
-  defaultList({ id: 'lancamentos', title: 'Lançamentos', subtitle: '', source: 'oculos-de-sol', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'novidades-da-semana', title: 'Novidades da Semana', subtitle: '', source: 'this-week', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'mais-vendidos', title: 'Mais Vendidos', subtitle: '', source: 'best-sellers', limit: 20, placement: 'collection' }),
+  defaultList({ id: 'lancamentos', title: 'Lançamentos', subtitle: '', source: 'launches', limit: 20, placement: 'collection' }),
   defaultList({ id: 'ofertas-especiais', title: 'Ofertas Especiais', subtitle: '', source: 'discounted', limit: 20, placement: 'collection' }),
 ];
 
@@ -956,6 +959,20 @@ export const saveHomeLists = (lists: HomeProductList[]): boolean => {
   return commit();
 };
 
+/* Produtos de uma origem automática, já na ordem dela: mais vendidos pelas vendas das lojas, lançamentos pelo código
+   do VM7 (os maiores são os cadastrados por último) e novidades da semana pela data em que foram ativados no site */
+const automaticProducts = (source: HomeListSource, products: EyewearProduct[]): EyewearProduct[] => {
+  if (source === 'all') return products;
+  if (source === 'discounted') return products.filter((p) => p.originalPrice && p.originalPrice > p.price);
+  if (source === 'best-sellers') return products.filter((p) => p.salesRank).sort((a, b) => a.salesRank! - b.salesRank!);
+  if (source === 'launches') return products.filter((p) => /^\d+$/.test(p.id)).sort((a, b) => Number(b.id) - Number(a.id));
+  if (source === 'this-week') {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    return products.filter((p) => (p.activatedAt || '') >= since).sort((a, b) => b.activatedAt!.localeCompare(a.activatedAt!));
+  }
+  return products.filter((p) => p.category === source);
+};
+
 /* Produtos de uma vitrine, na ordem em que aparecem na home (só ativos) */
 export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearProduct[]): EyewearProduct[] => {
   if (list.source === 'manual') {
@@ -967,9 +984,7 @@ export const resolveHomeList = (list: HomeProductList, activeProducts: EyewearPr
     .filter((pin) => byId.has(pin.productId))
     .sort((a, b) => a.position - b.position);
   const pinnedIds = new Set(pins.map((pin) => pin.productId));
-  const result = collapseVariants(activeProducts
-    .filter((p) => !pinnedIds.has(p.id) && (list.source === 'all'
-      || (list.source === 'discounted' ? Boolean(p.originalPrice && p.originalPrice > p.price) : p.category === list.source))));
+  const result = collapseVariants(automaticProducts(list.source, activeProducts.filter((p) => !pinnedIds.has(p.id))));
   // Fixados entram na posição pedida (1 = primeiro), empurrando os automáticos; outras cores do mesmo modelo saem da lista
   pins.forEach((pin) => {
     const product = byId.get(pin.productId)!;

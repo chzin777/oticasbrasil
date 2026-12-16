@@ -65,7 +65,7 @@ export const variantColorOf = (product: EyewearProduct): string => {
 export const variantSizeOf = (product: EyewearProduct): string => {
   if (clean(product.variantSize)) return clean(product.variantSize);
   const parsed = parseName(product);
-  return (parsed ? splitRest(parsed.rest).size : '') || clean(product.calibre);
+  return (parsed ? splitRest(parsed.rest).size : '') || (/^\d{2}(?!\d)/.test(clean(product.calibre)) ? clean(product.calibre) : '');
 };
 
 export const variantLabelOf = (product: EyewearProduct): string =>
@@ -101,8 +101,13 @@ export const variantHexOf = (product: EyewearProduct, fallback = '#9aa0a6'): str
   return COLOR_WORDS.find(([re]) => re.test(name))?.[1] ?? fallback;
 };
 
-/* Ordem dentro do grupo: principal primeiro, depois com estoque, depois pelo nome */
-const rank = (p: EyewearProduct) => (p.variantPrimary ? 0 : 2) + ((p.stock ?? 0) > 0 ? 0 : 1);
+/* Sem estoque no VM7 (produto cadastrado à mão não informa estoque) */
+export const isSoldOut = (p: EyewearProduct): boolean => p.stockByStore !== undefined && (p.stock ?? 0) <= 0;
+/* Esgotados no fim da lista, sem mudar a ordem dos outros */
+export const soldOutLast = (products: EyewearProduct[]): EyewearProduct[] => [...products.filter((p) => !isSoldOut(p)), ...products.filter(isSoldOut)];
+
+/* Ordem dentro do grupo: com estoque primeiro, depois a principal, depois pelo nome */
+const rank = (p: EyewearProduct) => (isSoldOut(p) ? 2 : 0) + (p.variantPrimary ? 0 : 1);
 const sortVariants = (list: EyewearProduct[]) =>
   [...list].sort((a, b) => rank(a) - rank(b) || variantLabelOf(a).localeCompare(variantLabelOf(b), 'pt-BR', { numeric: true }));
 
@@ -131,9 +136,8 @@ export const variantsOf = (product: EyewearProduct, products: EyewearProduct[]):
 const swatchesOf = (list: EyewearProduct[]) => {
   const seen = new Map<string, { name: string; hex: string; image: string }>();
   list.forEach((p) => {
-    const soldOut = p.stockByStore !== undefined && (p.stock ?? 0) <= 0;
     const name = variantColorOf(p);
-    if (soldOut || seen.has(name)) return;
+    if (isSoldOut(p) || seen.has(name)) return;
     seen.set(name, { name, hex: variantHexOf(p, ''), image: p.image });
   });
   return [...seen.values()];
@@ -145,7 +149,7 @@ const swatchesWithFallback = (list: EyewearProduct[], own: EyewearProduct = list
   return swatches.length ? swatches : [{ name: variantColorOf(own), hex: variantHexOf(own, ''), image: own.image }];
 };
 
-/* Vitrines: um card por grupo (a variação principal, ou a primeira com estoque), mantendo a ordem da lista */
+/* Vitrines: um card por grupo (a variação principal, ou a primeira com estoque), mantendo a ordem da lista (esgotados no fim) */
 export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] => {
   const groups = groupByVariant(products);
   const chosen = new Map<string, EyewearProduct>();
@@ -164,13 +168,14 @@ export const collapseVariants = (products: EyewearProduct[]): EyewearProduct[] =
     const pick = chosen.get(key)!;
     result.push({ ...pick, variantCount: list.length, variantSwatches: swatchesWithFallback(list, pick) });
   });
-  return result;
+  return soldOutLast(result);
 };
 
 /* Filtro de cor da loja: só nomes de cor de verdade (o VM7 manda apenas o código numérico, que não serve ao cliente) */
 export const colorFilterNameOf = (product: EyewearProduct): string => {
-  const name = variantColorOf(product);
-  return /[a-zà-ú]/i.test(name) && !/^[A-Z]?\d[\d/ .-]*$/i.test(name) ? name : '';
+  // "Dourado 001/58" vira "Dourado"; só o código ("C4", "622/T357") não entra no filtro
+  const name = variantColorOf(product).split(' ').filter((word) => !/\d/.test(word) || /^G-?15$/i.test(word)).join(' ');
+  return /[a-zà-ú]{3,}/i.test(name) ? name : '';
 };
 
 /* Cor do círculo de cada nome de cor do filtro (primeiro produto com aquele nome) */

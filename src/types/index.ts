@@ -116,6 +116,8 @@ export interface EyewearProduct {
   flashOffer?: { id: string; name: string; endsAt: string; remaining: number | null; units?: number; basePrice: number };
   /** Só na loja: estoque atual do ERP entre 1 e 3 (selo "Últimas unidades"; calculado pelo servidor, não salvo) */
   lowStock?: boolean;
+  /** Só na loja: posição do modelo nas vendas das lojas físicas nos últimos 90 dias (1 = mais vendido) */
+  salesRank?: number;
   /** Só nas vitrines: quantas opções o grupo tem (calculado, não salvo) */
   variantCount?: number;
   /** Só nas vitrines: cores disponíveis (com estoque) do modelo, para os círculos do card (calculado, não salvo) */

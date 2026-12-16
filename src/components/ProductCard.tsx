@@ -7,6 +7,7 @@ import { ProductCardImage } from './ProductCardImage';
 import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
 import { photo } from '../lib/photo';
+import { isSoldOut } from '../lib/variants';
 import { useIsWide } from '../lib/useMedia';
 import { useProductImpression } from '../lib/track';
 
@@ -97,9 +98,11 @@ const PixBadge: React.FC<{ percent: number }> = ({ percent }) => (
     : null
 );
 
-/* Selo "Últimas unidades": estoque atual do ERP entre 1 e 3 (o servidor marca lowStock) */
+/* Selo do estoque atual do ERP: "Esgotado" ou "Últimas unidades" (entre 1 e 3; o servidor marca lowStock) */
 const LowStockBadge: React.FC<{ product: EyewearProduct; small?: boolean }> = ({ product, small = false }) => (
-  product.lowStock
+  isSoldOut(product)
+    ? <span className="self-start rounded-md bg-[#eceef0] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#45464f]">Esgotado</span>
+    : product.lowStock
     ? <span className={`self-start rounded-md bg-[#4156b8] font-black uppercase tracking-wide text-white ${small ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'}`}>Últimas unidades</span>
     : null
 );
@@ -180,10 +183,11 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-            className="flex-1 rounded-lg bg-[#061748] py-2 text-xs font-bold text-white active:scale-95 transition-all cursor-pointer"
+            className={`flex-1 rounded-lg py-2 text-xs font-bold active:scale-95 transition-all cursor-pointer ${isSoldOut(product) ? 'border border-[#061748] text-[#061748]' : 'bg-[#061748] text-white'}`}
           >
-            Comprar Agora
+            {isSoldOut(product) ? 'Avise-me quando chegar' : 'Comprar Agora'}
           </button>
+          {!isSoldOut(product) && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); addToBag(product); }}
@@ -193,6 +197,7 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
           >
             <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
           </button>
+          )}
         </div>
       </div>
     </div>
@@ -240,10 +245,11 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-              className="flex-[2] bg-[#061748] text-white text-sm font-bold py-3 rounded-lg hover:bg-[#0a2060] active:scale-95 transition-all cursor-pointer"
+              className={`flex-[2] text-sm font-bold py-3 rounded-lg active:scale-95 transition-all cursor-pointer ${isSoldOut(product) ? 'border border-[#061748] text-[#061748] hover:bg-[#f4f6fb]' : 'bg-[#061748] text-white hover:bg-[#0a2060]'}`}
             >
-              Comprar Agora
+              {isSoldOut(product) ? 'Avise-me quando chegar' : 'Comprar Agora'}
             </button>
+            {!isSoldOut(product) && (
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); addToBag(product); }}
@@ -253,6 +259,7 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
             >
               <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
             </button>
+            )}
           </div>
         </div>
       </div>
