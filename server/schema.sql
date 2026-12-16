@@ -535,3 +535,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS customers_account_cpf_idx ON customers (cpf) W
 CREATE UNIQUE INDEX IF NOT EXISTS customers_account_phone_idx ON customers (phone) WHERE NOT guest AND phone IS NOT NULL AND phone <> '';
 DROP INDEX IF EXISTS customers_cpf_unique;
 DROP INDEX IF EXISTS customers_phone_unique;
+
+-- Contas criadas com o Google iam para o CRM sem a data do cadastro e eram recusadas: completa as que ficaram na fila
+UPDATE integration_outbox
+SET payload = payload || jsonb_build_object('sourceUpdatedAt', created_at), next_attempt_at = NOW()
+WHERE delivered_at IS NULL AND event_type = 'customer.upsert' AND payload->>'sourceUpdatedAt' IS NULL;

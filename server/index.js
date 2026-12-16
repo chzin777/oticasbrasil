@@ -1493,7 +1493,7 @@ app.post('/api/auth/google/callback', requireSameOrigin, limitAttempts, async (r
         ({ rows } = await client.query(
           `INSERT INTO customers (id, email, google_sub, name)
            VALUES ($1, $2, $3, $4)
-           RETURNING id, email, name, cpf, phone, address`,
+           RETURNING id, email, name, cpf, phone, address, updated_at`,
           [randomUUID(), email, googleSub, name],
         ));
         userRow = rows[0];
