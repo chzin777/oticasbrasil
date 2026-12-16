@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
+import { getAdminUser } from '../../lib/siteStore';
 import { ConfirmDialog } from './controls';
 import { Card, fmtBRL, ghostBtn } from './ui';
 
@@ -113,6 +114,7 @@ export const Vm7Tab: React.FC = () => {
     }
   };
 
+  const canSend = Boolean(data?.enabled && getAdminUser()?.permissions.includes('integration_send'));
   const totals = data?.totals;
   const cards = totals ? [
     { label: 'Gravados no VM7', value: totals.sent, hint: `${totals.sent_today} hoje · ${fmtBRL(totals.sent_value)} no total`, tone: 'text-[#142344]' },
@@ -184,7 +186,7 @@ export const Vm7Tab: React.FC = () => {
                         {[problem.number && `nº ${problem.number} no VM7`, problem.store && `loja ${problem.store}`, problem.attempts > 1 && `${problem.attempts} tentativas`, problem.at && when(problem.at)].filter(Boolean).join(' · ')}
                       </p>
                     </div>
-                    {data.enabled && problem.status !== 'sent' && (
+                    {canSend && problem.status !== 'sent' && (
                       <button type="button" onClick={() => setResending(problem)} className={`${ghostBtn} shrink-0`}>
                         <span className="material-symbols-outlined text-[17px]">refresh</span>
                         Enviar de novo

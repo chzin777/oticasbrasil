@@ -7,7 +7,7 @@ import { crmAdminAuth } from './integration.js';
 import { vm7OrdersEnabled } from './vm7Orders.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
-export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'];
+export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'integration', 'integration_send', 'settings', 'team', 'audit'];
 /* Cargo do sistema com acesso total: permissões travadas e a loja nunca fica sem um usuário ativo nele */
 const OWNER_ROLE = 'owner';
 

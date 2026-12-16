@@ -1,4 +1,4 @@
-export type AdminPermission = 'catalog' | 'orders' | 'customers' | 'settings' | 'team' | 'audit';
+export type AdminPermission = 'catalog' | 'orders' | 'customers' | 'integration' | 'integration_send' | 'settings' | 'team' | 'audit';
 
 /* Id do cargo (admin_roles). Os cargos do sistema são 'owner', 'manager', 'editor' e 'support'; os demais são criados no painel. */
 export type AdminRole = string;
@@ -41,10 +41,15 @@ export const PERMISSION_MODULES: { key: AdminPermission; label: string; descript
   { key: 'orders', label: 'Pedidos', description: 'Ver e atualizar pedidos, status e rastreio', group: 'Vendas', icon: 'receipt_long' },
   { key: 'customers', label: 'Clientes', description: 'Contas, compras, bloqueios e sincronização com o CRM', group: 'Vendas', icon: 'group' },
   { key: 'catalog', label: 'Catálogo e marketing', description: 'Produtos, tags, descontos, cupons e backup do catálogo', group: 'Catálogo', icon: 'inventory_2' },
+  { key: 'integration', label: 'Ver integração VM7', description: 'Conexão, pedidos enviados, falhas e registros, sem alterar nada', group: 'Integrações', icon: 'sync' },
+  { key: 'integration_send', label: 'Enviar pedidos ao VM7', description: 'Enviar ou reenviar um pedido pago ao VM7', group: 'Integrações', icon: 'refresh' },
   { key: 'settings', label: 'Configurações da loja', description: 'Dados da loja, pagamento, entrega, manutenção e tema', group: 'Administração', icon: 'settings' },
   { key: 'team', label: 'Equipe e permissões', description: 'Usuários do painel, cargos e acessos', group: 'Administração', icon: 'admin_panel_settings' },
   { key: 'audit', label: 'Atividades', description: 'Histórico de ações feitas no painel', group: 'Administração', icon: 'history' },
 ];
+
+/* Servidor recusou por permissão: o painel relê o acesso do usuário e sai da tela que ele não pode mais ver */
+export const ADMIN_FORBIDDEN_EVENT = 'admin:forbidden';
 
 /* Chamada padrão ao painel: envia o cookie de sessão e converte erros da API em exceções */
 export const adminRequest = async <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
@@ -56,6 +61,7 @@ export const adminRequest = async <T>(path: string, init: { method?: string; bod
   });
   if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => ({})) as T & { error?: string };
+  if (response.status === 403) window.dispatchEvent(new Event(ADMIN_FORBIDDEN_EVENT));
   if (!response.ok) throw new Error(result.error || 'Não foi possível concluir a solicitação.');
   return result;
 };

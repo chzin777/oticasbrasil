@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage, PACKING_OPEN_EVENT, PACKING_OPEN_KEY } from '../../lib/adminApi';
+import { getAdminUser } from '../../lib/siteStore';
 import { ConfirmDialog } from './controls';
 import { Pagination } from './ui';
 
@@ -416,7 +417,7 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
       setPendingVm7(false);
     }
   };
-  const vm7Sendable = vm7Enabled && order.payment_status === 'paid' && order.status !== 'canceled' && order.vm7_status !== 'sent' && order.vm7_status !== 'sending';
+  const vm7Sendable = vm7Enabled && Boolean(getAdminUser()?.permissions.includes('integration_send')) && order.payment_status === 'paid' && order.status !== 'canceled' && order.vm7_status !== 'sent' && order.vm7_status !== 'sending';
 
   const awaitingLabel = !isPickup(order) && !order.label_id && !order.tracking_code
     && (order.status === 'payment_confirmed' || order.status === 'processing');

@@ -1553,6 +1553,16 @@ let currentAdmin: AdminUser | null = null;
 
 export const getAdminUser = () => currentAdmin;
 
+/* Permissões podem mudar com o painel aberto: relê só o usuário, sem mexer nos dados do catálogo em edição */
+export const refreshAdminUser = async (): Promise<AdminUser | null> => {
+  const response = await fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) throw new Error('Não foi possível verificar a sessão administrativa.');
+  const result = await response.json() as { authenticated: boolean; user?: AdminUser };
+  remoteAdminAuthenticated = result.authenticated;
+  currentAdmin = result.authenticated ? result.user ?? null : null;
+  return currentAdmin;
+};
+
 export const setAdminUserName = (name: string) => {
   if (currentAdmin) currentAdmin = { ...currentAdmin, name };
 };

@@ -2712,7 +2712,7 @@ app.post('/api/admin/orders/:id/label', requireSameOrigin, requireAdmin('orders'
 
 /* Pedido pago gravado no VM7: sozinho a cada minuto, ou pelo painel quando o envio precisa de atenção */
 const vm7Orders = createVm7Orders({ pool, loadSettings });
-app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('integration_send'), async (req, res, next) => {
   try {
     if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
     if (!vm7OrdersEnabled) return jsonError(res, 503, 'O envio de pedidos ao VM7 está desligado.');
@@ -2726,14 +2726,14 @@ app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('orders'),
 });
 
 /* Página Integração VM7: conexão, totais, pedidos com problema e registros */
-app.get('/api/admin/vm7', requireAdmin('orders'), async (_req, res, next) => {
+app.get('/api/admin/vm7', requireAdmin('integration'), async (_req, res, next) => {
   try {
     res.json(await vm7Orders.overview());
   } catch (error) {
     next(error);
   }
 });
-app.get('/api/admin/vm7/events', requireAdmin('orders'), async (req, res, next) => {
+app.get('/api/admin/vm7/events', requireAdmin('integration'), async (req, res, next) => {
   try {
     const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
     const before = /^\d{1,15}$/.test(String(req.query.before || '')) ? String(req.query.before) : null;

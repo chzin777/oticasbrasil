@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '../components/ToastContext';
-import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib/siteStore';
+import { adminLogin, adminLogout, checkAdminSession, getAdminUser, refreshAdminUser } from '../lib/siteStore';
 import { markStaff } from '../lib/track';
-import { AdminPermission, AdminUser, roleNameOf } from '../lib/adminApi';
+import { ADMIN_FORBIDDEN_EVENT, AdminPermission, AdminUser, roleNameOf } from '../lib/adminApi';
 import { AdminLogin } from './admin/AdminLogin';
 import { FirstAccessPassword } from './admin/FirstAccessPassword';
 
@@ -105,11 +105,11 @@ interface TabDef {
 }
 
 const TABS: TabDef[] = [
-  { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', ownHeader: true, el: <DashboardTab /> },
+  { id: 'dashboard', label: 'Resumo', desc: 'Visão geral da loja', icon: 'dashboard', permission: 'catalog', ownHeader: true, el: <DashboardTab /> },
   { id: 'orders', label: 'Pedidos', desc: 'Acompanhe e atualize as compras da loja', icon: 'receipt_long', permission: 'orders', ownHeader: true, el: <OrdersTab /> },
   { id: 'packing', label: 'Conferência', desc: 'Confira os produtos, imprima a etiqueta e marque o envio', icon: 'barcode_scanner', permission: 'orders', ownHeader: true, el: <PackingPage /> },
   { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', ownHeader: true, el: <ReturnsTab /> },
-  { id: 'vm7', label: 'Integração VM7', desc: 'Conexão, pedidos enviados, falhas e registros', icon: 'sync', permission: 'orders', ownHeader: true, el: <Vm7Tab /> },
+  { id: 'vm7', label: 'Integração VM7', desc: 'Conexão, pedidos enviados, falhas e registros', icon: 'sync', permission: 'integration', ownHeader: true, el: <Vm7Tab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', ownHeader: true, el: <CustomersTab /> },
   { id: 'product-alerts', label: 'Avisos de produtos', desc: 'Quem pediu aviso de preço ou de volta ao estoque', icon: 'notifications', permission: 'customers', ownHeader: true, el: <ProductAlertsTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', ownHeader: true, el: <ProductsTab /> },
@@ -129,6 +129,9 @@ const TABS: TabDef[] = [
   { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
   { id: 'settings', label: 'Configurações', desc: 'Loja, pagamentos, equipe e conta', icon: 'settings', el: null },
 ];
+
+/* Configurações (Minha conta) não exige permissão: a lista nunca fica vazia */
+const allowedTabsOf = (user: AdminUser) => TABS.filter((item) => !item.disabled && (!item.permission || user.permissions.includes(item.permission)));
 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'vm7', 'customers', 'product-alerts'] },
@@ -170,6 +173,44 @@ const AdminPage: React.FC = () => {
   const [provisionalPassword, setProvisionalPassword] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState(() => readAdminTabs().tab);
   const [openTabs, setOpenTabs] = useState<string[]>(() => readAdminTabs().openTabs);
+  /* Entrou, abriu um link direto ou perdeu um acesso: nunca fica numa tela que não pode ver, vai para a primeira liberada.
+     Antes da pintura, para a tela errada nem piscar. Sem nenhuma aba, só preenche ao entrar (fechar todas continua valendo) */
+  const enteredAs = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!user) {
+      enteredAs.current = null;
+      return;
+    }
+    const entering = enteredAs.current !== user.id;
+    enteredAs.current = user.id;
+    const allowed = allowedTabsOf(user);
+    if (allowed.some((item) => item.id === tab) || (!tab && !entering)) return;
+    const next = openTabs.find((id) => allowed.some((item) => item.id === id)) ?? allowed[0].id;
+    setOpenTabs((current) => (current.includes(next) ? current : [...current, next]));
+    setTab(next);
+  }, [user, tab, openTabs]);
+  // Permissão mudada com o painel aberto: confere ao voltar para a página e quando o servidor recusa uma ação
+  useEffect(() => {
+    if (!signedIn) return;
+    let checking = false;
+    const refresh = () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      refreshAdminUser()
+        .then((fresh) => {
+          setUser((current) => (JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh));
+          if (!fresh) setLogged(false);
+        })
+        .catch(() => undefined)
+        .finally(() => { checking = false; });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener(ADMIN_FORBIDDEN_EVENT, refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener(ADMIN_FORBIDDEN_EVENT, refresh);
+    };
+  }, [signedIn]);
   const [draggingTab, setDraggingTab] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -320,7 +361,7 @@ const AdminPage: React.FC = () => {
     );
   }
 
-  const allowedTabs = TABS.filter((item) => !item.disabled && (!item.permission || user.permissions.includes(item.permission)));
+  const allowedTabs = allowedTabsOf(user);
   const visibleOpenTabs = openTabs.filter((id) => allowedTabs.some((item) => item.id === id));
   const current = visibleOpenTabs.includes(tab) ? allowedTabs.find((item) => item.id === tab) ?? null : null;
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AD';
