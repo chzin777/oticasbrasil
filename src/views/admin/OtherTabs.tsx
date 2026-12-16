@@ -24,6 +24,14 @@ type Msg = { kind: 'ok' | 'error'; text: string } | null;
 
 export { default as DiscountsTab } from './DiscountPoliciesTab';
 
+/* Cupom pode valer só em uma forma de pagamento */
+export const COUPON_PAYMENTS: { value: NonNullable<Coupon['paymentMethod']> | ''; label: string }[] = [
+  { value: '', label: 'Todas' },
+  { value: 'pix', label: 'Pix' },
+  { value: 'card', label: 'Cartão de crédito' },
+  { value: 'boleto', label: 'Boleto' },
+];
+
 const blankCoupon = (): Coupon => ({ discountPercent: 10, desc: '', active: true });
 
 export const CouponsTab: React.FC = () => {
@@ -53,6 +61,8 @@ export const CouponsTab: React.FC = () => {
       ...c,
       minSubtotal: c.minSubtotal || undefined,
       expiresAt: c.expiresAt || undefined,
+      paymentMethod: c.paymentMethod || undefined,
+      customerEmail: c.customerEmail?.trim().toLowerCase() || undefined,
       maxUses: c.maxUses && c.maxUses > 0 ? Math.floor(c.maxUses) : undefined,
       maxUsesPerCustomer: c.maxUsesPerCustomer && c.maxUsesPerCustomer > 0 ? Math.floor(c.maxUsesPerCustomer) : undefined,
     };
@@ -121,6 +131,8 @@ export const CouponsTab: React.FC = () => {
                       {c.expiresAt ? ` • até ${c.expiresAt}` : ''}
                       {c.maxUses ? ` • ${c.maxUses} usos no total` : ''}
                       {c.maxUsesPerCustomer ? ` • ${c.maxUsesPerCustomer}x por cliente` : ''}
+                      {c.paymentMethod ? ` • só ${COUPON_PAYMENTS.find((item) => item.value === c.paymentMethod)?.label}` : ''}
+                      {c.customerEmail ? ` • pessoal de ${c.customerEmail}` : ''}
                     </p>
                   </div>
                 </button>
@@ -174,6 +186,12 @@ export const CouponsTab: React.FC = () => {
               </Field>
               <Field label="Limite de usos por cliente">
                 <input type="number" min={1} step={1} placeholder="Sem limite" className={inputCls} value={editing.coupon.maxUsesPerCustomer ?? ''} onChange={(e) => patch({ maxUsesPerCustomer: numOrUndef(e.target.value) })} />
+              </Field>
+              <Field label="Forma de pagamento">
+                <CustomSelect aria-label="Forma de pagamento do cupom" value={editing.coupon.paymentMethod ?? ''} onChange={(value) => patch({ paymentMethod: value || undefined })} options={COUPON_PAYMENTS} />
+              </Field>
+              <Field label="Só para o e-mail">
+                <input type="email" placeholder="Qualquer cliente" className={inputCls} value={editing.coupon.customerEmail ?? ''} onChange={(e) => patch({ customerEmail: e.target.value || undefined })} />
               </Field>
             </div>
             <Field label="Descrição">

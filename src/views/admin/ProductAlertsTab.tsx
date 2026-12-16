@@ -1,28 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
+import { AlertDetailsModal, dateTime, displayPhone, localPhone, ProductAlert } from './AlertDetailsModal';
 import { fmtBRL, ghostBtn, inputCls, Pagination } from './ui';
 
-const CRM_CONTACTS_URL = 'https://crm.oticasbrasil.com.br/contatos';
-
-interface ProductAlert {
-  id: string;
-  kind: 'price' | 'stock';
-  name: string;
-  email: string;
-  phone: string;
-  hasAccount: boolean;
-  crmSearch: string;
-  productId: string;
-  productName: string;
-  productImage: string;
-  productActive: boolean;
-  basePrice: number | null;
-  currentPrice: number | null;
-  notifiedPrice: number | null;
-  createdAt: string;
-  notifiedAt: string | null;
-}
 
 const KINDS = [
   { value: 'all', label: 'Todos' },
@@ -36,10 +17,7 @@ const STATUSES = [
   { value: 'notified', label: 'Avisados' },
 ] as const;
 
-const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const localPhone = (value: string) => value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
-const displayPhone = (value: string) => localPhone(value).replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
 
 const FilterGroup = <T extends string>({ label, options, value, onChange }: {
   label: string;
@@ -73,6 +51,7 @@ export const ProductAlertsTab: React.FC = () => {
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('all');
   const [status, setStatus] = useState<(typeof STATUSES)[number]['value']>('all');
   const [search, setSearch] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
@@ -105,6 +84,7 @@ export const ProductAlertsTab: React.FC = () => {
         || (digits !== '' && localPhone(alert.phone).includes(digits))));
   }, [alerts, kind, status, search]);
 
+  const opened = alerts.find((alert) => alert.id === openId);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
@@ -204,16 +184,17 @@ export const ProductAlertsTab: React.FC = () => {
                       ) : (
                         <p className="font-bold text-[#4156b8]">Aguardando</p>
                       )}
+                      {alert.contactedAt && <p className="whitespace-nowrap text-[#69758a]">Contato em {dateTime(alert.contactedAt)}</p>}
+                      {alert.bought && <p className="font-bold text-emerald-700">Comprou depois do pedido</p>}
                     </td>
                     <td className="px-3 py-3 text-right">
-                      <a
-                        href={`${CRM_CONTACTS_URL}?busca=${encodeURIComponent(alert.crmSearch)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex whitespace-nowrap rounded-lg border border-[#dfe4ec] px-3 py-1.5 text-xs font-bold text-[#4156b8] transition hover:bg-[#f5f6ff]"
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(alert.id)}
+                        className="inline-flex cursor-pointer whitespace-nowrap rounded-lg bg-[#4156b8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#34469a]"
                       >
-                        Ver no CRM
-                      </a>
+                        Atender
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -232,6 +213,7 @@ export const ProductAlertsTab: React.FC = () => {
           />
         </div>
       )}
+      {opened && <AlertDetailsModal key={opened.id} alert={opened} onClose={() => setOpenId(null)} onChanged={load} />}
     </section>
   );
 };

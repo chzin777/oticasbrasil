@@ -17,6 +17,7 @@ import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensu
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { externalizeInlineImages, resizedMedia } from './media.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
+import { registerAnalytics } from './analytics.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
@@ -28,6 +29,7 @@ import {
   startIntegrationWorker,
   startPixReminderWorker,
   validateIntegrationConfig,
+  crmCustomerProfile,
 } from './integration.js';
 
 const { Pool } = pg;
@@ -323,10 +325,14 @@ const currentProducts = (state) => {
   ];
 };
 
+const lowerEmail = (value) => String(value || '').trim().toLowerCase();
 const normalizeCouponCode = (value) => String(value || '').trim().toUpperCase().slice(0, 40);
 
-/* Confere o cupom salvo no painel e devolve o desconto ou o motivo da recusa */
-const evaluateCoupon = (state, code, subtotal) => {
+const PAYMENT_LABEL = { pix: 'Pix', card: 'cartão de crédito', boleto: 'boleto' };
+/* Confere o cupom salvo no painel e devolve o desconto ou o motivo da recusa.
+   `paymentMethod` e `email` só são conferidos quando informados: antes de entrar na conta ainda não se sabe quem é
+   (o pedido sempre informa os dois). */
+const evaluateCoupon = (state, code, subtotal, { paymentMethod, email } = {}) => {
   const coupons = state?.coupons && typeof state.coupons === 'object' ? state.coupons : {};
   const coupon = coupons[code];
   if (!coupon || coupon.active === false) return { error: 'Cupom inválido ou inativo.' };
@@ -334,6 +340,12 @@ const evaluateCoupon = (state, code, subtotal) => {
     ? new Date(`${String(coupon.expiresAt).slice(0, 10)}T23:59:59`).getTime()
     : null;
   if (expiration !== null && expiration < Date.now()) return { error: 'Este cupom expirou.' };
+  if (coupon.customerEmail && email && lowerEmail(coupon.customerEmail) !== lowerEmail(email)) {
+    return { error: 'Este cupom é pessoal. Entre com o e-mail que recebeu o cupom.' };
+  }
+  if (coupon.paymentMethod && paymentMethod && coupon.paymentMethod !== paymentMethod) {
+    return { error: `Este cupom vale só para pagamento com ${PAYMENT_LABEL[coupon.paymentMethod] || 'outra forma'}. Escolha essa forma e aplique de novo.` };
+  }
   const minSubtotal = Number(coupon.minSubtotal || 0);
   if (minSubtotal > 0 && subtotal < minSubtotal) {
     return { error: `Cupom válido para compras a partir de R$ ${minSubtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` };
@@ -511,9 +523,12 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
     const couponState = await loadStoreState();
     const session = await getSession(req).catch(() => null);
     const customerId = session?.role === 'customer' ? session.id : null;
+    const paymentMethod = PAYMENT_LABEL[req.body?.paymentMethod] ? req.body.paymentMethod : undefined;
+    const personal = customerId && couponState?.coupons?.[code]?.customerEmail;
+    const { rows: accounts } = personal ? await pool.query('SELECT email FROM customers WHERE id = $1', [customerId]) : { rows: [] };
     // Cupons do painel primeiro; senão, código de indicação ou crédito do Indique e ganhe
     const result = couponState?.coupons?.[code]
-      ? evaluateCoupon(couponState, code, subtotal)
+      ? evaluateCoupon(couponState, code, subtotal, { paymentMethod, email: accounts[0]?.email })
       : (await evaluateReferralCoupon(pool, await loadSettings(pool), code, subtotal, customerId)) ?? evaluateCoupon(couponState, code, subtotal);
     if (result.error) {
       await countAttempt();
@@ -2111,7 +2126,7 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     const normalizedCode = normalizeCouponCode(couponCode);
     if (normalizedCode) {
       const result = state?.coupons?.[normalizedCode]
-        ? evaluateCoupon(state, normalizedCode, subtotal)
+        ? evaluateCoupon(state, normalizedCode, subtotal, { paymentMethod, email: customerRows[0].email })
         : (await evaluateReferralCoupon(pool, settings, normalizedCode, subtotal, req.session.id)) ?? evaluateCoupon(state, normalizedCode, subtotal);
       if (result.error) {
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${result.error}`);
@@ -2901,6 +2916,16 @@ registerShopExtras(app, {
   onOrderChanged: (orderId) => enqueueOrder(pool, orderId),
 });
 
+registerAnalytics(app, {
+  pool,
+  jsonError,
+  requireSameOrigin,
+  requireAdmin,
+  loadStoreState,
+  currentProducts,
+  limitByIp: engagement.limitByIp,
+});
+
 const promotionsModule = registerPromotions(app, {
   pool,
   redis,
@@ -2913,6 +2938,10 @@ const promotionsModule = registerPromotions(app, {
   sendEmail: engagement.sendEmail,
   emailLayout: engagement.emailLayout,
   escapeHtml: engagement.escapeHtml,
+  itemsTable: engagement.itemsTable,
+  evaluateCoupon,
+  couponLimitError,
+  crmCustomerProfile,
   limitByIp: engagement.limitByIp,
   siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });

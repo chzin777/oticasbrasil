@@ -3,11 +3,11 @@ import { EyewearProduct } from '../types';
 import { ProductCard } from './ProductCard';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
+import { trackPage, visitorId } from '../lib/track';
 
 /* Página do produto: perguntas e respostas, "vistos recentemente" e "quem viu este também viu" */
 
 const RECENT_KEY = 'oticas_recently_viewed';
-const VISITOR_KEY = 'oticas_visitor_id';
 
 const readRecent = (): string[] => {
   try {
@@ -15,21 +15,6 @@ const readRecent = (): string[] => {
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
-  }
-};
-
-const visitorId = () => {
-  try {
-    let id = localStorage.getItem(VISITOR_KEY);
-    if (!id || !/^[a-z0-9-]{16,64}$/i.test(id)) {
-      id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-      localStorage.setItem(VISITOR_KEY, id);
-    }
-    return id;
-  } catch {
-    return null;
   }
 };
 
@@ -46,6 +31,7 @@ export const useProductDiscovery = (productId: string) => {
     } catch {
       // sem localStorage: segue sem histórico
     }
+    trackPage('/produto', productId);
     const visitor = visitorId();
     if (visitor) {
       void fetch('/api/store/views', {

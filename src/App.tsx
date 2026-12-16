@@ -7,6 +7,7 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import { withOffer } from './lib/promotions';
+import { trackCart, trackOrder, trackPage } from './lib/track';
 import { useCartPromotions } from './components/CartPromotions';
 import { EMPTY_SHIPPING, type ShippingState } from './components/ShippingOptions';
 import { usePathname } from 'next/navigation';
@@ -59,7 +60,7 @@ import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCa
 import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
-import { ChristmasCardLights, ChristmasOrnaments } from './components/ChristmasTheme';
+import { ChristmasCardLights, ChristmasOrnaments, PENDING_COUPON_KEY } from './components/ChristmasTheme';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
 import { CompareBar } from './components/CompareContext';
@@ -221,6 +222,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   const location = { pathname: usePathname() };
   const toast = useToast();
   useEffect(preloadViews, []);
+  // A página do produto se registra sozinha, com o código do produto
+  useEffect(() => {
+    if (!location.pathname.startsWith('/produto/')) trackPage(location.pathname);
+  }, [location.pathname]);
 
   // Indique e ganhe: quem chega pelo link (?indicacao=CODIGO) guarda o código; ele entra sozinho como cupom na sacola
   useEffect(() => {
@@ -241,6 +246,18 @@ function SiteApp({ children }: { children: React.ReactNode }) {
         );
       })
       .catch(() => undefined);
+  }, [toast]);
+
+  // Link do aviso com cupom (?cupom=CODIGO): o código já aparece preenchido no resumo do pedido
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('cupom')?.trim().toUpperCase();
+    if (!code) return;
+    url.searchParams.delete('cupom');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return;
+    try { sessionStorage.setItem(PENDING_COUPON_KEY, code); } catch { return; }
+    toast.success(`Cupom ${code} guardado`, 'Ele aparece preenchido no resumo do pedido. É só aplicar.');
   }, [toast]);
   const settings = useStoreSettings();
   const currentPage = getPageFromPath(location.pathname);
@@ -718,7 +735,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     if (!appliedCoupon || subtotal <= 0) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      validateCoupon(appliedCoupon, subtotal)
+      validateCoupon(appliedCoupon, subtotal, paymentMethod)
         .then((result) => { if (active) setCouponDiscount(Math.min(result.discount, subtotal)); })
         .catch((error: unknown) => {
           // Sem conexão: mantém como está (o servidor confere ao finalizar)
@@ -732,7 +749,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [appliedCoupon, subtotal, toast]);
+  }, [appliedCoupon, subtotal, paymentMethod, toast]);
 
   const handleCheckout = async () => {
     if (!items.length) {
@@ -843,6 +860,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       }
       setCardData(EMPTY_CARD);
       setCheckoutAttempt(null);
+      trackOrder();
       // Código que abre este pedido sem login (o mesmo do link do e-mail)
       if (orderResult.order.accessToken) saveGuestOrder(orderResult.order.id, orderResult.order.accessToken);
       setIsGuestOrder(!account);
@@ -893,6 +911,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Comprar leva ao checkout sem esvaziar a sacola; o mesmo produto fica com a maior quantidade, não dobra a cada clique
   const mergeIntoBag = (nextItems: OrderItem[]) => {
+    trackCart(nextItems.map((item) => item.id));
     const others = items.filter((item) => !nextItems.some((next) => next.id === item.id));
     setItems((prev) => {
       const added = nextItems.map((next) => {
@@ -995,6 +1014,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // "Adicionar à sacola" na página do produto: soma à sacola (mesmo produto aumenta a quantidade) e abre a sacola
   const handleAddToCartFromProductPage = (orderItem: OrderItem) => {
+    trackCart([orderItem.id]);
     setItems((prev) => prev.some((item) => item.id === orderItem.id)
       ? prev.map((item) => item.id === orderItem.id ? { ...item, quantity: item.quantity + orderItem.quantity } : item)
       : [...prev, orderItem]);
@@ -1038,6 +1058,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   // Sugestão da sacola (mais vendido ou ativado mais recente) entra como item normal
   const handleAddSuggestion = (product: EyewearProduct) => {
+    trackCart([product.id]);
     const hasCalibre = !!product.calibre && product.calibre !== 'N/A';
     const suggestionItem: OrderItem = {
       id: product.id,

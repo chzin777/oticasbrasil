@@ -141,7 +141,7 @@ const FormSection: React.FC<{ icon: string; title: string; hint?: string; childr
   </section>
 );
 
-const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
+export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
   useSiteData();
   const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();

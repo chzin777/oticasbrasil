@@ -89,7 +89,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
 
     setValidatingCoupon(true);
     try {
-      const result = await validateCoupon(code, subtotal);
+      const result = await validateCoupon(code, subtotal, paymentMethod);
       onApplyCoupon(result.code, Math.min(result.discount, subtotal));
       setCouponCodeInput('');
       try { sessionStorage.removeItem(PENDING_COUPON_KEY); } catch { /* navegador sem storage */ }
@@ -108,10 +108,10 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
     try { code = localStorage.getItem(REFERRAL_CODE_KEY) || ''; } catch { /* navegador sem storage */ }
     if (!code) return;
     referralTried.current = true;
-    validateCoupon(code, subtotal)
+    validateCoupon(code, subtotal, paymentMethod)
       .then((result) => onApplyCoupon(result.code, Math.min(result.discount, subtotal)))
       .catch(() => undefined);
-  }, [appliedCoupon, subtotal, onApplyCoupon]);
+  }, [appliedCoupon, subtotal, paymentMethod, onApplyCoupon]);
 
   const handleRemoveCoupon = () => {
     onApplyCoupon(null, 0);

@@ -1,6 +1,8 @@
 /* Promoções do Marketing: frete grátis, ofertas relâmpago, kits (compre junto) e aviso de baixa de preço.
    As regras de preço são espelhadas em src/lib/promotions.ts (a loja mostra o mesmo que o servidor cobra). */
 
+import { sameBuyer } from './guests.js';
+
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const flag = (value, fallback) => (typeof value === 'boolean' ? value : fallback);
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
@@ -229,7 +231,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const registerPromotions = (app, deps) => {
   const {
     pool, redis, jsonError, requireSameOrigin, requireAdmin, getSession, loadStoreState, currentProducts,
-    sendEmail, emailLayout, escapeHtml, limitByIp, siteUrl, audit,
+    sendEmail, emailLayout, itemsTable, escapeHtml, limitByIp, siteUrl, evaluateCoupon, couponLimitError, crmCustomerProfile,
   } = deps;
 
   /* Configuração pública: o que a loja precisa para mostrar preços, barra de frete e kits */
@@ -322,28 +324,39 @@ export const registerPromotions = (app, deps) => {
     }
   });
 
+  const ALERTS_SQL = `WITH alerts AS (
+      SELECT id, 'price' AS kind, email, NULL AS phone, NULL AS name, product_id, base_price, notified_price, created_at, notified_at
+      FROM price_alerts
+      UNION ALL
+      SELECT id, 'stock', email, phone, name, product_id, NULL, NULL, created_at, notified_at
+      FROM stock_alerts
+    )
+    SELECT a.*, c.id AS customer_id, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf,
+           (SELECT MAX(m.created_at) FROM alert_messages m WHERE m.alert_id = a.id) AS contacted_at,
+           EXISTS (
+             SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id
+             WHERE o.customer_id = c.id AND i.product_id = a.product_id AND o.created_at > a.created_at
+               AND o.payment_status = 'paid' AND o.status <> 'canceled'
+           ) AS bought
+    FROM alerts a
+    LEFT JOIN LATERAL (
+      SELECT id, name, email, phone, cpf FROM customers
+      WHERE LOWER(email) = LOWER(a.email)
+         OR (a.email IS NULL AND regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') IN (a.phone, SUBSTRING(a.phone FROM 3)))
+      ORDER BY guest, created_at LIMIT 1
+    ) c ON TRUE`;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const loadAlert = async (alertId) => {
+    if (!UUID.test(alertId)) return null;
+    const { rows } = await pool.query(`${ALERTS_SQL} WHERE a.id = $1`, [alertId]);
+    return rows[0] || null;
+  };
+
   /* Painel: quem pediu aviso de preço ou de volta ao estoque, com o cadastro da loja quando existe */
   app.get('/api/admin/product-alerts', requireAdmin('customers'), async (_req, res, next) => {
     try {
       const [{ rows }, state, prices] = await Promise.all([
-        pool.query(
-          `WITH alerts AS (
-             SELECT id, 'price' AS kind, email, NULL AS phone, NULL AS name, product_id, base_price, notified_price, created_at, notified_at
-             FROM price_alerts
-             UNION ALL
-             SELECT id, 'stock', email, phone, name, product_id, NULL, NULL, created_at, notified_at
-             FROM stock_alerts
-           )
-           SELECT a.*, c.id AS customer_id, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf
-           FROM alerts a
-           LEFT JOIN LATERAL (
-             SELECT id, name, email, phone, cpf FROM customers
-             WHERE LOWER(email) = LOWER(a.email)
-                OR (a.email IS NULL AND regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') IN (a.phone, SUBSTRING(a.phone FROM 3)))
-             ORDER BY guest, created_at LIMIT 1
-           ) c ON TRUE
-           ORDER BY a.created_at DESC LIMIT 2000`,
-        ),
+        pool.query(`${ALERTS_SQL} ORDER BY a.created_at DESC LIMIT 2000`),
         loadStoreState(),
         effectivePrices(),
       ]);
@@ -361,6 +374,9 @@ export const registerPromotions = (app, deps) => {
             email,
             phone,
             hasAccount: Boolean(row.customer_id),
+            customerId: row.customer_id || null,
+            contactedAt: row.contacted_at || null,
+            bought: Boolean(row.bought),
             // O CRM junta o cadastro primeiro pelo CPF, depois pelo e-mail
             crmSearch: row.customer_cpf || email || phone,
             productId: row.product_id,
@@ -381,6 +397,115 @@ export const registerPromotions = (app, deps) => {
   });
 
   /* Preço caiu (preço novo ou oferta relâmpago): um aviso por inscrição */
+  /* Painel: quem é essa pessoa (compras no site, nas lojas físicas e crediário) e o que já foi enviado a ela */
+  app.get('/api/admin/product-alerts/:id/profile', requireAdmin('customers'), async (req, res, next) => {
+    try {
+      const alert = await loadAlert(req.params.id);
+      if (!alert) return jsonError(res, 404, 'Aviso não encontrado.');
+      const [{ rows: purchases }, { rows: messages }, crm] = await Promise.all([
+        alert.customer_id ? pool.query(
+          `SELECT COUNT(*)::int AS orders, COALESCE(SUM(total), 0)::float8 AS total, MAX(created_at) AS last_at
+           FROM orders WHERE ${sameBuyer('$1')} AND payment_status = 'paid' AND status <> 'canceled'`,
+          [alert.customer_id],
+        ) : { rows: [] },
+        pool.query('SELECT id, message, coupon_code, price::float8 AS price, actor_name, created_at FROM alert_messages WHERE alert_id = $1 ORDER BY created_at DESC LIMIT 20', [alert.id]),
+        crmCustomerProfile({
+          cpf: alert.customer_cpf || '',
+          email: alert.email || alert.customer_email || '',
+          phone: alert.phone || alert.customer_phone || '',
+          customerId: alert.customer_id || '',
+        }),
+      ]);
+      res.json({
+        site: { orders: purchases[0]?.orders ?? 0, total: purchases[0]?.total ?? 0, lastAt: purchases[0]?.last_at ?? null },
+        crm: { available: Boolean(crm), profile: crm?.profile ?? null },
+        messages: messages.map((row) => ({ id: row.id, message: row.message, couponCode: row.coupon_code, price: row.price, actor: row.actor_name, at: row.created_at })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* Painel: aviso enviado na mão, com recado e cupom opcionais. O aviso automático continua valendo, a não ser que a equipe o encerre */
+  app.post('/api/admin/product-alerts/:id/notify', requireSameOrigin, requireAdmin('customers'), async (req, res, next) => {
+    try {
+      const alert = await loadAlert(req.params.id);
+      if (!alert) return jsonError(res, 404, 'Aviso não encontrado.');
+      const email = alert.email || alert.customer_email;
+      if (!email) return jsonError(res, 400, 'Esta pessoa não deixou e-mail. Fale com ela pelo CRM.');
+      const message = text(req.body?.message, 1200);
+      if (!message) return jsonError(res, 400, 'Escreva a mensagem do aviso.');
+      const product = (await effectivePrices()).get(alert.product_id);
+      if (!product) return jsonError(res, 409, 'O produto está fora do site. Ative o produto antes de avisar.');
+      const price = Number(product.price);
+
+      const code = text(req.body?.couponCode, 40).toUpperCase();
+      let coupon = null;
+      if (code) {
+        const state = await loadStoreState();
+        const result = evaluateCoupon(state, code, price, { email });
+        const problem = result.error || await couponLimitError(pool, state, code, alert.customer_id);
+        if (problem) return jsonError(res, 409, `O cupom ${code} não serve para este aviso. ${problem}`);
+        coupon = result.coupon;
+      }
+
+      // Dois cliques seguidos (ou duas pessoas ao mesmo tempo) não mandam o e-mail repetido
+      const lock = `promotions:manual-alert:${alert.id}`;
+      if (!(await redis.set(lock, '1', { condition: 'NX', expiration: { type: 'EX', value: 60 } }))) {
+        return jsonError(res, 409, 'Um aviso acabou de ser enviado a esta pessoa. Espere um minuto para enviar outro.');
+      }
+      const brl = (value) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const dropped = alert.base_price !== null && price < Number(alert.base_price) - 0.009;
+      const rules = coupon ? [
+        coupon.paymentMethod && `pagamento com ${{ pix: 'Pix', card: 'cartão de crédito', boleto: 'boleto' }[coupon.paymentMethod]}`,
+        Number(coupon.minSubtotal) > 0 && `compras a partir de ${brl(coupon.minSubtotal)}`,
+        coupon.expiresAt && `uso até ${String(coupon.expiresAt).slice(0, 10).split('-').reverse().join('/')}`,
+      ].filter(Boolean) : [];
+      const couponBox = coupon ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 8px;"><tr><td align="center" style="border:2px dashed #4156b8;border-radius:14px;background:#f4f6ff;padding:18px;font-family:Arial,sans-serif;color:#061748;">
+<div style="font-size:13px;">Seu cupom de <strong>${coupon.discountPercent ? `${Number(coupon.discountPercent).toLocaleString('pt-BR')}%` : brl(coupon.discountAmount)}</strong> de desconto</div>
+<div style="font-size:24px;font-weight:800;letter-spacing:2px;margin:6px 0;">${escapeHtml(code)}</div>
+${rules.length ? `<div style="font-size:12px;color:#5b6478;">Válido para ${rules.join(', ')}.</div>` : ''}</td></tr></table>` : '';
+      let sent = false;
+      try {
+        sent = await sendEmail(
+          email,
+          coupon ? `Um cupom para você: ${product.name}` : dropped ? `Baixou o preço: ${product.name}` : `Sobre o produto que você quer: ${product.name}`,
+          emailLayout({
+            badge: coupon ? 'Cupom para você' : dropped ? 'Baixou o preço' : 'Seu aviso',
+            preheader: message.slice(0, 120),
+            title: coupon ? 'Temos uma condição especial para você' : dropped ? 'O preço que você esperava chegou' : 'Sobre o produto que você quer',
+            intro: escapeHtml(message).replace(/\r?\n/g, '<br>'),
+            body: `${itemsTable([{ name: product.name, image: product.image, price, quantity: 1 }])}${couponBox}`,
+            cta: { label: 'Ver produto', url: `${siteUrl}/produto/${encodeURIComponent(product.id)}${coupon ? `?cupom=${encodeURIComponent(code)}` : ''}` },
+            footnote: 'Você recebeu este e-mail porque pediu para ser avisado sobre este produto.',
+          }),
+        );
+      } catch (error) {
+        console.error('[avisos] Falha no envio manual:', error.message);
+      }
+      if (!sent) {
+        await redis.del(lock).catch(() => {});
+        return jsonError(res, 502, 'O e-mail não foi enviado. Tente novamente em instantes.');
+      }
+      await pool.query(
+        'INSERT INTO alert_messages (alert_id, email, message, coupon_code, price, actor_name) VALUES ($1, $2, $3, $4, $5, $6)',
+        [alert.id, email, message, coupon ? code : null, price, req.admin?.name ?? 'Equipe'],
+      );
+      if (req.body?.finish === true) {
+        await (alert.kind === 'price'
+          ? pool.query('UPDATE price_alerts SET notified_at = NOW(), notified_price = $2 WHERE id = $1 AND notified_at IS NULL', [alert.id, price])
+          : pool.query('UPDATE stock_alerts SET notified_at = NOW() WHERE id = $1 AND notified_at IS NULL', [alert.id]));
+      }
+      await pool.query(
+        `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, details) VALUES ($1, $2, 'notify', 'product_alert', $3, $4::jsonb)`,
+        [req.admin?.id ?? null, req.admin?.name ?? 'Equipe', alert.id, JSON.stringify({ productId: alert.product_id, coupon: coupon ? code : null })],
+      ).catch((error) => console.error('Falha ao registrar atividade:', error.message));
+      res.status(201).json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const notifyPriceDrops = async () => {
     const { rows } = await pool.query(
       'SELECT id, email, product_id, base_price FROM price_alerts WHERE notified_at IS NULL ORDER BY created_at LIMIT 1000',

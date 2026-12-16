@@ -4,7 +4,7 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
-import { Card, ghostBtn, inputCls, Pagination } from './ui';
+import { Card, ghostBtn, inputCls, Modal, Pagination } from './ui';
 
 const fmtBRL = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -538,6 +538,82 @@ const KpiTile: React.FC<{ icon: string; label: string; value: string; hint: stri
     </div>
   </div>
 );
+
+/* Ficha completa do cliente aberta de outra tela (Avisos de produtos), só com o id */
+export const CustomerSheet: React.FC<{ customerId: string; onClose: () => void; onChanged: () => void }> = ({ customerId, onClose, onChanged }) => {
+  const toast = useToast();
+  const [details, setDetails] = useState<CustomerDetails | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    adminRequest<CustomerDetails>(`/api/admin/customers/${customerId}`)
+      .then((result) => { if (active) setDetails(result); })
+      .catch((reason) => { if (active) setError(errorMessage(reason)); });
+    return () => { active = false; };
+  }, [customerId]);
+
+  const customer = details?.customer;
+  const update = (next: Customer) => {
+    setDetails((current) => (current ? { ...current, customer: next } : current));
+    onChanged();
+  };
+  const toggleBlock = async () => {
+    if (!customer) return;
+    setBusy(true);
+    try {
+      await adminRequest(`/api/admin/customers/${customer.id}`, { method: 'PATCH', body: { blocked: !customer.blocked } });
+      toast.success(customer.blocked ? 'Cliente reativado' : 'Cliente inativado', customer.email);
+      update({ ...customer, blocked: !customer.blocked });
+      setConfirming(false);
+    } catch (reason) {
+      toast.error('Não foi possível atualizar o cliente', errorMessage(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!customer) {
+    return (
+      <Modal title="Ficha do cliente" onClose={onClose}>
+        <p className={`text-center text-sm ${error ? 'text-red-700' : 'text-[#69758a]'}`}>{error ?? 'Carregando ficha do cliente...'}</p>
+      </Modal>
+    );
+  }
+  return (
+    <>
+      <CustomerDetailsModal
+        customer={customer}
+        details={details}
+        loading={false}
+        error={null}
+        onClose={onClose}
+        onToggleBlock={() => setConfirming(true)}
+        onCustomerUpdated={update}
+        toastSuccess={toast.success}
+        toastError={toast.error}
+      />
+      {confirming && (
+        <ConfirmDialog
+          title={customer.blocked ? 'Reativar cliente?' : 'Inativar cliente?'}
+          heading={customer.blocked ? 'O cliente voltará a comprar' : 'O cliente perderá o acesso'}
+          message={customer.blocked ? 'A conta poderá entrar na loja e fazer pedidos novamente.' : 'A conta será desconectada e não poderá entrar nem fazer novos pedidos. Pedidos existentes são mantidos.'}
+          subjectLabel="Cliente selecionado"
+          subject={`${customer.name} · ${customer.email}`}
+          confirmLabel={customer.blocked ? 'Reativar cliente' : 'Inativar cliente'}
+          cancelLabel="Cancelar"
+          icon={customer.blocked ? 'check_circle' : 'block'}
+          danger={!customer.blocked}
+          busy={busy}
+          onConfirm={() => void toggleBlock()}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+    </>
+  );
+};
 
 export const CustomersTab: React.FC = () => {
   const toast = useToast();

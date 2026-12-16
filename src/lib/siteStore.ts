@@ -1417,12 +1417,13 @@ export const clearBulkDiscount = (ids: string[]): boolean => {
 export const validateCoupon = async (
   code: string,
   subtotal: number,
+  paymentMethod?: string,
 ): Promise<{ code: string; desc: string; discount: number }> => {
   const response = await fetch('/api/store/coupons/validate', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, subtotal }),
+    body: JSON.stringify({ code, subtotal, paymentMethod }),
   });
   const result = await response.json().catch(() => ({})) as { code?: string; desc?: string; discount?: number; error?: string };
   if (!response.ok) throw new Error(result.error || 'Não foi possível validar o cupom.');

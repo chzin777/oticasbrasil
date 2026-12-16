@@ -690,6 +690,10 @@ export interface Coupon {
   /* Limite de usos no total e por cliente (vazio = sem limite) */
   maxUses?: number;
   maxUsesPerCustomer?: number;
+  /* Vale só nesta forma de pagamento (vazio = todas) */
+  paymentMethod?: 'pix' | 'card' | 'boleto';
+  /* Cupom pessoal: só a conta com este e-mail usa */
+  customerEmail?: string;
 }
 
 /* Sem cupons de exemplo: a lista é preenchida pelo painel administrativo */

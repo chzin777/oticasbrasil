@@ -427,6 +427,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS price_alerts_pending_idx
   ON price_alerts (LOWER(email), product_id)
   WHERE notified_at IS NULL;
 
+-- Avisos enviados na mão pela equipe (painel, Avisos de produtos): o que foi dito, com qual cupom e por quem
+CREATE TABLE IF NOT EXISTS alert_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  alert_id UUID NOT NULL,
+  email TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  coupon_code TEXT,
+  price NUMERIC(12, 2),
+  actor_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS alert_messages_alert_idx ON alert_messages (alert_id, created_at DESC);
+
 -- Frete dos Correios escolhido no checkout (serviço, valor cobrado e prazo em dias úteis)
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_service TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
@@ -540,3 +553,35 @@ DROP INDEX IF EXISTS customers_phone_unique;
 UPDATE integration_outbox
 SET payload = payload || jsonb_build_object('sourceUpdatedAt', created_at), next_attempt_at = NOW()
 WHERE delivered_at IS NULL AND event_type = 'customer.upsert' AND payload->>'sourceUpdatedAt' IS NULL;
+
+-- Acessos do site (Relatórios do painel): anônimo, guardado por 180 dias
+CREATE TABLE IF NOT EXISTS site_sessions (
+  session_id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'Direto',
+  device TEXT NOT NULL DEFAULT 'desktop',
+  pages INTEGER NOT NULL DEFAULT 0,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS site_sessions_started_idx ON site_sessions (started_at);
+CREATE INDEX IF NOT EXISTS site_sessions_seen_idx ON site_sessions (last_seen_at);
+-- kind: page (product_id preenchido na página do produto), click (card do produto), cart (sacola) e order (pedido feito)
+CREATE TABLE IF NOT EXISTS site_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  visitor_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('page', 'click', 'cart', 'order')),
+  path TEXT,
+  product_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS site_events_created_idx ON site_events (created_at);
+CREATE INDEX IF NOT EXISTS site_events_session_idx ON site_events (session_id);
+-- Vezes que o card do produto apareceu na tela, somadas por dia (base da taxa de cliques)
+CREATE TABLE IF NOT EXISTS product_impressions (
+  day DATE NOT NULL,
+  product_id TEXT NOT NULL,
+  total INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, product_id)
+);

@@ -304,6 +304,25 @@ export const crmAdminAuth = async (body) => {
   }
 };
 
+/* Recorrência no VMSet e situação do crediário de quem pediu aviso; null = CRM fora do ar ou sem essa consulta */
+export const crmCustomerProfile = async (identity) => {
+  if (!integrationConfigured) return null;
+  try {
+    const response = await fetch(`${crmApiUrl}/api/integrations/ecommerce/customer-profile`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${integrationSecret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(identity),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    console.error('[avisos:crm] falha ao consultar o cliente no CRM:', error.message);
+    return null;
+  }
+};
+
 export const startIntegrationWorker = (pool) => {
   if (!integrationConfigured) {
     console.warn('Integração com o CRM desabilitada; configure CRM_API_URL e INTEGRATION_SHARED_SECRET.');

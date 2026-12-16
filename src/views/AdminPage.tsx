@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '../components/ToastContext';
 import { adminLogin, adminLogout, checkAdminSession, getAdminUser } from '../lib/siteStore';
+import { markStaff } from '../lib/track';
 import { AdminPermission, AdminUser, roleNameOf } from '../lib/adminApi';
 import { AdminLogin } from './admin/AdminLogin';
 import { FirstAccessPassword } from './admin/FirstAccessPassword';
@@ -86,7 +87,7 @@ const TABS: TabDef[] = [
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
   { id: 'reviews', label: 'Avaliações', desc: 'Aprove o que os clientes escreveram', icon: 'reviews', permission: 'catalog', ownHeader: true, el: <ReviewsTab /> },
   { id: 'questions', label: 'Perguntas', desc: 'Responda as dúvidas dos produtos', icon: 'forum', permission: 'catalog', ownHeader: true, el: <QuestionsTab /> },
-  { id: 'insights', label: 'Relatórios', desc: 'Vistos x vendidos, buscas e Google Shopping', icon: 'query_stats', permission: 'catalog', ownHeader: true, el: <InsightsTab /> },
+  { id: 'insights', label: 'Relatórios', desc: 'Acessos do site, cliques, conversão dos produtos e buscas', icon: 'query_stats', permission: 'catalog', ownHeader: true, el: <InsightsTab /> },
   { id: 'discounts', label: 'Descontos', desc: 'Políticas e regras promocionais', icon: 'sell', permission: 'catalog', el: <DiscountsTab /> },
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
   { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', ownHeader: true, el: <FreeShippingTab /> },
@@ -150,6 +151,7 @@ const AdminPage: React.FC = () => {
         if (!active) return;
         setUser(getAdminUser());
         setLogged(authenticated);
+        if (authenticated) markStaff();
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -279,6 +281,7 @@ const AdminPage: React.FC = () => {
           setProvisionalPassword(getAdminUser()?.mustChangePassword ? password : undefined);
           setUser(getAdminUser());
           setLogged(true);
+          markStaff();
         }}
       />
     );

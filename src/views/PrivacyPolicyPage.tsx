@@ -20,7 +20,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
         <li><strong>Cadastro:</strong> nome, e-mail, CPF, telefone e endereço de entrega.</li>
         <li><strong>Login com Google:</strong> nome, e-mail e identificador da sua conta Google. Não temos acesso à sua senha do Google.</li>
         <li><strong>Compras:</strong> itens do pedido, valores, forma de pagamento e endereço de entrega.</li>
-        <li><strong>Navegação:</strong> carrinho, lista de desejos e preferências salvos no seu navegador, além de dados técnicos de acesso (como endereço IP e tipo de dispositivo).</li>
+        <li><strong>Navegação:</strong> carrinho, lista de desejos e preferências salvos no seu navegador, além de dados técnicos de acesso (como endereço IP e tipo de dispositivo). Também medimos páginas visitadas, cliques e origem da visita com um código anônimo, guardado por até 180 dias.</li>
       </ul>
     ),
   },

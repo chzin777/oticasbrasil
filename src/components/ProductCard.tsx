@@ -8,6 +8,7 @@ import { WishlistButton } from './WishlistContext';
 import { CompareButton } from './CompareContext';
 import { photo } from '../lib/photo';
 import { useIsWide } from '../lib/useMedia';
+import { useProductImpression } from '../lib/track';
 
 /* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só com 2 cores ou mais).
    Mouse sobre a bolinha mostra a foto daquela cor no card (onPreview). */
@@ -147,8 +148,9 @@ const CardPrices: React.FC<Pick<CardParts, 'product' | 'original' | 'pixPrice' |
 const MobileListRow: React.FC<CardParts> = (parts) => {
   const { product, onSelectProduct } = parts;
   const colors = product.variantSwatches?.length ?? 0;
+  const cardRef = useProductImpression<HTMLDivElement>(product.id);
   return (
-    <div className="offscreen-card group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
+    <div ref={cardRef} data-product-card={product.id} className="offscreen-card group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
       <div className="relative w-[52%] shrink-0 self-start">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
           <ProductCardImage product={product} className="" ratio={1} />
@@ -201,8 +203,9 @@ const MobileListRow: React.FC<CardParts> = (parts) => {
 const GridCard: React.FC<CardParts & { showListActions: boolean; className: string }> = (props) => {
   const { product, onSelectProduct, showListActions, className } = props;
   const [preview, setPreview] = useState<string | null>(null);
+  const cardRef = useProductImpression<HTMLDivElement>(product.id);
   return (
-    <div className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
+    <div ref={cardRef} data-product-card={product.id} className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
       <div className="aspect-[4/3] overflow-hidden bg-white relative cursor-pointer" onClick={() => onSelectProduct(product)}>
         <ProductCardImage product={product} preview={preview} />
         <WishlistButton productId={product.id} className="absolute top-2 right-2 z-[2]" />
@@ -269,8 +272,11 @@ export const CompactProductCard: React.FC<{
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
   const pixPrice = product.price * (1 - pixDiscountPercent / 100);
   const plan = cardPlan(product.price);
+  const cardRef = useProductImpression<HTMLDivElement>(product.id);
   return (
     <div
+      ref={cardRef}
+      data-product-card={product.id}
       className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
       onClick={() => onSelectProduct(product)}
     >
