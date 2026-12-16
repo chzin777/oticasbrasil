@@ -31,6 +31,11 @@ interface OrderRecord {
   created_at: string;
   installments?: number;
   payment_url?: string | null;
+  /* Envio ao VM7: retry, sending, sent, error ou check (conferir lá antes de reenviar) */
+  vm7_status?: string | null;
+  vm7_order_number?: string | null;
+  vm7_store?: string | null;
+  vm7_error?: string | null;
   email: string;
   name: string;
   phone: string | null;
@@ -262,10 +267,11 @@ const TrackingTimeline: React.FC<{ orderId: string; code: string }> = ({ orderId
   );
 };
 
-const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged: () => Promise<void> }> = ({ order, onClose, onChanged }) => {
+const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: () => void; onChanged: () => Promise<void> }> = ({ order, vm7Enabled, onClose, onChanged }) => {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [pendingCancel, setPendingCancel] = useState(false);
+  const [pendingVm7, setPendingVm7] = useState(false);
   const [tracking, setTracking] = useState(order.tracking_code ?? '');
   const [trackingState, setTrackingState] = useState<SaveState>('idle');
   const [mounted, setMounted] = useState(false);
@@ -279,7 +285,7 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
   }, [order.id, order.tracking_code]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !pendingCancel) onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !pendingCancel && !pendingVm7) onClose(); };
     window.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -287,7 +293,7 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose, pendingCancel]);
+  }, [onClose, pendingCancel, pendingVm7]);
 
   const update = async (body: Record<string, string>, success: string) => {
     setBusy(true);
@@ -361,6 +367,24 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
       setLabelBusy(false);
     }
   };
+
+  /* Pedido no VM7 */
+  const [vm7Busy, setVm7Busy] = useState(false);
+  const sendToVm7 = async () => {
+    setVm7Busy(true);
+    try {
+      await adminRequest(`/api/admin/orders/${order.id}/vm7`, { method: 'POST' });
+      toast.success('Pedido gravado no VM7');
+    } catch (error) {
+      toast.error('O pedido não foi gravado no VM7', errorMessage(error));
+    } finally {
+      await onChanged();
+      setVm7Busy(false);
+      setPendingVm7(false);
+    }
+  };
+  const vm7Sendable = vm7Enabled && order.payment_status === 'paid' && order.status !== 'canceled' && order.vm7_status !== 'sent' && order.vm7_status !== 'sending';
+
   const awaitingLabel = !isPickup(order) && !order.label_id && !order.tracking_code
     && (order.status === 'payment_confirmed' || order.status === 'processing');
 
@@ -729,6 +753,40 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
             )}
           </Section>
 
+          {/* VM7 */}
+          {(order.vm7_status || vm7Sendable) && (
+            <Section title="VM7" icon="inventory_2">
+              {order.vm7_status === 'sent' ? (
+                <p className="text-[13px] text-[#4a5671]">
+                  Pedido gravado{order.vm7_store ? ` na loja ${order.vm7_store}` : ''}
+                  {order.vm7_order_number && <> · nº <span className="select-all font-bold text-[#0b1736]">{order.vm7_order_number}</span></>}
+                  {order.status === 'canceled' && <span className="mt-1 block font-semibold text-red-700">Pedido cancelado na loja: cancele também no VM7.</span>}
+                </p>
+              ) : order.vm7_status === 'sending' ? (
+                <p className="text-[13px] text-[#4a5671]">Enviando o pedido ao VM7.</p>
+              ) : (
+                <>
+                  <p className={`text-[13px] break-words ${order.vm7_error ? 'text-red-800' : 'text-[#4a5671]'}`}>
+                    {order.vm7_error || 'Este pedido ainda não foi enviado ao VM7.'}
+                    {order.vm7_status === 'retry' && ' Uma nova tentativa é feita sozinha.'}
+                    {order.vm7_status === 'check' && ' Confira no VM7 se ele já existe antes de enviar de novo.'}
+                  </p>
+                  {vm7Sendable && (
+                    <button
+                      type="button"
+                      disabled={vm7Busy}
+                      onClick={() => setPendingVm7(true)}
+                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#4156b8] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#3344a0] disabled:opacity-60 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">refresh</span>
+                      Enviar ao VM7
+                    </button>
+                  )}
+                </>
+              )}
+            </Section>
+          )}
+
           {/* Ajustes manuais */}
           <Section title="Ajustes manuais" icon="tune">
             <p className="mb-3 text-xs text-[#8a93a8]">As mudanças valem na hora. Use quando precisar corrigir algo fora do fluxo normal.</p>
@@ -786,6 +844,22 @@ const OrderDrawer: React.FC<{ order: OrderRecord; onClose: () => void; onChanged
           onClose={() => setPendingCancel(false)}
         />
       )}
+      {pendingVm7 && (
+        <ConfirmDialog
+          title="Enviar ao VM7?"
+          heading="Confira antes se o pedido já existe no VM7"
+          message="O VM7 não reconhece pedido repetido: se ele já foi lançado lá, enviar de novo cria uma segunda venda."
+          subjectLabel="Pedido selecionado"
+          subject={`#${shortId(order.id)} · ${order.name}`}
+          confirmLabel="Enviar ao VM7"
+          cancelLabel="Voltar"
+          icon="inventory_2"
+          danger={false}
+          busy={vm7Busy}
+          onConfirm={() => void sendToVm7()}
+          onClose={() => setPendingVm7(false)}
+        />
+      )}
     </div>,
     document.body,
   );
@@ -823,6 +897,7 @@ const TrackingField: React.FC<{ value: string; state: SaveState; onChange: (valu
 export const OrdersTab: React.FC = () => {
   const toast = useToast();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [vm7Enabled, setVm7Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [tab, setTab] = useState('all');
@@ -837,11 +912,12 @@ export const OrdersTab: React.FC = () => {
     setLoading(true);
     try {
       const response = await fetch('/api/admin/orders', { credentials: 'same-origin', cache: 'no-store' });
-      const result = await response.json() as { orders?: OrderRecord[]; error?: string };
+      const result = await response.json() as { orders?: OrderRecord[]; vm7Enabled?: boolean; error?: string };
       if (!response.ok || !Array.isArray(result.orders)) {
         throw new Error(result.error || 'Não foi possível carregar os pedidos.');
       }
       setOrders(result.orders);
+      setVm7Enabled(result.vm7Enabled === true);
       setLoadedAt(new Date());
     } catch (error) {
       toast.error('Falha ao carregar pedidos', error instanceof Error ? error.message : 'Tente novamente.');
@@ -1103,7 +1179,7 @@ export const OrdersTab: React.FC = () => {
         )}
       </div>
 
-      {openOrder && <OrderDrawer order={openOrder} onClose={() => setOpenId(null)} onChanged={loadOrders} />}
+      {openOrder && <OrderDrawer order={openOrder} vm7Enabled={vm7Enabled} onClose={() => setOpenId(null)} onChanged={loadOrders} />}
     </section>
   );
 };

@@ -593,3 +593,19 @@ CREATE TABLE IF NOT EXISTS market_prices (
   checked_at TIMESTAMPTZ,
   attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Pedido pago gravado sozinho no VM7: situação do envio (retry, sending, sent, error, check) e número do pedido lá
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_status TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_number TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_store TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_error TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_response TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_claimed_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_next_attempt_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_sent_at TIMESTAMPTZ;
+-- Quando o envio foi ligado: pedidos pagos antes disso não vão sozinhos
+CREATE TABLE IF NOT EXISTS vm7_sync (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

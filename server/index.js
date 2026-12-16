@@ -22,6 +22,7 @@ import { registerMarketPrices } from './marketPrices.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { withCustomerName } from './productNames.js';
+import { createVm7Orders, vm7OrdersEnabled } from './vm7Orders.js';
 import { availableUnits, groupByModel, rankSales, withLiveStock, withSalesRank } from './catalogView.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
@@ -2709,6 +2710,21 @@ app.post('/api/admin/orders/:id/label', requireSameOrigin, requireAdmin('orders'
   }
 });
 
+/* Pedido pago gravado no VM7: sozinho a cada minuto, ou pelo painel quando o envio precisa de atenção */
+const vm7Orders = createVm7Orders({ pool, loadSettings });
+app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('orders'), async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    if (!vm7OrdersEnabled) return jsonError(res, 503, 'O envio de pedidos ao VM7 está desligado.');
+    if (!await vm7Orders.resend(req.params.id)) return jsonError(res, 409, 'Só dá para enviar pedido pago, não cancelado e que ainda não foi ao VM7.');
+    const { rows } = await pool.query('SELECT vm7_status, vm7_order_number, vm7_error FROM orders WHERE id = $1', [req.params.id]);
+    if (rows[0]?.vm7_status !== 'sent') return jsonError(res, 422, rows[0]?.vm7_error || 'O VM7 não gravou o pedido.');
+    res.json({ orderNumber: rows[0].vm7_order_number });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* Rastreio do pedido do cliente pelos Correios */
 app.get('/api/orders/:id/tracking', requireOrderAccess, async (req, res, next) => {
   try {
@@ -3060,6 +3076,7 @@ const start = async () => {
   setInterval(() => void cleanGuests(), 24 * 60 * 60 * 1000);
   setTimeout(() => void createPendingLabels(), 90 * 1000);
   setInterval(() => void createPendingLabels(), 2 * 60 * 1000);
+  await vm7Orders.start();
   // Indique e ganhe: cupom de crédito de quem indicou assim que o pagamento do amigo é confirmado
   const grantRewards = () => loadSettings(pool)
     .then((settings) => grantReferralRewards(pool, settings))

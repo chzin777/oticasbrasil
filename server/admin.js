@@ -4,6 +4,7 @@ import path from 'node:path';
 import { loadSettings, normalizeSettings, SettingsError, validateSettings } from './settings.js';
 import { settleCanceledPayment } from './asaas.js';
 import { crmAdminAuth } from './integration.js';
+import { vm7OrdersEnabled } from './vm7Orders.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
 export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'settings', 'team', 'audit'];
@@ -839,7 +840,7 @@ export const registerAdminRoutes = (app, deps) => {
       const { rows } = await pool.query(
         `SELECT o.id, o.status, o.payment_status, o.payment_method, o.delivery_method,
                 o.address, o.subtotal, o.discount, o.total, o.coupon_code, o.free_shipping, o.shipping_service, o.shipping_cost, o.protection_cost, o.protection_months, o.tracking_code, o.label_id, o.label_error, o.label_canceled_at, o.checked_at, o.checked_by, o.created_at,
-                o.installments, o.payment_url,
+                o.installments, o.payment_url, o.vm7_status, o.vm7_order_number, o.vm7_store, o.vm7_error,
                 c.email, c.name, c.phone,
                 COALESCE(json_agg(json_build_object(
                   'productId', i.product_id,
@@ -871,7 +872,7 @@ export const registerAdminRoutes = (app, deps) => {
             || (/^(?:ARM|OCS) /i.test(savedName) ? productReference(savedName, brand) : '');
         }
       }
-      res.json({ orders: rows });
+      res.json({ orders: rows, vm7Enabled: vm7OrdersEnabled });
     } catch (error) {
       next(error);
     }
