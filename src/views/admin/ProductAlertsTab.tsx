@@ -137,14 +137,14 @@ export const ProductAlertsTab: React.FC = () => {
                   <th scope="col" className="px-3 py-2 font-semibold">Quer saber quando</th>
                   <th scope="col" className="px-3 py-2 font-semibold">Pediu em</th>
                   <th scope="col" className="px-3 py-2 font-semibold">Situação</th>
-                  <th scope="col" className="px-3 py-2"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((alert) => (
-                  <tr key={alert.id} className="border-b border-[#f1f3f7] align-top last:border-0">
+                  <tr key={alert.id} onClick={() => setOpenId(alert.id)} className="cursor-pointer border-b border-[#f1f3f7] align-top transition last:border-0 hover:bg-[#f5f7fd]">
                     <td className="max-w-60 px-3 py-3 text-xs text-[#69758a]">
-                      <p className="break-words text-sm font-bold text-[#142344]">{alert.name || 'Nome não informado'}</p>
+                      {/* Botão no nome: abre também pelo teclado (o clique sobe para a linha) */}
+                      <button type="button" className="cursor-pointer break-words text-left text-sm font-bold text-[#142344]">{alert.name || 'Nome não informado'}</button>
                       {alert.email && <p className="break-all">{alert.email}</p>}
                       {alert.phone && <p>{displayPhone(alert.phone)}</p>}
                       {!alert.hasAccount && <p className="text-[#929bad]">Sem cadastro na loja</p>}
@@ -155,16 +155,8 @@ export const ProductAlertsTab: React.FC = () => {
                           <img src={alert.productImage} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg bg-[#f7f9fb] object-contain p-1" />
                         )}
                         <div className="min-w-0">
-                          {alert.productActive ? (
-                            <a href={`/produto/${encodeURIComponent(alert.productId)}`} target="_blank" rel="noreferrer" className="break-words font-semibold text-[#142344] hover:underline">
-                              {alert.productName}
-                            </a>
-                          ) : (
-                            <>
-                              <p className="break-words font-semibold text-[#142344]">{alert.productName}</p>
-                              <p className="text-xs text-[#929bad]">Fora do site</p>
-                            </>
-                          )}
+                          <p className="break-words font-semibold text-[#142344]">{alert.productName}</p>
+                          {!alert.productActive && <p className="text-xs text-[#929bad]">Fora do site</p>}
                         </div>
                       </div>
                     </td>
@@ -187,15 +179,6 @@ export const ProductAlertsTab: React.FC = () => {
                       {alert.contactedAt && <p className="whitespace-nowrap text-[#69758a]">Contato em {dateTime(alert.contactedAt)}</p>}
                       {alert.bought && <p className="font-bold text-emerald-700">Comprou depois do pedido</p>}
                     </td>
-                    <td className="px-3 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setOpenId(alert.id)}
-                        className="inline-flex cursor-pointer whitespace-nowrap rounded-lg bg-[#4156b8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#34469a]"
-                      >
-                        Atender
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -213,7 +196,7 @@ export const ProductAlertsTab: React.FC = () => {
           />
         </div>
       )}
-      {opened && <AlertDetailsModal key={opened.id} alert={opened} onClose={() => setOpenId(null)} onChanged={load} />}
+      {opened && <AlertDetailsModal key={opened.id} alert={opened} waiting={alerts.filter((item) => item.kind === 'price' && item.productId === opened.productId && !item.notifiedAt)} onClose={() => setOpenId(null)} onChanged={load} />}
     </section>
   );
 };

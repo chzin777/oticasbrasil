@@ -115,22 +115,41 @@ const purchaseFact = (profile: AlertProfile): { tone: Tone; icon: string; title:
   return { tone: 'info', icon: 'stars', title: 'Seria a primeira compra', detail: 'Nenhuma compra encontrada no site nem nas lojas.' };
 };
 
-/* Dica curta de como abordar, a partir do que se sabe da pessoa */
-const adviceFor = (profile: AlertProfile) => {
-  const late = profile.crm.profile?.credit.status === 'late';
-  const buyer = Boolean(profile.site.orders || profile.crm.profile?.purchases);
-  if (late) return 'Há parcela vencida: um cupom só para Pix ou cartão traz a venda sem aumentar a dívida.';
-  if (!profile.crm.available || profile.crm.profile?.ambiguous) return '';
-  if (!buyer) return 'Um cupom de primeira compra com validade curta costuma ajudar a decidir.';
-  return 'Já conhece a loja: agradeça a preferência e ofereça uma condição só para ela.';
+/* Sugestões: nunca deixam a margem no Pix abaixo disto */
+const MIN_MARGIN = 0.3;
+
+interface CouponSuggestion { percent: number; paymentMethod: Coupon['paymentMethod']; days: number; reason: string }
+
+/* Cupom sugerido pelo perfil da pessoa; `maxPercent` é o maior desconto que ainda respeita a margem (null = custo não cadastrado) */
+const suggestCoupon = (profile: AlertProfile, maxPercent: number | null): CouponSuggestion | null => {
+  const crm = profile.crm.profile;
+  const purchases = Math.max(crm?.purchases ?? 0, profile.site.orders);
+  const known = profile.crm.available && !crm?.ambiguous;
+  const best = crm?.contact && ['OURO', 'DIAMANTE'].includes(crm.contact.tier);
+  const base: CouponSuggestion = crm?.credit.status === 'late'
+    ? { percent: 5, paymentMethod: 'pix', days: 3, reason: 'Há parcela vencida: só no Pix, para vender sem aumentar a dívida.' }
+    : purchases >= 5 || (purchases > 0 && best)
+      ? { percent: 15, paymentMethod: undefined, days: 7, reason: 'Compra sempre com a gente: merece a melhor condição.' }
+      : purchases > 0
+        ? { percent: 10, paymentMethod: undefined, days: 7, reason: 'Já é cliente: um agrado para voltar a comprar.' }
+        : { percent: 10, paymentMethod: 'pix', days: 7, reason: known ? 'Seria a primeira compra: incentivo com prazo curto para decidir.' : 'Histórico não confirmado: condição padrão de entrada.' };
+  const percent = maxPercent === null ? base.percent : Math.min(base.percent, Math.floor(maxPercent));
+  return percent >= 3 ? { ...base, percent } : null;
+};
+
+/* Preço terminado em 9,90 logo abaixo do alvo, sem furar o mínimo */
+const suggestPrice = (current: number, asked: number, minimum: number | null) => {
+  const target = Math.min(current, asked) * 0.9;
+  const rounded = target >= 100 ? Math.floor((target + 0.1) / 10) * 10 - 0.1 : Math.floor(target) - 0.1;
+  const value = minimum !== null && rounded < minimum ? Math.ceil(minimum) - 0.1 + (Math.ceil(minimum) - 0.1 < minimum ? 1 : 0) : rounded;
+  return value > 0 && value <= current * 0.97 ? Math.round(value * 100) / 100 : null;
 };
 
 const newCode = (name: string) => `${name.normalize('NFD').replace(/[^a-zA-Z]/g, '').slice(0, 10).toUpperCase() || 'VOCE'}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}`;
 
-const NEW = '__new';
 type PaymentMethod = Coupon['paymentMethod'];
 
-export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => void; onChanged: () => Promise<void> }> = ({ alert, onClose, onChanged }) => {
+export const AlertDetailsModal: React.FC<{ alert: ProductAlert; /* Quem ainda espera o preço deste produto baixar */ waiting: ProductAlert[]; onClose: () => void; onChanged: () => Promise<void> }> = ({ alert, waiting, onClose, onChanged }) => {
   useSiteData();
   const toast = useToast();
   const { payment } = useStoreSettings();
@@ -140,7 +159,9 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
 
   const [profile, setProfile] = useState<AlertProfile | null>(null);
   const [failed, setFailed] = useState('');
-  const [sheet, setSheet] = useState<'customer' | 'product' | null>(null);
+  const [tab, setTab] = useState<'care' | 'customer' | 'product'>('care');
+  /* Formulário do produto: continua montado ao trocar de aba; `version` recomeça do zero */
+  const [productForm, setProductForm] = useState<{ version: number; price: number | null }>({ version: 0, price: null });
   const [sending, setSending] = useState(false);
   const [finish, setFinish] = useState(false);
   /* null = texto sugerido, que acompanha o cupom escolhido */
@@ -148,6 +169,8 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
 
   const firstName = alert.name.trim().split(/\s+/)[0] || '';
   const [couponChoice, setCouponChoice] = useState('');
+  const [creatingCoupon, setCreatingCoupon] = useState(false);
+  const [savingCoupon, setSavingCoupon] = useState(false);
   const [draft, setDraft] = useState(() => ({
     type: 'percent' as 'percent' | 'amount',
     value: '10',
@@ -171,27 +194,60 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
     && (!coupon.expiresAt || coupon.expiresAt >= today)
     && (!coupon.customerEmail || coupon.customerEmail.toLowerCase() === alert.email.toLowerCase()));
   const value = Number(draft.value.replace(',', '.')) || 0;
-  const coupon: Coupon | null = couponChoice === NEW
-    ? {
-        ...(draft.type === 'percent' ? { discountPercent: value } : { discountAmount: value }),
-        desc: `Aviso de ${alert.name || alert.email || displayPhone(alert.phone)}: ${alert.productName}`.slice(0, 120),
-        active: true,
-        expiresAt: draft.expiresAt || undefined,
-        maxUses: 1,
-        paymentMethod: draft.paymentMethod,
-        customerEmail: alert.email.toLowerCase() || undefined,
-      }
-    : couponChoice ? AVAILABLE_COUPONS[couponChoice] ?? null : null;
-  const couponCode = couponChoice === NEW ? draft.code.trim().toUpperCase() : couponChoice;
+  const draftCoupon: Coupon = {
+    ...(draft.type === 'percent' ? { discountPercent: value } : { discountAmount: value }),
+    desc: `Aviso de ${alert.name || alert.email || displayPhone(alert.phone)}: ${alert.productName}`.slice(0, 120),
+    active: true,
+    expiresAt: draft.expiresAt || undefined,
+    maxUses: 1,
+    paymentMethod: draft.paymentMethod,
+    customerEmail: alert.email.toLowerCase() || undefined,
+  };
+  const coupon: Coupon | null = couponChoice ? AVAILABLE_COUPONS[couponChoice] ?? null : null;
 
   const price = alert.currentPrice;
-  const discount = coupon && price !== null ? Math.min(price, coupon.discountPercent ? price * coupon.discountPercent / 100 : coupon.discountAmount ?? 0) : 0;
-  const withCoupon = price === null ? null : price - discount;
-  const inPix = withCoupon !== null && payment.pix.enabled && (!coupon?.paymentMethod || coupon.paymentMethod === 'pix')
-    ? withCoupon * (1 - payment.pix.discountPercent / 100)
-    : null;
-  const lowest = inPix ?? withCoupon;
   const cost = canEditCatalog && product?.cost ? product.cost : null;
+  /* Quanto a pessoa paga com o cupom e o que sobra para a loja */
+  const couponPreview = (item: Coupon) => {
+    if (price === null) return null;
+    const withCoupon = price - Math.min(price, item.discountPercent ? price * item.discountPercent / 100 : item.discountAmount ?? 0);
+    const inPix = payment.pix.enabled && (!item.paymentMethod || item.paymentMethod === 'pix') ? withCoupon * (1 - payment.pix.discountPercent / 100) : null;
+    const lowest = inPix ?? withCoupon;
+    const strong = 'text-sm text-[#142344]';
+    return (
+      <div className="rounded-xl border border-[#dfe4ec] bg-white p-3 text-xs text-[#47536a]">
+        {item.paymentMethod === 'pix' && inPix !== null ? (
+          <p>De {fmtBRL(price)} por <strong className={strong}>{fmtBRL(inPix)}</strong> no Pix{payment.pix.discountPercent > 0 && `, já com os ${payment.pix.discountPercent}% da loja`}.</p>
+        ) : (
+          <p>De {fmtBRL(price)} por <strong className={strong}>{fmtBRL(withCoupon)}</strong>{inPix !== null && payment.pix.discountPercent > 0 && <>, ou <strong className={strong}>{fmtBRL(inPix)}</strong> no Pix (soma os {payment.pix.discountPercent}% da loja)</>}.</p>
+        )}
+        {cost !== null && (
+          <p className={`mt-1 ${lowest < cost ? 'font-bold text-red-700' : ''}`}>
+            {lowest < cost ? `Abaixo do custo (${fmtBRL(cost)}).` : `Custo ${fmtBRL(cost)}, sobram ${fmtBRL(lowest - cost)}.`}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const pixFactor = payment.pix.enabled ? 1 - payment.pix.discountPercent / 100 : 1;
+  const minimum = cost !== null ? cost / (1 - MIN_MARGIN) / pixFactor : null;
+  const suggestion = profile && price !== null && !alert.bought && !profile.crm.profile?.contact?.marketingOptOut && !profile.crm.profile?.contact?.emailOptOut
+    ? suggestCoupon(profile, minimum === null ? null : (1 - minimum / price) * 100)
+    : null;
+  const inOffer = Boolean(product && price !== null && Math.abs(product.price - price) > 0.009);
+  const newPrice = product && price !== null && !inOffer ? suggestPrice(price, alert.basePrice ?? price, minimum) : null;
+  const reached = newPrice === null ? 0 : waiting.filter((item) => item.basePrice !== null && newPrice < item.basePrice - 0.009).length;
+
+  const useSuggestedCoupon = () => {
+    if (!suggestion) return;
+    setDraft((current) => ({ ...current, type: 'percent', value: String(suggestion.percent), paymentMethod: suggestion.paymentMethod, expiresAt: inDays(suggestion.days) }));
+    setCreatingCoupon(true);
+  };
+  const useSuggestedPrice = () => {
+    setProductForm((current) => ({ version: current.version + 1, price: newPrice }));
+    setTab('product');
+  };
 
   const couponText = coupon
     ? `${coupon.discountPercent ? `${coupon.discountPercent.toLocaleString('pt-BR')}%` : fmtBRL(coupon.discountAmount ?? 0)} de desconto${coupon.paymentMethod ? ` no pagamento com ${COUPON_PAYMENTS.find((item) => item.value === coupon.paymentMethod)?.label}` : ''}${coupon.expiresAt ? `, válido até ${brDate(coupon.expiresAt)}` : ''}`
@@ -210,38 +266,28 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
   ].join('\n\n');
   const message = ownMessage ?? suggested;
 
-  /* Cria o cupom novo (se houver) e espera o servidor gravar; devolve false quando algo impede */
-  const ensureCoupon = async () => {
-    if (couponChoice !== NEW || !coupon) return true;
-    if (!/^[A-Z0-9_-]{3,40}$/.test(couponCode)) {
-      toast.error('Código inválido', 'Use de 3 a 40 letras, números, traço ou sublinhado.');
-      return false;
-    }
-    if (AVAILABLE_COUPONS[couponCode]) {
-      toast.error('Cupom já existe', 'Escolha outro código.');
-      return false;
-    }
-    if (value <= 0 || (draft.type === 'percent' && value > 100)) {
-      toast.error('Desconto inválido', 'Informe um desconto maior que zero e de até 100%.');
-      return false;
-    }
-    if (!saveCoupon(couponCode, coupon)) {
-      toast.error('Não foi possível salvar o cupom', STORAGE_FULL_MSG);
-      return false;
-    }
+  /* Cria e já deixa escolhido; o envio é um passo à parte */
+  const createCoupon = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const code = draft.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return toast.error('Código inválido', 'Use de 3 a 40 letras, números, traço ou sublinhado.');
+    if (AVAILABLE_COUPONS[code]) return toast.error('Cupom já existe', 'Escolha outro código.');
+    if (value <= 0 || (draft.type === 'percent' && value > 100)) return toast.error('Desconto inválido', 'Informe um desconto maior que zero e de até 100%.');
+    if (!saveCoupon(code, draftCoupon)) return toast.error('Não foi possível salvar o cupom', STORAGE_FULL_MSG);
+    setSavingCoupon(true);
     await waitForPendingAdminSaves();
-    // Se o envio falhar depois daqui, a nova tentativa usa o cupom já criado
-    setCouponChoice(couponCode);
+    setSavingCoupon(false);
+    setCouponChoice(code);
     setDraft((current) => ({ ...current, code: newCode(firstName) }));
-    return true;
+    setCreatingCoupon(false);
+    toast.success('Cupom criado', `${code} já está escolhido. Confira a mensagem e envie.`);
   };
 
   const send = async () => {
     if (!message.trim()) return toast.error('Mensagem vazia', 'Escreva o recado do aviso.');
     setSending(true);
     try {
-      if (!(await ensureCoupon())) return;
-      await adminRequest(`/api/admin/product-alerts/${alert.id}/notify`, { method: 'POST', body: { message, couponCode, finish } });
+      await adminRequest(`/api/admin/product-alerts/${alert.id}/notify`, { method: 'POST', body: { message, couponCode: couponChoice, finish } });
       toast.success('Aviso enviado', alert.email);
       setCouponChoice('');
       setOwnMessage(null);
@@ -256,9 +302,8 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
   const copy = async () => {
     setSending(true);
     try {
-      if (!(await ensureCoupon())) return;
-      const link = `${window.location.origin}/produto/${encodeURIComponent(alert.productId)}${coupon ? `?cupom=${encodeURIComponent(couponCode)}` : ''}`;
-      await navigator.clipboard.writeText([message, coupon && `Cupom: ${couponCode}`, link].filter(Boolean).join('\n\n'));
+      const link = `${window.location.origin}/produto/${encodeURIComponent(alert.productId)}${coupon ? `?cupom=${encodeURIComponent(couponChoice)}` : ''}`;
+      await navigator.clipboard.writeText([message, coupon && `Cupom: ${couponChoice}`, link].filter(Boolean).join('\n\n'));
       toast.success('Mensagem copiada', 'Cole na conversa com o cliente.');
     } catch (error) {
       toast.error('Não foi possível copiar', errorMessage(error));
@@ -268,7 +313,6 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
   };
 
   const contact = profile?.crm.profile?.contact;
-  const advice = profile ? adviceFor(profile) : '';
   const crmLink = profile?.crm.profile?.conversationId
     ? { href: `${CRM_URL}/chat?c=${encodeURIComponent(profile.crm.profile.conversationId)}`, label: 'Abrir conversa no CRM' }
     : { href: `${CRM_URL}/contatos?busca=${encodeURIComponent(alert.crmSearch)}`, label: 'Ver no CRM' };
@@ -276,8 +320,66 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
 
   return (
     <>
-      <Modal wide title={alert.name || alert.email || displayPhone(alert.phone)} onClose={sheet ? () => undefined : onClose}>
-        <div className="grid gap-6 md:grid-cols-2">
+      <Modal wide flush title={alert.name || alert.email || displayPhone(alert.phone)} onClose={creatingCoupon ? () => undefined : onClose}>
+        <nav aria-label="Seções do aviso" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#eceef0] px-4 sm:px-6">
+          {([
+            ['care', 'Atendimento', 'notifications'],
+            ['customer', 'Cliente', 'person'],
+            ...(canEditCatalog ? [['product', 'Produto', 'eyeglasses'] as const] : []),
+          ] as const).map(([id, label, icon]) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => setTab(id)}
+              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-bold transition ${tab === id ? 'border-[#4156b8] text-[#34469a]' : 'border-transparent text-[#69758a] hover:text-[#142344]'}`}
+            >
+              <span className="material-symbols-outlined text-[18px]">{icon}</span>{label}
+            </button>
+          ))}
+        </nav>
+
+        <div className={tab === 'customer' ? 'min-h-0 flex-1 overflow-y-auto bg-[#f7f8fb] p-4 sm:p-6' : 'hidden'}>
+          {alert.customerId ? (
+            <CustomerSheet customerId={alert.customerId} onChanged={() => void onChanged()} />
+          ) : (
+            <div className="rounded-xl border border-[#e8ebf1] bg-white p-6 text-sm text-[#47536a]">
+              <p className="font-bold text-[#142344]">Sem cadastro na loja</p>
+              <p className="mt-1">Esta pessoa pediu o aviso sem criar conta. O que se sabe dela nas lojas está na aba Atendimento.</p>
+              <a href={crmLink.href} target="_blank" rel="noreferrer" className={`${smallBtn} mt-4`}>{crmLink.label}</a>
+            </div>
+          )}
+        </div>
+
+        {canEditCatalog && (
+          <div className={tab === 'product' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+            {product ? (
+              <ProductForm
+                key={productForm.version}
+                embedded
+                initial={productForm.price === null ? product : {
+                  ...product,
+                  originalPrice: product.originalPrice && product.originalPrice > product.price ? product.originalPrice : product.price,
+                  price: productForm.price,
+                }}
+                isNew={false}
+                onClose={() => {
+                  setProductForm((current) => ({ version: current.version + 1, price: null }));
+                  setTab('care');
+                }}
+                onSaved={(_isNew, name) => {
+                  toast.success('Produto atualizado', name);
+                  void waitForPendingAdminSaves().then(onChanged);
+                }}
+              />
+            ) : (
+              <p className="p-8 text-center text-sm text-[#69758a]">{catalogLoading ? 'Carregando produto...' : 'Este produto saiu do catálogo.'}</p>
+            )}
+          </div>
+        )}
+
+        <div className={tab === 'care' ? 'min-h-0 flex-1 overflow-y-auto p-4 sm:p-6' : 'hidden'}>
+        <div className="grid items-start gap-6 md:grid-cols-2">
           <div className="min-w-0 space-y-6">
             <section aria-label="Cliente">
               <div className="text-sm text-[#47536a]">
@@ -286,11 +388,6 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
                 {contact?.city && <p>{[contact.city, contact.state].filter(Boolean).join(', ')}</p>}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {alert.customerId && (
-                  <button type="button" onClick={() => setSheet('customer')} className={smallBtn}>
-                    <span className="material-symbols-outlined text-[16px]">person</span>Ficha do cliente
-                  </button>
-                )}
                 <a href={crmLink.href} target="_blank" rel="noreferrer" className={smallBtn}>
                   <span className="material-symbols-outlined text-[16px]">open_in_new</span>{crmLink.label}
                 </a>
@@ -320,7 +417,6 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
                     )}
                   </ul>
                   {profile.crm.profile?.matchedBy === 'phone' && <p className="mt-3 text-[11px] text-[#69758a]">Identificado pelo telefone: confirme o nome antes de falar de compras ou parcelas.</p>}
-                  {advice && !contact?.marketingOptOut && !contact?.emailOptOut && <p className="mt-4 rounded-xl bg-[#f5f7fd] p-3 text-xs leading-relaxed text-[#34415a]">{advice}</p>}
                 </>
               )}
             </section>
@@ -339,11 +435,26 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
                   </p>
                 </div>
               </div>
-              {canEditCatalog && (
-                <button type="button" disabled={!product} onClick={() => setSheet('product')} className={`${smallBtn} mt-3`}>
-                  <span className="material-symbols-outlined text-[16px]">edit</span>{product || !catalogLoading ? 'Editar produto' : 'Carregando produto...'}
-                </button>
+              {product && (
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+                  {([
+                    ['Código', product.sku || product.id],
+                    ['Marca', product.brand],
+                    ['Estoque', product.stock === undefined ? '' : plural(product.stock, 'unidade', 'unidades')],
+                    ['Custo', cost !== null ? fmtBRL(cost) : ''],
+                    ['Margem hoje', cost !== null && price ? `${Math.round((price - cost) / price * 100)}%` : ''],
+                  ] as const).filter(([, info]) => info).map(([label, info]) => (
+                    <div key={label} className="min-w-0"><dt className="text-[#69758a]">{label}</dt><dd className="break-words font-semibold text-[#142344]">{info}</dd></div>
+                  ))}
+                </dl>
               )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {alert.productActive && (
+                  <a href={`/produto/${encodeURIComponent(alert.productId)}`} target="_blank" rel="noreferrer" className={smallBtn}>
+                    <span className="material-symbols-outlined text-[16px]">open_in_new</span>Ver no site
+                  </a>
+                )}
+              </div>
             </section>
 
             {profile && profile.messages.length > 0 && (
@@ -362,6 +473,44 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
           </div>
 
           <section aria-label="Enviar aviso" className="min-w-0 space-y-4 rounded-2xl bg-[#f7f9fb] p-4 sm:p-5">
+            {canEditCatalog && price !== null && (
+              <div className="divide-y divide-[#e4e8f0] rounded-xl border border-[#dfe4ec] bg-white">
+                <div className="flex items-start justify-between gap-3 p-3">
+                  <div className="min-w-0 text-xs leading-relaxed text-[#5b6478]">
+                    <p className="text-[#47536a]">Cupom sugerido</p>
+                    {suggestion ? (
+                      <>
+                        <p className="text-base font-black text-[#142344]">{suggestion.percent}%{suggestion.paymentMethod === 'pix' ? ' só no Pix' : ' em qualquer pagamento'}</p>
+                        <p>{suggestion.reason} Vale {suggestion.days} dias.</p>
+                      </>
+                    ) : (
+                      <p className="font-semibold text-[#34415a]">
+                        {!profile ? (failed ? 'Sem o histórico não dá para sugerir.' : 'Calculando...') : alert.bought ? 'Não precisa: já comprou este produto.' : contact?.marketingOptOut || contact?.emailOptOut ? 'Nenhum: pediu para não receber promoções.' : 'Nenhum: a margem já está no limite.'}
+                      </p>
+                    )}
+                  </div>
+                  {suggestion && <button type="button" onClick={useSuggestedCoupon} className={`${smallBtn} shrink-0`}>Usar cupom</button>}
+                </div>
+                <div className="flex items-start justify-between gap-3 p-3">
+                  <div className="min-w-0 text-xs leading-relaxed text-[#5b6478]">
+                    <p className="text-[#47536a]">Preço sugerido na loja</p>
+                    {newPrice !== null ? (
+                      <>
+                        <p className="text-base font-black text-[#142344]">{fmtBRL(newPrice)}</p>
+                        <p>
+                          Vale para todos os clientes.
+                          {cost !== null ? ` Margem de ${Math.round((newPrice - cost) / newPrice * 100)}%.` : ' Custo não cadastrado: confira a margem.'}
+                          {reached > 0 && ` ${reached === 1 ? '1 pessoa espera' : `${reached} pessoas esperam`} e recebe${reached === 1 ? '' : 'm'} o aviso automático.`}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="font-semibold text-[#34415a]">{!product ? (catalogLoading ? 'Calculando...' : 'Produto fora do catálogo.') : inOffer ? 'Já está em oferta relâmpago.' : 'Manter o atual: a margem já está no limite.'}</p>
+                    )}
+                  </div>
+                  {newPrice !== null && <button type="button" onClick={useSuggestedPrice} className={`${smallBtn} shrink-0`}>Usar preço</button>}
+                </div>
+              </div>
+            )}
             <Field label="Cupom">
               <CustomSelect
                 aria-label="Cupom do aviso"
@@ -369,47 +518,16 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
                 onChange={setCouponChoice}
                 options={[
                   { value: '', label: 'Sem cupom' },
-                  ...(canEditCatalog ? [{ value: NEW, label: 'Criar cupom para esta pessoa' }] : []),
                   ...usable.map(([code, item]) => ({ value: code, label: `${code} (${item.discountPercent ? `${item.discountPercent}%` : fmtBRL(item.discountAmount ?? 0)})` })),
                 ]}
               />
             </Field>
-            {couponChoice === NEW && (
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Tipo">
-                  <CustomSelect aria-label="Tipo de desconto" value={draft.type} onChange={(type) => setDraft({ ...draft, type })} options={[{ value: 'percent', label: 'Porcentagem' }, { value: 'amount', label: 'Valor em reais' }]} />
-                </Field>
-                <Field label={draft.type === 'percent' ? 'Desconto (%)' : 'Desconto (R$)'}>
-                  <input inputMode="decimal" className={inputCls} value={draft.value} onChange={(event) => setDraft({ ...draft, value: event.target.value.replace(/[^\d.,]/g, '') })} />
-                </Field>
-                <Field label="Vale no pagamento">
-                  <CustomSelect aria-label="Forma de pagamento do cupom" value={draft.paymentMethod ?? ''} onChange={(method) => setDraft({ ...draft, paymentMethod: method || undefined })} options={COUPON_PAYMENTS} />
-                </Field>
-                <Field label="Válido até">
-                  <input type="date" min={today} className={inputCls} value={draft.expiresAt} onChange={(event) => setDraft({ ...draft, expiresAt: event.target.value })} />
-                </Field>
-                <div className="col-span-2">
-                  <Field label="Código">
-                    <input className={`${inputCls} uppercase`} value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value.replace(/\s/g, '') })} />
-                  </Field>
-                  <p className="mt-1.5 text-xs text-[#69758a]">Uso único{alert.email ? `, só para a conta ${alert.email}` : ''}.</p>
-                </div>
-              </div>
+            {canEditCatalog && (
+              <button type="button" onClick={() => setCreatingCoupon(true)} className={smallBtn}>
+                <span className="material-symbols-outlined text-[16px]">add</span>Criar cupom
+              </button>
             )}
-            {coupon && withCoupon !== null && (
-              <div className="rounded-xl border border-[#dfe4ec] bg-white p-3 text-xs text-[#47536a]">
-                {coupon.paymentMethod === 'pix' && inPix !== null ? (
-                  <p>De {fmtBRL(price!)} por <strong className="text-sm text-[#142344]">{fmtBRL(inPix)}</strong> no Pix{payment.pix.discountPercent > 0 && `, já com os ${payment.pix.discountPercent}% da loja`}.</p>
-                ) : (
-                  <p>De {fmtBRL(price!)} por <strong className="text-sm text-[#142344]">{fmtBRL(withCoupon)}</strong>{inPix !== null && payment.pix.discountPercent > 0 && <>, ou <strong className="text-sm text-[#142344]">{fmtBRL(inPix)}</strong> no Pix (soma os {payment.pix.discountPercent}% da loja)</>}.</p>
-                )}
-                {cost !== null && lowest !== null && (
-                  <p className={`mt-1 ${lowest < cost ? 'font-bold text-red-700' : ''}`}>
-                    {lowest < cost ? `Abaixo do custo (${fmtBRL(cost)}).` : `Custo ${fmtBRL(cost)}, sobram ${fmtBRL(lowest - cost)}.`}
-                  </p>
-                )}
-              </div>
-            )}
+            {coupon && couponPreview(coupon)}
             <Field label="Mensagem">
               <textarea rows={8} maxLength={1200} className={`${inputCls} resize-y leading-relaxed`} value={message} onChange={(event) => setOwnMessage(event.target.value)} />
             </Field>
@@ -433,24 +551,44 @@ export const AlertDetailsModal: React.FC<{ alert: ProductAlert; onClose: () => v
               <button type="button" disabled={sending} onClick={() => void copy()} className={alert.email ? ghostBtn : primaryBtn}>Copiar mensagem</button>
               {alert.email && (
                 <button type="button" disabled={sending || !alert.productActive} title={alert.productActive ? undefined : 'O produto está fora do site'} onClick={() => void send()} className={primaryBtn}>
-                  {sending ? 'Enviando...' : couponChoice === NEW ? 'Criar cupom e enviar' : 'Enviar por e-mail'}
+                  {sending ? 'Enviando...' : 'Enviar por e-mail'}
                 </button>
               )}
             </div>
           </section>
         </div>
+        </div>
       </Modal>
-      {sheet === 'customer' && alert.customerId && <CustomerSheet customerId={alert.customerId} onClose={() => setSheet(null)} onChanged={() => void onChanged()} />}
-      {sheet === 'product' && product && (
-        <ProductForm
-          initial={product}
-          isNew={false}
-          onClose={() => setSheet(null)}
-          onSaved={(_isNew, name) => {
-            toast.success('Produto atualizado', name);
-            void waitForPendingAdminSaves().then(onChanged);
-          }}
-        />
+      {creatingCoupon && (
+        <Modal title="Criar cupom" onClose={() => setCreatingCoupon(false)}>
+          <form onSubmit={(event) => void createCoupon(event)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Tipo">
+                  <CustomSelect aria-label="Tipo de desconto" value={draft.type} onChange={(type) => setDraft({ ...draft, type })} options={[{ value: 'percent', label: 'Porcentagem' }, { value: 'amount', label: 'Valor em reais' }]} />
+                </Field>
+                <Field label={draft.type === 'percent' ? 'Desconto (%)' : 'Desconto (R$)'}>
+                  <input inputMode="decimal" className={inputCls} value={draft.value} onChange={(event) => setDraft({ ...draft, value: event.target.value.replace(/[^\d.,]/g, '') })} />
+                </Field>
+                <Field label="Vale no pagamento">
+                  <CustomSelect aria-label="Forma de pagamento do cupom" value={draft.paymentMethod ?? ''} onChange={(method) => setDraft({ ...draft, paymentMethod: method || undefined })} options={COUPON_PAYMENTS} />
+                </Field>
+                <Field label="Válido até">
+                  <input type="date" min={today} className={inputCls} value={draft.expiresAt} onChange={(event) => setDraft({ ...draft, expiresAt: event.target.value })} />
+                </Field>
+                <div className="col-span-2">
+                  <Field label="Código">
+                    <input className={`${inputCls} uppercase`} value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value.replace(/\s/g, '') })} />
+                  </Field>
+                  <p className="mt-1.5 text-xs text-[#69758a]">Uso único{alert.email ? `, só para a conta ${alert.email}` : ''}.</p>
+                </div>
+              </div>
+            {value > 0 && couponPreview(draftCoupon)}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCreatingCoupon(false)} className={ghostBtn}>Cancelar</button>
+              <button type="submit" disabled={savingCoupon} className={primaryBtn}>{savingCoupon ? 'Criando...' : 'Criar cupom'}</button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   );

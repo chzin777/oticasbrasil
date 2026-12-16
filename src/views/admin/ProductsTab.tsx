@@ -141,7 +141,7 @@ const FormSection: React.FC<{ icon: string; title: string; hint?: string; childr
   </section>
 );
 
-export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void }> = ({ initial, isNew, onClose, onSaved, onDelete }) => {
+export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; onClose: () => void; onSaved: (isNew: boolean, name: string) => void; onDelete?: () => void; /* Sem modal próprio: ocupa a aba de um modal já aberto */ embedded?: boolean }> = ({ initial, isNew, onClose, onSaved, onDelete, embedded }) => {
   useSiteData();
   const { products: catalogProducts } = useCatalogProducts({ includeInactive: true });
   const toast = useToast();
@@ -326,14 +326,8 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
 
   const sectionInfo = isNew ? activeStep : PRODUCT_STEPS.find((item) => item.id === editTab);
 
-  return (
-    <Modal
-      title={isNew ? `Cadastrar produto · Etapa ${step + 1} de ${PRODUCT_STEPS.length}` : `Editar produto${p.name ? ` · ${p.name}` : ''}`}
-      onClose={onClose}
-      wide
-      flush
-    >
-    {/* Largura e altura do modal são fixas: trocar de aba só muda o conteúdo rolável do meio */}
+  /* Largura e altura do modal são fixas: trocar de aba só muda o conteúdo rolável do meio */
+  const form = (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 border-b border-[#edf0f5] px-4 py-3 sm:px-6">
       {isNew && <div className="px-1 py-1">
@@ -859,6 +853,16 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
           </div>
       </div>
     </form>
+  );
+  if (embedded) return form;
+  return (
+    <Modal
+      title={isNew ? `Cadastrar produto · Etapa ${step + 1} de ${PRODUCT_STEPS.length}` : `Editar produto${p.name ? ` · ${p.name}` : ''}`}
+      onClose={onClose}
+      wide
+      flush
+    >
+      {form}
     </Modal>
   );
 };

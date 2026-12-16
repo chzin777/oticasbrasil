@@ -4,7 +4,7 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
 import { ConfirmDialog } from './controls';
-import { Card, ghostBtn, inputCls, Modal, Pagination } from './ui';
+import { Card, ghostBtn, inputCls, Pagination } from './ui';
 
 const fmtBRL = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -322,6 +322,108 @@ const CustomerEditCard: React.FC<{
   );
 };
 
+/* Conteúdo da ficha: usado no modal de Clientes e na aba Cliente dos Avisos de produtos */
+const CustomerDetailsBody: React.FC<{
+  details: CustomerDetails;
+  onSaved: (updated: Customer) => void;
+  toastSuccess: (title: string, message?: string) => void;
+  toastError: (title: string, message?: string) => void;
+}> = ({ details, onSaved, toastSuccess, toastError }) => (
+  <div className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[
+        { label: 'Pedidos', value: String(details.customer.orders_count), icon: 'receipt_long' },
+        { label: 'Total gasto', value: fmtBRL(Number(details.customer.total_spent)), icon: 'payments' },
+        { label: 'Itens no carrinho', value: String(details.cart.items.reduce((sum, item) => sum + item.quantity, 0)), icon: 'shopping_cart' },
+        { label: 'Cliente desde', value: date(details.customer.created_at), icon: 'calendar_month' },
+      ].map((metric) => (
+        <div key={metric.label} className="rounded-xl border border-[#e8ebf1] bg-white p-4">
+          <div className="flex items-center gap-2 text-[#8992a4]">
+            <span className="material-symbols-outlined text-[18px]">{metric.icon}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">{metric.label}</span>
+          </div>
+          <p className="mt-2 text-lg font-bold text-[#142344]">{metric.value}</p>
+        </div>
+      ))}
+    </div>
+
+    <div className="grid gap-4 lg:grid-cols-2">
+      <CustomerEditCard
+        customer={details.customer}
+        onSaved={onSaved}
+        toastSuccess={toastSuccess}
+        toastError={toastError}
+      />
+
+      <article className="rounded-xl border border-[#e8ebf1] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-[#142344]">Carrinho atual</h3>
+          <span className="text-[11px] text-[#8992a4]">
+            {details.cart.updated_at ? `Atualizado ${dateTime(details.cart.updated_at)}` : 'Sem carrinho salvo'}
+          </span>
+        </div>
+        {details.cart.items.length ? (
+          <div className="mt-3 divide-y divide-[#f0f2f6]">
+            {details.cart.items.map((item, index) => (
+              <div key={`${item.productId}-${index}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                {item.image ? <img src={item.image} alt="" className="h-12 w-12 rounded-lg bg-[#f3f5f8] object-contain" /> : (
+                  <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#f3f5f8] text-[#8992a4]"><span className="material-symbols-outlined">eyeglasses</span></span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[#34415a]">{item.name}</p>
+                  <p className="text-xs text-[#8992a4]">
+                    {Object.values(item.options).filter(Boolean).join(' · ') || 'Opções padrão'} · Qtd. {item.quantity}
+                  </p>
+                </div>
+                <p className="whitespace-nowrap text-sm font-bold text-[#34415a]">{fmtBRL(item.unitPrice * item.quantity)}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 rounded-lg bg-[#f7f8fb] p-4 text-center text-sm text-[#8992a4]">Carrinho vazio.</p>
+        )}
+      </article>
+    </div>
+
+    <article className="rounded-xl border border-[#e8ebf1] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold text-[#142344]">Últimas compras</h3>
+        <span className="text-xs text-[#8992a4]">Exibindo até 10 pedidos mais recentes</span>
+      </div>
+      {details.orders.length ? (
+        <div className="mt-3 space-y-3">
+          {details.orders.map((order) => (
+            <div key={order.id} className="rounded-xl border border-[#edf0f5] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#8992a4]">Pedido #{order.id.slice(0, 8).toUpperCase()}</p>
+                  <p className="mt-1 text-sm font-semibold text-[#34415a]">{dateTime(order.created_at)}</p>
+                  <p className="mt-1 text-xs text-[#7b8497]">
+                    {orderStatusLabels[order.status] || order.status} · {paymentStatusLabels[order.payment_status] || order.payment_status}
+                    {' · '}{paymentMethodLabels[order.payment_method] || order.payment_method}
+                    {' · '}{order.delivery_method === 'boutique' ? 'Retirada na loja' : 'Entrega'}
+                  </p>
+                </div>
+                <p className="text-base font-black text-[#142344]">{fmtBRL(Number(order.total))}</p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#69758a]">
+                {order.items.map((item, index) => (
+                  <span key={`${item.productId}-${index}`}>{item.product?.name || item.productId} × {item.quantity}</span>
+                ))}
+                {order.coupon_code && <span>Cupom: {order.coupon_code}</span>}
+                {order.tracking_code && <span>Rastreio: {order.tracking_code}</span>}
+                {Number(order.discount) > 0 && <span>Desconto: {fmtBRL(Number(order.discount))}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-lg bg-[#f7f8fb] p-4 text-center text-sm text-[#8992a4]">Este cliente ainda não tem pedidos.</p>
+      )}
+    </article>
+  </div>
+);
+
 const CustomerDetailsModal: React.FC<{
   customer: Customer;
   details: CustomerDetails | null;
@@ -382,99 +484,7 @@ const CustomerDetailsModal: React.FC<{
             <p className="mt-1 text-sm text-[#7b8497]">{error}</p>
           </div>
         ) : details ? (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: 'Pedidos', value: String(details.customer.orders_count), icon: 'receipt_long' },
-                { label: 'Total gasto', value: fmtBRL(Number(details.customer.total_spent)), icon: 'payments' },
-                { label: 'Itens no carrinho', value: String(details.cart.items.reduce((sum, item) => sum + item.quantity, 0)), icon: 'shopping_cart' },
-                { label: 'Cliente desde', value: date(details.customer.created_at), icon: 'calendar_month' },
-              ].map((metric) => (
-                <div key={metric.label} className="rounded-xl border border-[#e8ebf1] bg-white p-4">
-                  <div className="flex items-center gap-2 text-[#8992a4]">
-                    <span className="material-symbols-outlined text-[18px]">{metric.icon}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider">{metric.label}</span>
-                  </div>
-                  <p className="mt-2 text-lg font-bold text-[#142344]">{metric.value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <CustomerEditCard
-                customer={details.customer}
-                onSaved={handleSaved}
-                toastSuccess={toastSuccess}
-                toastError={toastError}
-              />
-
-              <article className="rounded-xl border border-[#e8ebf1] bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold text-[#142344]">Carrinho atual</h3>
-                  <span className="text-[11px] text-[#8992a4]">
-                    {details.cart.updated_at ? `Atualizado ${dateTime(details.cart.updated_at)}` : 'Sem carrinho salvo'}
-                  </span>
-                </div>
-                {details.cart.items.length ? (
-                  <div className="mt-3 divide-y divide-[#f0f2f6]">
-                    {details.cart.items.map((item, index) => (
-                      <div key={`${item.productId}-${index}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                        {item.image ? <img src={item.image} alt="" className="h-12 w-12 rounded-lg bg-[#f3f5f8] object-contain" /> : (
-                          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#f3f5f8] text-[#8992a4]"><span className="material-symbols-outlined">eyeglasses</span></span>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-[#34415a]">{item.name}</p>
-                          <p className="text-xs text-[#8992a4]">
-                            {Object.values(item.options).filter(Boolean).join(' · ') || 'Opções padrão'} · Qtd. {item.quantity}
-                          </p>
-                        </div>
-                        <p className="whitespace-nowrap text-sm font-bold text-[#34415a]">{fmtBRL(item.unitPrice * item.quantity)}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-3 rounded-lg bg-[#f7f8fb] p-4 text-center text-sm text-[#8992a4]">Carrinho vazio.</p>
-                )}
-              </article>
-            </div>
-
-            <article className="rounded-xl border border-[#e8ebf1] bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-[#142344]">Últimas compras</h3>
-                <span className="text-xs text-[#8992a4]">Exibindo até 10 pedidos mais recentes</span>
-              </div>
-              {details.orders.length ? (
-                <div className="mt-3 space-y-3">
-                  {details.orders.map((order) => (
-                    <div key={order.id} className="rounded-xl border border-[#edf0f5] p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-wider text-[#8992a4]">Pedido #{order.id.slice(0, 8).toUpperCase()}</p>
-                          <p className="mt-1 text-sm font-semibold text-[#34415a]">{dateTime(order.created_at)}</p>
-                          <p className="mt-1 text-xs text-[#7b8497]">
-                            {orderStatusLabels[order.status] || order.status} · {paymentStatusLabels[order.payment_status] || order.payment_status}
-                            {' · '}{paymentMethodLabels[order.payment_method] || order.payment_method}
-                            {' · '}{order.delivery_method === 'boutique' ? 'Retirada na loja' : 'Entrega'}
-                          </p>
-                        </div>
-                        <p className="text-base font-black text-[#142344]">{fmtBRL(Number(order.total))}</p>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#69758a]">
-                        {order.items.map((item, index) => (
-                          <span key={`${item.productId}-${index}`}>{item.product?.name || item.productId} × {item.quantity}</span>
-                        ))}
-                        {order.coupon_code && <span>Cupom: {order.coupon_code}</span>}
-                        {order.tracking_code && <span>Rastreio: {order.tracking_code}</span>}
-                        {Number(order.discount) > 0 && <span>Desconto: {fmtBRL(Number(order.discount))}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 rounded-lg bg-[#f7f8fb] p-4 text-center text-sm text-[#8992a4]">Este cliente ainda não tem pedidos.</p>
-              )}
-            </article>
-          </div>
+          <CustomerDetailsBody details={details} onSaved={handleSaved} toastSuccess={toastSuccess} toastError={toastError} />
         ) : null}
       </div>
     </section>
@@ -539,8 +549,8 @@ const KpiTile: React.FC<{ icon: string; label: string; value: string; hint: stri
   </div>
 );
 
-/* Ficha completa do cliente aberta de outra tela (Avisos de produtos), só com o id */
-export const CustomerSheet: React.FC<{ customerId: string; onClose: () => void; onChanged: () => void }> = ({ customerId, onClose, onChanged }) => {
+/* Ficha completa do cliente dentro de outra tela (aba Cliente dos Avisos de produtos), só com o id */
+export const CustomerSheet: React.FC<{ customerId: string; onChanged: () => void }> = ({ customerId, onChanged }) => {
   const toast = useToast();
   const [details, setDetails] = useState<CustomerDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -555,13 +565,15 @@ export const CustomerSheet: React.FC<{ customerId: string; onClose: () => void; 
     return () => { active = false; };
   }, [customerId]);
 
-  const customer = details?.customer;
+  if (!details) {
+    return <p className={`p-8 text-center text-sm ${error ? 'text-red-700' : 'text-[#69758a]'}`}>{error ?? 'Carregando ficha do cliente...'}</p>;
+  }
+  const { customer } = details;
   const update = (next: Customer) => {
-    setDetails((current) => (current ? { ...current, customer: next } : current));
+    setDetails({ ...details, customer: next });
     onChanged();
   };
   const toggleBlock = async () => {
-    if (!customer) return;
     setBusy(true);
     try {
       await adminRequest(`/api/admin/customers/${customer.id}`, { method: 'PATCH', body: { blocked: !customer.blocked } });
@@ -575,43 +587,23 @@ export const CustomerSheet: React.FC<{ customerId: string; onClose: () => void; 
     }
   };
 
-  if (!customer) {
-    return (
-      <Modal title="Ficha do cliente" onClose={onClose}>
-        <p className={`text-center text-sm ${error ? 'text-red-700' : 'text-[#69758a]'}`}>{error ?? 'Carregando ficha do cliente...'}</p>
-      </Modal>
-    );
-  }
   return (
-    <>
-      <CustomerDetailsModal
-        customer={customer}
-        details={details}
-        loading={false}
-        error={null}
-        onClose={onClose}
-        onToggleBlock={() => setConfirming(true)}
-        onCustomerUpdated={update}
-        toastSuccess={toast.success}
-        toastError={toast.error}
-      />
-      {confirming && (
-        <ConfirmDialog
-          title={customer.blocked ? 'Reativar cliente?' : 'Inativar cliente?'}
-          heading={customer.blocked ? 'O cliente voltará a comprar' : 'O cliente perderá o acesso'}
-          message={customer.blocked ? 'A conta poderá entrar na loja e fazer pedidos novamente.' : 'A conta será desconectada e não poderá entrar nem fazer novos pedidos. Pedidos existentes são mantidos.'}
-          subjectLabel="Cliente selecionado"
-          subject={`${customer.name} · ${customer.email}`}
-          confirmLabel={customer.blocked ? 'Reativar cliente' : 'Inativar cliente'}
-          cancelLabel="Cancelar"
-          icon={customer.blocked ? 'check_circle' : 'block'}
-          danger={!customer.blocked}
-          busy={busy}
-          onConfirm={() => void toggleBlock()}
-          onClose={() => setConfirming(false)}
-        />
-      )}
-    </>
+    <div className="space-y-4">
+      <CustomerDetailsBody details={details} onSaved={update} toastSuccess={toast.success} toastError={toast.error} />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8ebf1] bg-white p-4 text-sm text-[#47536a]">
+        <p className="min-w-0 flex-1">
+          {confirming
+            ? customer.blocked ? 'A conta poderá entrar na loja e comprar de novo.' : 'A conta será desconectada e não poderá entrar nem comprar. Os pedidos feitos são mantidos.'
+            : <>Conta <strong className={customer.blocked ? 'text-red-700' : 'text-emerald-700'}>{customer.blocked ? 'inativa' : 'ativa'}</strong> na loja.</>}
+        </p>
+        <div className="flex gap-2">
+          {confirming && <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={ghostBtn}>Cancelar</button>}
+          <button type="button" disabled={busy} onClick={() => (confirming ? void toggleBlock() : setConfirming(true))} className={ghostBtn}>
+            {confirming ? 'Confirmar' : customer.blocked ? 'Reativar cliente' : 'Inativar cliente'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };
 
