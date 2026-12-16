@@ -46,15 +46,22 @@ export const FlashSoldBar: React.FC<{ offer: NonNullable<EyewearProduct['flashOf
   );
 };
 
+/* Desconto total do produto em oferta: mesma conta do "% OFF" ao lado do preço antigo */
+const offerPercent = (product: EyewearProduct) => (product.originalPrice && product.originalPrice > product.price
+  ? Math.round((1 - product.price / product.originalPrice) * 100)
+  : 0);
+
 /* Faixa da oferta relâmpago no preço do produto */
 export const FlashOfferBanner: React.FC<{ product: EyewearProduct }> = ({ product }) => {
   const offer = product.flashOffer;
   if (!offer) return null;
+  const percent = offerPercent(product);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-[#e8392f] to-[#f7915e] px-3 py-2 text-white">
       <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide">
         <span className="material-symbols-outlined text-[18px]">bolt</span>
         {offer.name}
+        {percent > 0 && <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-sm text-[#c9281f]">{percent}% OFF</span>}
       </span>
       <span className="flex items-center gap-2 text-xs font-bold">
         {offer.remaining !== null && <span className="rounded-full bg-white/20 px-2 py-0.5">Restam {offer.remaining}</span>}
@@ -261,11 +268,13 @@ export const BuyTogether: React.FC<{
 export const CardPromoLines: React.FC<{ product: EyewearProduct; className?: string }> = ({ product, className = '' }) => {
   const freeShipping = useFreeShippingBadge()(product);
   if (!product.flashOffer && !freeShipping) return null;
+  const percent = offerPercent(product);
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       {product.flashOffer && (
-        <p className="flex items-center gap-1 text-[11px] font-bold text-[#e8392f]">
+        <p className="flex flex-wrap items-center gap-1 text-[11px] font-bold text-[#e8392f]">
           <span className="material-symbols-outlined text-[15px]">bolt</span>
+          {percent > 0 && <span className="rounded bg-[#c9281f] px-1.5 py-0.5 font-black text-white">{percent}% OFF</span>}
           Termina em <Countdown endsAt={product.flashOffer.endsAt} />
           {product.flashOffer.remaining !== null && <span className="font-semibold text-[#45464f]">· restam {product.flashOffer.remaining}</span>}
         </p>

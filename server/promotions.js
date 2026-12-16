@@ -322,6 +322,64 @@ export const registerPromotions = (app, deps) => {
     }
   });
 
+  /* Painel: quem pediu aviso de preço ou de volta ao estoque, com o cadastro da loja quando existe */
+  app.get('/api/admin/product-alerts', requireAdmin('customers'), async (_req, res, next) => {
+    try {
+      const [{ rows }, state, prices] = await Promise.all([
+        pool.query(
+          `WITH alerts AS (
+             SELECT id, 'price' AS kind, email, NULL AS phone, NULL AS name, product_id, base_price, notified_price, created_at, notified_at
+             FROM price_alerts
+             UNION ALL
+             SELECT id, 'stock', email, phone, name, product_id, NULL, NULL, created_at, notified_at
+             FROM stock_alerts
+           )
+           SELECT a.*, c.id AS customer_id, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.cpf AS customer_cpf
+           FROM alerts a
+           LEFT JOIN LATERAL (
+             SELECT id, name, email, phone, cpf FROM customers
+             WHERE LOWER(email) = LOWER(a.email)
+                OR (a.email IS NULL AND regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') IN (a.phone, SUBSTRING(a.phone FROM 3)))
+             ORDER BY guest, created_at LIMIT 1
+           ) c ON TRUE
+           ORDER BY a.created_at DESC LIMIT 2000`,
+        ),
+        loadStoreState(),
+        effectivePrices(),
+      ]);
+      const products = new Map(currentProducts(state).map((product) => [product.id, product]));
+      res.json({
+        alerts: rows.map((row) => {
+          const product = products.get(row.product_id);
+          const active = prices.get(row.product_id);
+          const email = row.email || row.customer_email || '';
+          const phone = row.phone || row.customer_phone || '';
+          return {
+            id: row.id,
+            kind: row.kind,
+            name: row.customer_name || row.name || '',
+            email,
+            phone,
+            hasAccount: Boolean(row.customer_id),
+            // O CRM junta o cadastro primeiro pelo CPF, depois pelo e-mail
+            crmSearch: row.customer_cpf || email || phone,
+            productId: row.product_id,
+            productName: product?.name || 'Produto removido do catálogo',
+            productImage: product?.image || '',
+            productActive: Boolean(active),
+            basePrice: row.base_price === null ? null : Number(row.base_price),
+            currentPrice: active ? Number(active.price) : null,
+            notifiedPrice: row.notified_price === null ? null : Number(row.notified_price),
+            createdAt: row.created_at,
+            notifiedAt: row.notified_at,
+          };
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   /* Preço caiu (preço novo ou oferta relâmpago): um aviso por inscrição */
   const notifyPriceDrops = async () => {
     const { rows } = await pool.query(

@@ -10,6 +10,7 @@ import { FirstAccessPassword } from './admin/FirstAccessPassword';
 const DashboardTab = React.lazy(() => import('./admin/DashboardTab').then((m) => ({ default: m.DashboardTab })));
 const OrdersTab = React.lazy(() => import('./admin/OrdersTab').then((m) => ({ default: m.OrdersTab })));
 const CustomersTab = React.lazy(() => import('./admin/CustomersTab').then((m) => ({ default: m.CustomersTab })));
+const ProductAlertsTab = React.lazy(() => import('./admin/ProductAlertsTab').then((m) => ({ default: m.ProductAlertsTab })));
 const ProductsTab = React.lazy(() => import('./admin/ProductsTab').then((m) => ({ default: m.ProductsTab })));
 const TagsTab = React.lazy(() => import('./admin/TagsTab'));
 const ShowcasesTab = React.lazy(() => import('./admin/ShowcasesTab').then((m) => ({ default: m.ShowcasesTab })));
@@ -35,6 +36,7 @@ const TAB_PATHS: Record<string, string> = {
   orders: 'pedidos',
   packing: 'conferencia',
   customers: 'clientes',
+  'product-alerts': 'avisos-de-produtos',
   returns: 'trocas-e-devolucoes',
   products: 'produtos',
   showcases: 'vitrines',
@@ -78,6 +80,7 @@ const TABS: TabDef[] = [
   { id: 'packing', label: 'Conferência', desc: 'Confira os produtos, imprima a etiqueta e marque o envio', icon: 'barcode_scanner', permission: 'orders', ownHeader: true, el: <PackingPage /> },
   { id: 'returns', label: 'Trocas e devoluções', desc: 'Analise os pedidos de troca e devolução', icon: 'swap_horiz', permission: 'orders', ownHeader: true, el: <ReturnsTab /> },
   { id: 'customers', label: 'Clientes', desc: 'Contas, compras e bloqueios', icon: 'group', permission: 'customers', ownHeader: true, el: <CustomersTab /> },
+  { id: 'product-alerts', label: 'Avisos de produtos', desc: 'Quem pediu aviso de preço ou de volta ao estoque', icon: 'notifications', permission: 'customers', ownHeader: true, el: <ProductAlertsTab /> },
   { id: 'products', label: 'Produtos', desc: 'Catálogo, fotos e preços', icon: 'inventory_2', permission: 'catalog', ownHeader: true, el: <ProductsTab /> },
   { id: 'showcases', label: 'Vitrines', desc: 'Seções de produtos da home e da página Todos os produtos', icon: 'view_carousel', permission: 'catalog', el: <ShowcasesTab /> },
   { id: 'tags', label: 'Tags', desc: 'Crie e organize etiquetas', icon: 'sell', permission: 'catalog', el: <TagsTab /> },
@@ -96,7 +99,7 @@ const TABS: TabDef[] = [
 ];
 
 const NAV_GROUPS = [
-  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers'] },
+  { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'customers', 'product-alerts'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'banners', 'page-editor'] },
 ];
@@ -591,7 +594,7 @@ const AdminPage: React.FC = () => {
           </div>
         )}
 
-        <main className="min-h-[calc(100vh-2rem)] flex-1">
+        <main className="min-h-[calc(100vh-2rem)] min-w-0 flex-1">
         <div className="sticky top-0 z-20 flex h-[92px] items-end gap-2 rounded-t-2xl border-b border-[#dfe3ea] bg-[#f1f3f7]/95 px-3 pt-4 backdrop-blur sm:px-6">
           <button
             onClick={() => setDrawer(true)}
