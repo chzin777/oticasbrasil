@@ -105,10 +105,10 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="hidden max-w-[1440px] mx-auto px-4 sm:block sm:px-8 md:px-12 pt-10 sm:pt-16 pb-8 sm:pb-10">
 
         {/* Top Section: Logo + Links Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 lg:gap-16">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-12 gap-8 sm:gap-10 lg:gap-16">
 
           {/* Brand Column */}
-          <div className="md:col-span-4 lg:col-span-5 flex flex-col gap-6">
+          <div className="xl:col-span-5 flex flex-col gap-6">
             <div
               onClick={() => navigate('/')}
               className="cursor-pointer group w-fit"
@@ -170,7 +170,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Links Columns */}
-          <div className="md:col-span-8 lg:col-span-7 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8">
+          <div className="xl:col-span-7 grid grid-cols-3 md:grid-cols-[repeat(3,auto)] xl:grid-cols-3 gap-8 lg:gap-12 xl:gap-8 whitespace-nowrap">
 
             {/* Collections */}
             <div className="flex flex-col gap-4">
@@ -243,7 +243,7 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
 
             {/* Legal / Institutional */}
-            <div className="flex flex-col gap-4 col-span-2 sm:col-span-1">
+            <div className="flex flex-col gap-4">
               <h3 className="text-xs font-black uppercase tracking-widest text-[#C4D600]">
                 Institucional
               </h3>
@@ -275,10 +275,10 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-16 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-[#5a6d9e] text-xs">
-          <span>© Copyright 2026 - UNILENTES INDUSTRIAL COMERCIAL DE LENTES LTDA</span>
+        <div className="mt-16 pt-8 border-t border-white/10 flex flex-col lg:flex-row items-center justify-between gap-4 text-[#5a6d9e] text-xs">
+          <span className="lg:whitespace-nowrap">© Copyright 2026 - UNILENTES INDUSTRIAL COMERCIAL DE LENTES LTDA</span>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6 whitespace-nowrap">
             <span className="font-mono text-[10px] opacity-60">CNPJ 01.536.747/0001-21</span>
             <div className="flex flex-col items-center md:items-end gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider opacity-40">Feito com precisão no Brasil</span>
