@@ -20,7 +20,7 @@ const CATEGORIES = [
 ];
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
-const newId = () => `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+export const newId = () => `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 /* ISO <-> campo datetime-local (horário do navegador) */
 const toLocalInput = (iso: string | null) => {
@@ -75,7 +75,7 @@ const usePromotionsSection = <K extends keyof Promotions>(key: K) => {
   return { value, update, save, saving, dirty };
 };
 
-const SaveBar: React.FC<{ dirty: boolean; saving: boolean; onSave: () => void }> = ({ dirty, saving, onSave }) => (
+export const SaveBar: React.FC<{ dirty: boolean; saving: boolean; onSave: () => void }> = ({ dirty, saving, onSave }) => (
   <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-end gap-3 border-t border-[#e8ebf1] bg-[#f6f7fb]/95 px-1 py-3 backdrop-blur">
     {dirty && <span className="text-xs text-amber-700">Alterações não salvas</span>}
     <button type="button" onClick={onSave} disabled={saving || !dirty} className={primaryBtn}>
@@ -139,7 +139,7 @@ const ProductSearch: React.FC<{ products: EyewearProduct[]; exclude: string[]; o
 };
 
 /* Produtos, marcas e categorias de uma regra */
-const ScopeEditor: React.FC<{
+export const ScopeEditor: React.FC<{
   scope: PromoScope;
   onChange: (scope: PromoScope) => void;
   products: EyewearProduct[];
@@ -200,7 +200,7 @@ const ScopeEditor: React.FC<{
   );
 };
 
-const Loading = () => (
+export const Loading = () => (
   <div className="flex items-center justify-center gap-2 py-16 text-sm text-[#68748a]">
     <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
     Carregando...
@@ -209,7 +209,7 @@ const Loading = () => (
 
 /* ---------- Peças compartilhadas ---------- */
 
-const PageHeader: React.FC<{ title: string; subtitle: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (
+export const PageHeader: React.FC<{ title: string; subtitle: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (
   <header className="flex flex-wrap items-end justify-between gap-3">
     <div>
       <h1 className="text-2xl font-black tracking-tight text-[#142344]">{title}</h1>
@@ -219,7 +219,7 @@ const PageHeader: React.FC<{ title: string; subtitle: string; action?: React.Rea
   </header>
 );
 
-const Panel: React.FC<{ title?: string; subtitle?: string; icon?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }> = ({ title, subtitle, icon, action, className = '', children }) => (
+export const Panel: React.FC<{ title?: string; subtitle?: string; icon?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }> = ({ title, subtitle, icon, action, className = '', children }) => (
   <section className={`min-w-0 rounded-2xl border border-[#e9edf3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 ${className}`}>
     {(title || action) && (
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -241,7 +241,7 @@ const Panel: React.FC<{ title?: string; subtitle?: string; icon?: string; action
   </section>
 );
 
-const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
+export const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
   <button
     type="button"
     role="switch"
@@ -256,7 +256,7 @@ const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; l
   </button>
 );
 
-const Segmented: React.FC<{ value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }> = ({ value, options, onChange }) => (
+export const Segmented: React.FC<{ value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }> = ({ value, options, onChange }) => (
   <div className="inline-flex rounded-xl border border-[#e1e6f0] bg-[#f6f7fb] p-1">
     {options.map((option) => (
       <button
@@ -271,7 +271,7 @@ const Segmented: React.FC<{ value: string; options: { value: string; label: stri
   </div>
 );
 
-const IconAction: React.FC<{ icon: string; label: string; onClick: () => void; danger?: boolean }> = ({ icon, label, onClick, danger }) => (
+export const IconAction: React.FC<{ icon: string; label: string; onClick: () => void; danger?: boolean }> = ({ icon, label, onClick, danger }) => (
   <button
     type="button"
     onClick={onClick}
@@ -295,7 +295,7 @@ const EmptyState: React.FC<{ icon: string; title: string; text: string; action: 
 );
 
 /* Resumo em texto de uma regra de produtos */
-const describeScope = (scope: PromoScope, byId: Map<string, EyewearProduct>) => {
+export const describeScope = (scope: PromoScope, byId: Map<string, EyewearProduct>) => {
   const parts: string[] = [];
   if (scope.categories.length) parts.push(scope.categories.map((value) => CATEGORIES.find((c) => c.value === value)?.label || value).join(', '));
   if (scope.brands.length) parts.push(scope.brands.length <= 2 ? scope.brands.join(', ') : `${scope.brands.length} marcas`);

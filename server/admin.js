@@ -5,6 +5,7 @@ import { loadSettings, normalizeSettings, SettingsError, validateSettings } from
 import { settleCanceledPayment } from './asaas.js';
 import { crmAdminAuth } from './integration.js';
 import { vm7OrdersEnabled } from './vm7Orders.js';
+import { referralReport } from './referrals.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
 export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'integration', 'integration_send', 'settings', 'team', 'audit'];
@@ -429,9 +430,10 @@ export const registerAdminRoutes = (app, deps) => {
 
   app.put('/api/admin/settings', requireSameOrigin, requireAdmin('settings'), async (req, res, next) => {
     try {
-      const settings = normalizeSettings(req.body);
-      validateSettings(settings);
       const previous = await loadSettings(pool);
+      // O Indique e ganhe tem tela própria: salvar outra parte não pode trazer valores antigos dele
+      const settings = normalizeSettings({ ...req.body, referral: previous.referral });
+      validateSettings(settings);
       await pool.query(
         `INSERT INTO store_settings (id, data, updated_at)
          VALUES (1, $1::jsonb, NOW())
@@ -442,6 +444,37 @@ export const registerAdminRoutes = (app, deps) => {
         (key) => JSON.stringify(settings[key]) !== JSON.stringify(previous[key]),
       );
       if (sections.length) await audit(req.admin, 'settings.update', 'settings', null, { sections });
+      res.json({ settings });
+    } catch (error) {
+      if (error instanceof SettingsError) return jsonError(res, 400, error.message);
+      next(error);
+    }
+  });
+
+  /* ---------- Indique e ganhe (Marketing) ---------- */
+
+  app.get('/api/admin/referral', requireAdmin('catalog'), async (_req, res, next) => {
+    try {
+      res.json({ referral: (await loadSettings(pool)).referral, report: await referralReport(pool) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/admin/referral', requireSameOrigin, requireAdmin('catalog'), async (req, res, next) => {
+    try {
+      const previous = await loadSettings(pool);
+      const settings = normalizeSettings({ ...previous, referral: req.body });
+      validateSettings(settings);
+      await pool.query(
+        `INSERT INTO store_settings (id, data, updated_at)
+         VALUES (1, $1::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(settings)],
+      );
+      if (JSON.stringify(settings.referral) !== JSON.stringify(previous.referral)) {
+        await audit(req.admin, 'settings.update', 'settings', null, { sections: ['referral'] });
+      }
       res.json({ settings });
     } catch (error) {
       if (error instanceof SettingsError) return jsonError(res, 400, error.message);

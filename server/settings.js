@@ -1,3 +1,5 @@
+import { normalizeScope } from './promotions.js';
+
 export const defaultSettings = {
   store: {
     name: 'Óticas Brasil',
@@ -35,14 +37,28 @@ export const defaultSettings = {
     months: 12,
     description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
   },
-  /* Indique e ganhe: o amigo usa o código de quem indicou na 1ª compra e ganha friendPercent% de desconto;
-     quando o pagamento do amigo é confirmado, quem indicou ganha um cupom de rewardAmount reais */
+  /* Indique e ganhe: o amigo compra com o código de quem indicou e ganha desconto (friend*); depois que o pagamento
+     é confirmado, quem indicou ganha um cupom de crédito (reward*). Estes valores valem para toda a loja;
+     `rules` troca os valores de produtos, marcas ou categorias. */
   referral: {
     enabled: false,
-    friendPercent: 10,
-    rewardAmount: 30,
+    friendType: 'percentage',
+    friendValue: 10,
+    friendMinSubtotal: 0,
+    firstPurchaseOnly: true,
+    rewardType: 'fixed',
+    rewardValue: 30,
     rewardMinSubtotal: 150,
     rewardValidDays: 90,
+    /* Dias entre o pagamento do amigo e a liberação do crédito (prazo de troca); 0 = na hora */
+    rewardDelayDays: 7,
+    /* Créditos que cada cliente pode ganhar; 0 = sem limite */
+    maxRewards: 0,
+    /* Mostra o convite na página de cada produto */
+    showOnProduct: true,
+    shareText: 'Ganhe {desconto} na sua primeira compra na Óticas Brasil com o meu link: {link}',
+    productShareText: 'Olha este {produto} na Óticas Brasil! Pelo meu link você ganha {desconto} na primeira compra: {link}',
+    rules: [],
   },
   /* Troca exibida perto do botão de compra; 0 dias = não exibe */
   policies: {
@@ -89,6 +105,48 @@ const money = (value, fallback, min) => Math.round(number(value, fallback, min, 
 
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
+const REFERRAL_TYPES = ['percentage', 'fixed'];
+/* Valor de um lado da indicação: até 50% ou em reais; 0 = esse lado não ganha nada */
+const referralValue = (type, value, fallback) => Math.round(number(value, fallback, 0, type === 'percentage' ? 50 : 10000) * 100) / 100;
+
+const normalizeReferral = (input, base) => {
+  const source = object(input);
+  const friendType = REFERRAL_TYPES.includes(source.friendType) ? source.friendType : base.friendType;
+  const rewardType = REFERRAL_TYPES.includes(source.rewardType) ? source.rewardType : base.rewardType;
+  return {
+    enabled: flag(source.enabled, base.enabled),
+    friendType,
+    // friendPercent e rewardAmount: nomes usados antes das regras por produto
+    friendValue: referralValue(friendType, source.friendValue ?? source.friendPercent, base.friendValue),
+    friendMinSubtotal: money(source.friendMinSubtotal, base.friendMinSubtotal, 0),
+    firstPurchaseOnly: flag(source.firstPurchaseOnly, base.firstPurchaseOnly),
+    rewardType,
+    rewardValue: referralValue(rewardType, source.rewardValue ?? source.rewardAmount, base.rewardValue),
+    rewardMinSubtotal: money(source.rewardMinSubtotal, base.rewardMinSubtotal, 0),
+    rewardValidDays: Math.round(number(source.rewardValidDays, base.rewardValidDays, 7, 365)),
+    rewardDelayDays: Math.round(number(source.rewardDelayDays, base.rewardDelayDays, 0, 60)),
+    maxRewards: Math.round(number(source.maxRewards, base.maxRewards, 0, 1000)),
+    showOnProduct: flag(source.showOnProduct, base.showOnProduct),
+    shareText: text(source.shareText, base.shareText, 400) || base.shareText,
+    productShareText: text(source.productShareText, base.productShareText, 400) || base.productShareText,
+    rules: (Array.isArray(source.rules) ? source.rules : []).slice(0, 200).map((raw, index) => {
+      const rule = object(raw);
+      const ruleFriendType = REFERRAL_TYPES.includes(rule.friendType) ? rule.friendType : 'percentage';
+      const ruleRewardType = REFERRAL_TYPES.includes(rule.rewardType) ? rule.rewardType : 'fixed';
+      return {
+        id: typeof rule.id === 'string' && /^[a-z0-9-]{4,64}$/i.test(rule.id) ? rule.id : `regra-${index + 1}`,
+        name: text(rule.name, '', 80) || 'Regra de indicação',
+        active: flag(rule.active, true),
+        scope: normalizeScope(rule.scope),
+        friendType: ruleFriendType,
+        friendValue: referralValue(ruleFriendType, rule.friendValue, 0),
+        rewardType: ruleRewardType,
+        rewardValue: referralValue(ruleRewardType, rule.rewardValue, 0),
+      };
+    }),
+  };
+};
+
 export class SettingsError extends Error {}
 
 /* Mescla o que foi salvo com o padrão e valida os limites de cada campo */
@@ -102,7 +160,6 @@ export const normalizeSettings = (input) => {
   const seasonal = object(source.seasonal);
   const faq = object(source.faq);
   const protection = object(source.protection);
-  const referral = object(source.referral);
   const base = defaultSettings;
 
   const settings = {
@@ -162,13 +219,7 @@ export const normalizeSettings = (input) => {
       months: Math.round(number(protection.months, base.protection.months, 1, 36)),
       description: text(protection.description, base.protection.description, 400) || base.protection.description,
     },
-    referral: {
-      enabled: flag(referral.enabled, base.referral.enabled),
-      friendPercent: Math.round(number(referral.friendPercent, base.referral.friendPercent, 1, 50) * 100) / 100,
-      rewardAmount: money(referral.rewardAmount, base.referral.rewardAmount, 1),
-      rewardMinSubtotal: money(referral.rewardMinSubtotal, base.referral.rewardMinSubtotal, 0),
-      rewardValidDays: Math.round(number(referral.rewardValidDays, base.referral.rewardValidDays, 7, 365)),
-    },
+    referral: normalizeReferral(source.referral, base.referral),
     maintenance: {
       enabled: flag(maintenance.enabled, base.maintenance.enabled),
       message: text(maintenance.message, base.maintenance.message, 240) || base.maintenance.message,
@@ -234,6 +285,12 @@ export const validateSettings = (settings) => {
   }
   if (settings.delivery.originCep && settings.delivery.originCep.length !== 8) {
     throw new SettingsError('Informe o CEP de origem com 8 números.');
+  }
+  for (const rule of settings.referral.rules) {
+    const { productIds, brands, categories } = rule.scope;
+    if (!productIds.length && !brands.length && !categories.length) {
+      throw new SettingsError(`Escolha os produtos, marcas ou categorias da regra "${rule.name}".`);
+    }
   }
   if (!Object.values(settings.delivery.services).some(Boolean)) {
     throw new SettingsError('Mantenha pelo menos um serviço dos Correios ativo.');

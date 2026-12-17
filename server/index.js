@@ -12,7 +12,7 @@ import { createClient } from 'redis';
 import { Resend } from 'resend';
 import { registerAdminRoutes, loadPoliciesWithProducts } from './admin.js';
 import { loadSettings, maxInstallmentsFor, protectionCostFor } from './settings.js';
-import { evaluateReferralCoupon, grantReferralRewards, referralInvite, referralSummary } from './referrals.js';
+import { enqueueReferral, ensureReferralCode, evaluateReferralCoupon, grantReferralRewards, referralAmounts, referralInvite, referralSummary } from './referrals.js';
 import { AsaasError, asaasConfigured, cancelAsaasCharge, createAsaasCharge, ensureAsaasCustomer, getAsaasPaymentReceipt, getAsaasPaymentStatus, getPaymentInstructions, parseCardInput, registerAsaasWebhook, renewPixPayment } from './asaas.js';
 import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { externalizeInlineImages, resizedMedia } from './media.js';
@@ -456,6 +456,7 @@ const enqueueOrder = async (queryable, orderId) => {
       address: order.customer_address || {},
     },
   });
+  await enqueueReferral(queryable, order.id);
 };
 
 app.get('/api/health', async (_req, res, next) => {
@@ -533,9 +534,16 @@ app.post('/api/store/coupons/validate', requireSameOrigin, async (req, res, next
     const personal = customerId && couponState?.coupons?.[code]?.customerEmail;
     const { rows: accounts } = personal ? await pool.query('SELECT email FROM customers WHERE id = $1', [customerId]) : { rows: [] };
     // Cupons do painel primeiro; senão, código de indicação ou crédito do Indique e ganhe
+    // Produtos da sacola: o desconto da indicação muda por produto, marca e categoria
+    const catalog = Array.isArray(req.body?.items) ? new Map(currentProducts(couponState).map((product) => [product.id, product])) : null;
+    const lines = catalog && req.body.items.slice(0, 50).map((item) => ({
+      product: catalog.get(item?.productId) ?? null,
+      quantity: Math.min(99, Math.max(0, Math.round(Number(item?.quantity)) || 0)),
+      unitPrice: Math.max(0, Number(item?.price) || 0),
+    }));
     const result = couponState?.coupons?.[code]
       ? evaluateCoupon(couponState, code, subtotal, { paymentMethod, email: accounts[0]?.email })
-      : (await evaluateReferralCoupon(pool, await loadSettings(pool), code, subtotal, customerId)) ?? evaluateCoupon(couponState, code, subtotal);
+      : (await evaluateReferralCoupon(pool, await loadSettings(pool), code, subtotal, customerId, { lines })) ?? evaluateCoupon(couponState, code, subtotal);
     if (result.error) {
       await countAttempt();
       return jsonError(res, 400, result.error);
@@ -2171,17 +2179,24 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     const freeShipping = deliveryMethod === 'sedex' && evaluateFreeShipping(promotions.freeShipping, promoLines, safeAddress.state).applies;
 
     const normalizedCode = normalizeCouponCode(couponCode);
+    let referralDiscount = null;
     if (normalizedCode) {
       const result = state?.coupons?.[normalizedCode]
         ? evaluateCoupon(state, normalizedCode, subtotal, { paymentMethod, email: customerRows[0].email })
-        : (await evaluateReferralCoupon(pool, settings, normalizedCode, subtotal, req.session.id)) ?? evaluateCoupon(state, normalizedCode, subtotal);
+        : (await evaluateReferralCoupon(pool, settings, normalizedCode, subtotal, req.session.id, { lines: promoLines })) ?? evaluateCoupon(state, normalizedCode, subtotal);
       if (result.error) {
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${result.error}`);
       }
-      discount += Math.min(subtotal - appliedPolicyDiscount - kitDiscount, result.discount);
+      const couponDiscount = Math.min(subtotal - appliedPolicyDiscount - kitDiscount, result.discount);
+      discount += couponDiscount;
+      if (result.referral) referralDiscount = Math.round(couponDiscount * 100) / 100;
     }
     if (paymentMethod === 'pix') discount += (subtotal - discount) * settings.payment.pix.discountPercent / 100;
     discount = Math.round(discount * 100) / 100;
+    // Crédito de quem indicou: combinado no pedido, com as regras de hoje (liberado depois do pagamento)
+    const referralReward = referralDiscount === null || subtotal <= 0
+      ? null
+      : referralAmounts(settings.referral, promoLines, Math.max(0, subtotal - discount) / subtotal).reward;
 
     // Frete dos Correios (entrega em casa): o servidor recalcula o serviço escolhido; o desconto do Pix não vale no frete
     let shipping = null;
@@ -2244,7 +2259,7 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     if (normalizedCode) {
       const limitError = state?.coupons?.[normalizedCode]
         ? await couponLimitError(client, state, normalizedCode, req.session.id, { lock: true })
-        : (await evaluateReferralCoupon(client, settings, normalizedCode, subtotal, req.session.id, { lock: true }))?.error;
+        : (await evaluateReferralCoupon(client, settings, normalizedCode, subtotal, req.session.id, { lock: true, lines: promoLines }))?.error;
       if (limitError) {
         await client.query('ROLLBACK');
         return jsonError(res, 400, `O cupom informado não é válido para este pedido. ${limitError}`);
@@ -2253,8 +2268,8 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     const { rows } = await client.query(
       `INSERT INTO orders
         (id, customer_id, status, payment_status, payment_method, delivery_method, address, prescription, coupon_code, subtotal, discount, total, installments, idempotency_key, free_shipping,
-         shipping_service, shipping_cost, shipping_days, protection_cost, protection_months, access_token)
-       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+         shipping_service, shipping_cost, shipping_days, protection_cost, protection_months, access_token, referral_discount, referral_reward)
+       VALUES ($1, $2, 'awaiting_payment', $11, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        RETURNING id, status, payment_status, payment_method, delivery_method, subtotal, discount, total, created_at, access_token`,
       [
         randomUUID(),
@@ -2279,6 +2294,8 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
         protectionCost,
         protectionCost > 0 ? settings.protection.months : null,
         isGuest ? newAccessToken() : null,
+        referralDiscount,
+        referralReward,
       ],
     );
     const order = rows[0];
@@ -2523,6 +2540,18 @@ app.get('/api/account/referral', requireCustomer, async (req, res, next) => {
     const settings = await loadSettings(pool);
     await grantReferralRewards(pool, settings).catch((error) => console.warn('[indique] créditos:', error.message));
     res.json({ referral: await referralSummary(pool, req.session.id, settings) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* Código do cliente para os links de produto; sem login devolve null (a loja só convida a entrar) */
+app.get('/api/store/my-referral-code', async (req, res, next) => {
+  try {
+    const session = await getSession(req).catch(() => null);
+    const settings = session?.role === 'customer' ? await loadSettings(pool) : null;
+    res.set('Cache-Control', 'no-store');
+    res.json({ code: settings?.referral.enabled ? await ensureReferralCode(pool, session.id) : null });
   } catch (error) {
     next(error);
   }

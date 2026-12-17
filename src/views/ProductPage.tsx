@@ -10,6 +10,7 @@ import { EyewearProduct, OrderItem } from '../types';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { WishlistButton, WishlistToggle } from '../components/WishlistContext';
 import { ShareButton } from '../components/ShareButton';
+import { ReferralProductNote } from '../components/ReferralProductNote';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, colorOptionsOf, isSoldOut, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
 import { getNativeSectionLayout } from '../lib/pageLayout';
@@ -368,7 +369,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               )}
               <div className="absolute top-3 right-3 flex flex-col gap-2">
                 <WishlistToggle productId={product.id} />
-                <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} /></span>
+                <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} product={product} /></span>
               </div>
               {images.length > 1 && (
                 <>
@@ -673,7 +674,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   {product.brand}
                 </span>
                 <span className="hidden sm:inline-flex gap-2">
-                  <ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} />
+                  <ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} product={product} />
                   <WishlistToggle productId={product.id} />
                 </span>
               </div>
@@ -741,6 +742,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               </p>
               {!outOfStock && <PriceAlertButton productId={product.id} />}
             </div>
+
+            {!outOfStock && <ReferralProductNote product={product} path={productPath(product)} />}
 
             {/* Celular: frete grátis e retirada na loja juntos, logo abaixo do preço */}
             <div className="sm:hidden flex flex-col gap-2">

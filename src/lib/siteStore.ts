@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import type { Data } from '@puckeditor/core';
 import { AVAILABLE_COUPONS, Coupon } from '../data/mockData';
-import { EyewearProduct } from '../types';
+import { EyewearProduct, type OrderItem } from '../types';
 import { collapseVariants, variantKeyOf } from './variants';
 import { applyFlashOffers, subscribeOffers } from './promotions';
 
@@ -1446,12 +1446,19 @@ export const validateCoupon = async (
   code: string,
   subtotal: number,
   paymentMethod?: string,
+  /** Produtos da sacola: o desconto da indicação muda por produto */
+  items?: Pick<OrderItem, 'id' | 'price' | 'quantity'>[],
 ): Promise<{ code: string; desc: string; discount: number }> => {
   const response = await fetch('/api/store/coupons/validate', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, subtotal, paymentMethod }),
+    body: JSON.stringify({
+      code,
+      subtotal,
+      paymentMethod,
+      items: items?.map((item) => ({ productId: item.id, price: item.price, quantity: item.quantity })),
+    }),
   });
   const result = await response.json().catch(() => ({})) as { code?: string; desc?: string; discount?: number; error?: string };
   if (!response.ok) throw new Error(result.error || 'Não foi possível validar o cupom.');

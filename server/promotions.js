@@ -24,7 +24,7 @@ const SHIPPING_SERVICE_KEYS = ['pac', 'sedex', 'sedex12', 'sedex10'];
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
 /* Produtos, marcas e categorias de uma regra; tudo vazio = vale para todos */
-const normalizeScope = (value) => {
+export const normalizeScope = (value) => {
   const scope = object(value);
   return {
     productIds: stringList(scope.productIds, 2000),

@@ -45,7 +45,7 @@ import {
   TaxasAsaasPage,
   WishlistPage,
 } from './views/lazyViews';
-import { REFERRAL_CODE_KEY, REFERRAL_PARAM } from './lib/referral';
+import { REFERRAL_CODE_KEY, REFERRAL_PARAM, resetMyReferralCode } from './lib/referral';
 import { GuestOrderLookup } from './components/GuestOrderLookup';
 import { clearGuestOrders, orderPath, saveGuestOrder } from './lib/guestOrders';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
@@ -238,12 +238,14 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     fetch(`/api/store/referral/${encodeURIComponent(code)}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
-        const invite = result?.invite as { code: string; name: string; friendPercent: number } | null;
+        const invite = result?.invite as { code: string; name: string; discount: boolean; firstPurchaseOnly: boolean } | null;
         if (!invite) return;
         try { localStorage.setItem(REFERRAL_CODE_KEY, invite.code); } catch { /* navegador sem storage */ }
         toast.success(
-          `${invite.name ? `${invite.name} te indicou!` : 'Você foi indicado!'} Ganhe ${invite.friendPercent}% OFF`,
-          'O desconto entra sozinho na sua primeira compra.',
+          invite.name ? `${invite.name} te indicou!` : 'Você foi indicado!',
+          invite.discount
+            ? `O seu desconto entra sozinho na sacola${invite.firstPurchaseOnly ? ', na sua primeira compra' : ''}.`
+            : 'A indicação entra sozinha na sua sacola.',
         );
       })
       .catch(() => undefined);
@@ -736,7 +738,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
     if (!appliedCoupon || subtotal <= 0) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      validateCoupon(appliedCoupon, subtotal, paymentMethod)
+      validateCoupon(appliedCoupon, subtotal, paymentMethod, items)
         .then((result) => { if (active) setCouponDiscount(Math.min(result.discount, subtotal)); })
         .catch((error: unknown) => {
           // Sem conexão: mantém como está (o servidor confere ao finalizar)
@@ -750,7 +752,10 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [appliedCoupon, subtotal, paymentMethod, toast]);
+  }, [appliedCoupon, subtotal, paymentMethod, items, toast]);
+
+  // Entrou ou saiu da conta: o código de indicação dos links de produto é de outra pessoa
+  useEffect(resetMyReferralCode, [account?.email]);
 
   const handleCheckout = async () => {
     if (!items.length) {

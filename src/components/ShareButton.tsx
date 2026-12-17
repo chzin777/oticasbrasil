@@ -2,10 +2,16 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from './ToastContext';
+import { useNavigate } from '../lib/navigation';
+import { fillShareText, useProductReferral, withReferralCode } from '../lib/referral';
+import type { EyewearProduct } from '../types';
 
-/* Compartilhar o produto: menu nativo do celular quando existe; senão WhatsApp, Facebook ou copiar o link */
-export const ShareButton: React.FC<{ title: string; text?: string; path: string }> = ({ title, text, path }) => {
+/* Compartilhar o produto: menu nativo do celular quando existe; senão WhatsApp, Facebook ou copiar o link.
+   Com o Indique e ganhe ligado e o cliente na conta dele, o link leva o código de indicação */
+export const ShareButton: React.FC<{ title: string; text?: string; path: string; product: EyewearProduct }> = ({ title, text, path, product }) => {
   const toast = useToast();
+  const navigate = useNavigate();
+  const referral = useProductReferral(product);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -18,14 +24,24 @@ export const ShareButton: React.FC<{ title: string; text?: string; path: string 
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const url = () => `${window.location.origin}${path}`;
-  const message = () => `${text || title} ${url()}`;
+  const url = () => {
+    const plain = `${window.location.origin}${path}`;
+    return referral?.code ? withReferralCode(plain, referral.code) : plain;
+  };
+  // Convite com o desconto só quando há código no link e o amigo ganha alguma coisa
+  const inviteText = () => (referral?.code && referral.friend
+    ? fillShareText(referral.settings.productShareText, { product: title, discount: referral.friend, link: url() })
+    : null);
+  const message = () => inviteText() ?? `${text || title} ${url()}`;
 
   const copy = async () => {
     setOpen(false);
     try {
       await navigator.clipboard.writeText(url());
-      toast.success('Link copiado', 'Agora é só colar onde quiser.');
+      toast.success(
+        'Link copiado',
+        referral?.code && referral.reward ? `É o seu link de indicação: se um amigo comprar por ele, você ganha ${referral.reward}.` : 'Agora é só colar onde quiser.',
+      );
     } catch {
       toast.error('Não foi possível copiar', url());
     }
@@ -35,7 +51,9 @@ export const ShareButton: React.FC<{ title: string; text?: string; path: string 
     const coarse = window.matchMedia?.('(pointer: coarse)').matches;
     if (coarse && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title, text: text || title, url: url() });
+        const invite = inviteText();
+        // O convite já traz o link no texto: mandar a url junto repetiria o endereço
+        await navigator.share(invite ? { title, text: invite } : { title, text: text || title, url: url() });
       } catch {
         /* cliente fechou o menu */
       }
@@ -59,7 +77,22 @@ export const ShareButton: React.FC<{ title: string; text?: string; path: string 
         <span className="material-symbols-outlined text-[22px]">share</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-30 w-52 overflow-hidden rounded-xl border border-[#eceef0] bg-white py-1 shadow-xl">
+        <div className={`absolute right-0 top-12 z-30 overflow-hidden rounded-xl border border-[#eceef0] bg-white py-1 shadow-xl ${referral ? 'w-64' : 'w-52'}`}>
+          {referral && (
+            <div className="border-b border-[#eceef0] px-4 py-2.5 text-xs leading-relaxed text-[#45464f]">
+              {referral.code ? (
+                <p>
+                  Este é o seu link de indicação.
+                  {referral.friend && <> Seu amigo ganha <strong className="text-[#061748]">{referral.friend}</strong>.</>}
+                  {referral.reward && <> Você ganha <strong className="text-[#061748]">{referral.reward}</strong> quando ele comprar.</>}
+                </p>
+              ) : (
+                <button type="button" onClick={() => navigate(`/login?from=${encodeURIComponent(path)}`)} className="text-left font-semibold text-[#4156b8] hover:underline cursor-pointer">
+                  {referral.reward ? `Entre na sua conta e ganhe ${referral.reward} ao indicar` : 'Entre na sua conta para dar desconto ao amigo'}
+                </button>
+              )}
+            </div>
+          )}
           <a
             href={`https://wa.me/?text=${encodeURIComponent(message())}`}
             target="_blank"

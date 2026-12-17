@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../../components/ToastContext';
-import { DEFAULT_SETTINGS, InstallmentRules, StoreSettings } from '../../../lib/storeSettings';
+import { InstallmentRules, StoreSettings } from '../../../lib/storeSettings';
 import { Card, Field, ghostBtn, inputCls, primaryBtn } from '../ui';
 import { ConfirmDialog, Toggle } from '../controls';
 
@@ -105,11 +105,11 @@ const InstallmentRulesFields: React.FC<{
 export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSave }) => {
   const toast = useToast();
   const source = useMemo(
-    () => ({ payment: settings.payment, delivery: settings.delivery, policies: settings.policies, protection: settings.protection, referral: settings.referral ?? DEFAULT_SETTINGS.referral }),
-    [settings.payment, settings.delivery, settings.policies, settings.protection, settings.referral],
+    () => ({ payment: settings.payment, delivery: settings.delivery, policies: settings.policies, protection: settings.protection }),
+    [settings.payment, settings.delivery, settings.policies, settings.protection],
   );
   const { draft, setDraft, dirty } = useDraft(source);
-  const { payment, delivery, policies, protection, referral } = draft;
+  const { payment, delivery, policies, protection } = draft;
 
   const save = () => {
     if (!payment.pix.enabled && !payment.card.enabled && !payment.boleto.enabled) {
@@ -120,7 +120,7 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
       toast.error('Nenhuma forma de entrega ativa', 'Mantenha pelo menos uma forma de entrega.');
       return;
     }
-    void onSave({ ...settings, payment, delivery, policies, protection, referral }, 'Checkout atualizado');
+    void onSave({ ...settings, payment, delivery, policies, protection }, 'Checkout atualizado');
   };
 
   return (
@@ -252,36 +252,6 @@ export const CheckoutSection: React.FC<SectionProps> = ({ settings, saving, onSa
                   value={protection.description}
                   onChange={(e) => setDraft({ ...draft, protection: { ...protection, description: e.target.value } })}
                 />
-              </Field>
-            </div>
-          )}
-        </div>
-      </Card>
-      <Card title="Indique e ganhe" subtitle="Cada cliente tem um código para indicar amigos. O amigo ganha desconto na primeira compra e quem indicou ganha um cupom de crédito quando o pagamento do amigo é confirmado.">
-        <div className="space-y-3">
-          <Toggle
-            label="Ativar o Indique e ganhe"
-            description="Mostra o programa no site (página Indique e ganhe e Minha conta) e libera os códigos de indicação no checkout."
-            checked={referral.enabled}
-            onChange={(enabled) => setDraft({ ...draft, referral: { ...referral, enabled } })}
-          />
-          {referral.enabled && (
-            <div className="grid max-w-2xl gap-4 pl-1 sm:grid-cols-2">
-              <Field label="Desconto do amigo (%)" hint="Vale só na primeira compra de quem usa o código.">
-                <input type="number" min={1} max={50} step={0.5} className={inputCls} value={referral.friendPercent}
-                  onChange={(e) => setDraft({ ...draft, referral: { ...referral, friendPercent: Number(e.target.value) } })} />
-              </Field>
-              <Field label="Crédito de quem indicou (R$)" hint="Cupom de uso único, só para a conta de quem indicou.">
-                <input type="number" min={1} step={1} className={inputCls} value={referral.rewardAmount}
-                  onChange={(e) => setDraft({ ...draft, referral: { ...referral, rewardAmount: Number(e.target.value) } })} />
-              </Field>
-              <Field label="Compra mínima para usar o crédito (R$)" hint="0 = sem mínimo.">
-                <input type="number" min={0} step={1} className={inputCls} value={referral.rewardMinSubtotal}
-                  onChange={(e) => setDraft({ ...draft, referral: { ...referral, rewardMinSubtotal: Number(e.target.value) } })} />
-              </Field>
-              <Field label="Validade do crédito (dias)" hint="De 7 a 365 dias depois de liberado.">
-                <input type="number" min={7} max={365} className={inputCls} value={referral.rewardValidDays}
-                  onChange={(e) => setDraft({ ...draft, referral: { ...referral, rewardValidDays: Math.round(Number(e.target.value) || 0) } })} />
               </Field>
             </div>
           )}

@@ -629,3 +629,9 @@ CREATE TABLE IF NOT EXISTS vm7_events (
   details JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Indique e ganhe: no pedido feito com código de indicação ficam guardados o desconto do amigo e o crédito combinado
+-- (calculados com as regras do dia da compra; mudar as regras depois não altera pedidos já feitos)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS referral_discount NUMERIC(12, 2);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS referral_reward NUMERIC(12, 2);
+CREATE INDEX IF NOT EXISTS orders_referral_idx ON orders (created_at DESC) WHERE referral_reward IS NOT NULL;

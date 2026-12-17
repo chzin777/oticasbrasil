@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { PromoScope } from './promotions';
 
 export interface InstallmentRules {
   maxInstallments: number;
@@ -25,12 +26,38 @@ export const protectionCostFor = (subtotal: number, protection: ProtectionSettin
 );
 
 /* Indique e ganhe (espelha server/settings.js) */
-export interface ReferralSettings {
+export type ReferralValueType = 'percentage' | 'fixed';
+
+/** Valores de um lado e do outro da indicação; 0 = esse lado não ganha nada */
+export interface ReferralValues {
+  friendType: ReferralValueType;
+  friendValue: number;
+  rewardType: ReferralValueType;
+  rewardValue: number;
+}
+
+/** Valores próprios para produtos, marcas ou categorias */
+export interface ReferralRule extends ReferralValues {
+  id: string;
+  name: string;
+  active: boolean;
+  scope: PromoScope;
+}
+
+export interface ReferralSettings extends ReferralValues {
   enabled: boolean;
-  friendPercent: number;
-  rewardAmount: number;
+  friendMinSubtotal: number;
+  firstPurchaseOnly: boolean;
   rewardMinSubtotal: number;
   rewardValidDays: number;
+  /** Dias entre o pagamento do amigo e a liberação do crédito */
+  rewardDelayDays: number;
+  /** Créditos por cliente; 0 = sem limite */
+  maxRewards: number;
+  showOnProduct: boolean;
+  shareText: string;
+  productShareText: string;
+  rules: ReferralRule[];
 }
 
 export interface StoreSettings {
@@ -104,7 +131,23 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     months: 12,
     description: 'Conserto ou troca da armação e das lentes em caso de quebra acidental, uma vez durante o período de proteção.',
   },
-  referral: { enabled: false, friendPercent: 10, rewardAmount: 30, rewardMinSubtotal: 150, rewardValidDays: 90 },
+  referral: {
+    enabled: false,
+    friendType: 'percentage',
+    friendValue: 10,
+    friendMinSubtotal: 0,
+    firstPurchaseOnly: true,
+    rewardType: 'fixed',
+    rewardValue: 30,
+    rewardMinSubtotal: 150,
+    rewardValidDays: 90,
+    rewardDelayDays: 7,
+    maxRewards: 0,
+    showOnProduct: true,
+    shareText: '',
+    productShareText: '',
+    rules: [],
+  },
   maintenance: {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',

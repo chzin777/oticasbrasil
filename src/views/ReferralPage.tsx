@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings, DEFAULT_SETTINGS } from '../lib/storeSettings';
 import { useToast } from '../components/ToastContext';
-import { REFERRAL_PARAM } from '../lib/referral';
+import { fillShareText, friendText, REFERRAL_PARAM, rewardText } from '../lib/referral';
 
 /* Indique e ganhe (/indique-e-ganhe): explica o programa e, para quem entrou, mostra o link de indicação,
    os amigos que já compraram e os cupons de crédito ganhos */
@@ -18,10 +18,6 @@ interface ReferralReward {
 interface ReferralSummary {
   enabled: boolean;
   code: string;
-  friendPercent: number;
-  rewardAmount: number;
-  rewardMinSubtotal: number;
-  rewardValidDays: number;
   friendsWhoBought: number;
   friendsPending: number;
   rewards: ReferralReward[];
@@ -50,9 +46,14 @@ export const ReferralPage: React.FC<{ isLoggedIn: boolean }> = ({ isLoggedIn }) 
   }, [isLoggedIn]);
 
   const link = summary ? `${window.location.origin}/?${REFERRAL_PARAM}=${summary.code}` : '';
-  const shareText = summary
-    ? `Ganhe ${referral.friendPercent}% OFF na sua primeira compra na Óticas Brasil com o meu link: ${link}`
-    : '';
+  // Valores gerais da loja; alguns produtos podem ter valores próprios (Marketing > Indique e ganhe)
+  const friend = friendText(referral);
+  const reward = rewardText(referral);
+  const hasRules = referral.rules.some((rule) => rule.active);
+  const firstPurchase = referral.firstPurchaseOnly ? ' na primeira compra' : '';
+  const shareText = !summary ? '' : friend
+    ? fillShareText(referral.shareText, { discount: friend, link })
+    : `Conheça a Óticas Brasil pelo meu link: ${link}`;
 
   const copy = async (text: string, what: string) => {
     try {
@@ -98,11 +99,14 @@ export const ReferralPage: React.FC<{ isLoggedIn: boolean }> = ({ isLoggedIn }) 
           Indique e ganhe
         </span>
         <h1 className="relative mt-4 max-w-2xl text-3xl font-black leading-tight sm:text-5xl">
-          Indique amigos e ganhe <span className="whitespace-nowrap text-[#dbee2c]">{brl(referral.rewardAmount)}</span> a cada compra
+          {reward
+            ? <>Indique amigos e ganhe <span className="whitespace-nowrap text-[#dbee2c]">{reward}</span>{referral.rewardType === 'fixed' ? ' a cada compra' : ' deles'}</>
+            : <>Indique amigos e ganhe com as compras deles</>}
         </h1>
         <p className="relative mt-4 max-w-xl text-sm text-white/80 sm:text-base">
-          Seu amigo ganha <strong className="text-white">{referral.friendPercent}% OFF</strong> na primeira compra e você ganha um cupom de{' '}
-          <strong className="text-white">{brl(referral.rewardAmount)}</strong> quando o pagamento dele for confirmado.
+          {friend && <>Seu amigo ganha <strong className="text-white">{friend}</strong>{firstPurchase}. </>}
+          {reward && <>Você ganha um cupom de <strong className="text-white">{reward}</strong> {referral.rewardDelayDays > 0 ? `${referral.rewardDelayDays} dias depois do pagamento dele` : 'quando o pagamento dele for confirmado'}. </>}
+          {hasRules && 'Alguns produtos têm valores diferentes: veja na página de cada um.'}
         </p>
         {!isLoggedIn && (
           <div className="relative mt-7 flex flex-wrap gap-3">
@@ -210,9 +214,9 @@ export const ReferralPage: React.FC<{ isLoggedIn: boolean }> = ({ isLoggedIn }) 
       {/* Como funciona */}
       <section className="mt-6 grid gap-4 sm:grid-cols-3">
         {[
-          ['share', '1. Compartilhe', 'Envie seu link ou código para amigos e família.'],
-          ['local_offer', `2. Seu amigo ganha ${referral.friendPercent}% OFF`, 'O desconto entra na primeira compra dele no site.'],
-          ['savings', `3. Você ganha ${brl(referral.rewardAmount)}`, 'Quando o pagamento dele é confirmado, o cupom de crédito aparece aqui.'],
+          ['share', '1. Compartilhe', 'Envie seu link, ou use o botão Compartilhar na página de um produto estando na sua conta.'],
+          ['local_offer', friend ? `2. Seu amigo ganha ${friend}` : '2. Seu amigo compra', friend ? `O desconto entra sozinho${firstPurchase} no site.` : 'A indicação entra sozinha na sacola dele.'],
+          ['savings', reward ? `3. Você ganha ${reward}` : '3. Você ganha o crédito', `O cupom aparece aqui ${referral.rewardDelayDays > 0 ? `${referral.rewardDelayDays} dias depois do pagamento` : 'quando o pagamento é confirmado'}.`],
         ].map(([icon, title, text]) => (
           <div key={title} className="rounded-3xl border border-[#e3e6ec] bg-white p-5 shadow-sm">
             <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: '#eef1fb', color: '#4156b8' }}>
@@ -225,10 +229,12 @@ export const ReferralPage: React.FC<{ isLoggedIn: boolean }> = ({ isLoggedIn }) 
       </section>
 
       <p className="mt-6 text-xs leading-relaxed text-[#767680]">
-        Regras: o desconto do amigo vale só na primeira compra feita no site e não vale para o próprio dono do código. O cupom de crédito
-        é liberado depois da confirmação do pagamento do amigo, é de uso único, só pode ser usado na conta de quem indicou
+        Regras: o código {referral.firstPurchaseOnly ? 'vale só na primeira compra do amigo no site e ' : ''}não vale para o próprio dono
+        {referral.friendMinSubtotal > 0 ? `, em compras a partir de ${brl(referral.friendMinSubtotal)}` : ''}. O cupom de crédito
+        é liberado {referral.rewardDelayDays > 0 ? `${referral.rewardDelayDays} dias depois do pagamento do amigo` : 'depois da confirmação do pagamento do amigo'}, é de uso único, só pode ser usado na conta de quem indicou
         {referral.rewardMinSubtotal > 0 ? `, em compras a partir de ${brl(referral.rewardMinSubtotal)}` : ''} e vale por {referral.rewardValidDays} dias.
-        Não há limite de amigos indicados.
+        Se a compra do amigo for cancelada, o crédito é cancelado junto.{' '}
+        {referral.maxRewards > 0 ? `Cada cliente pode ganhar até ${referral.maxRewards} ${referral.maxRewards === 1 ? 'crédito' : 'créditos'}.` : 'Não há limite de amigos indicados.'}
       </p>
     </div>
   );

@@ -53,6 +53,7 @@ const DiscountsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ def
 const CouponsTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.CouponsTab })));
 const FreeShippingTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FreeShippingTab })));
 const FlashOffersTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.FlashOffersTab })));
+const ReferralTab = screen(() => import('./admin/ReferralTab').then((m) => ({ default: m.ReferralTab })));
 const KitsTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.KitsTab })));
 const BannersTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
 const SettingsTab = screen(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
@@ -78,6 +79,7 @@ const TAB_PATHS: Record<string, string> = {
   coupons: 'cupons',
   'free-shipping': 'frete-gratis',
   'flash-offers': 'ofertas-relampago',
+  referral: 'indique-e-ganhe',
   kits: 'kits',
   banners: 'banners',
   'page-editor': 'editor-de-paginas',
@@ -123,6 +125,7 @@ const TABS: TabDef[] = [
   { id: 'coupons', label: 'Cupons', desc: 'Códigos de desconto do checkout', icon: 'confirmation_number', permission: 'catalog', el: <CouponsTab /> },
   { id: 'free-shipping', label: 'Frete grátis', desc: 'Valor mínimo, produtos, marcas e regiões', icon: 'local_shipping', permission: 'catalog', ownHeader: true, el: <FreeShippingTab /> },
   { id: 'flash-offers', label: 'Ofertas relâmpago', desc: 'Preço por tempo limitado com contador', icon: 'bolt', permission: 'catalog', ownHeader: true, el: <FlashOffersTab /> },
+  { id: 'referral', label: 'Indique e ganhe', desc: 'Valores por produto, marca e categoria para quem indica', icon: 'card_giftcard', permission: 'catalog', ownHeader: true, el: <ReferralTab /> },
   { id: 'kits', label: 'Kits', desc: 'Compre junto com desconto', icon: 'redeem', permission: 'catalog', ownHeader: true, el: <KitsTab /> },
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
   { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
@@ -136,7 +139,7 @@ const allowedTabsOf = (user: AdminUser) => TABS.filter((item) => !item.disabled 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'vm7', 'customers', 'product-alerts'] },
   { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights', 'market-prices'] },
-  { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'banners', 'page-editor'] },
+  { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'referral', 'banners', 'page-editor'] },
 ];
 
 const ADMIN_TABS_KEY = 'oticas_admin_tabs';
