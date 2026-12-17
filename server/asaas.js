@@ -65,9 +65,13 @@ export const disableAsaasNotifications = (asaasCustomerId) =>
 
 export const ensureAsaasCustomer = async (queryable, customer) => {
   if (customer.asaas_customer_id) {
-    // Cadastros antigos: desliga os avisos do Asaas uma vez (marcado no banco)
-    if (!customer.asaas_notifications_off) {
-      await disableAsaasNotifications(customer.asaas_customer_id);
+    // Confirma a opção a cada compra, inclusive para clientes antigos ou depois de alteração no painel Asaas.
+    // Se falhar, a compra segue e a próxima tenta de novo.
+    const silenced = await disableAsaasNotifications(customer.asaas_customer_id).then(() => true, (error) => {
+      console.warn('[asaas] Não foi possível desligar os avisos do cliente:', error.message);
+      return false;
+    });
+    if (silenced && !customer.asaas_notifications_off) {
       await queryable.query('UPDATE customers SET asaas_notifications_off = TRUE WHERE id = $1', [customer.id]);
     }
     return customer.asaas_customer_id;

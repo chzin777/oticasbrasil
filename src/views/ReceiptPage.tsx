@@ -36,7 +36,7 @@ interface Receipt {
   customer: { name: string; email: string; cpf: string };
   store: { name: string; legalName: string; cnpj: string; phone: string; email: string; address: string };
   transaction: {
-    paymentId: string;
+    paymentId: string | null;
     transactionNumber: string | null;
     status: string | null;
     confirmedAt: string | null;
@@ -188,6 +188,12 @@ export const ReceiptPage: React.FC = () => {
           {tx?.transactionNumber && <Row label="Nº da transação" value={tx.transactionNumber} mono />}
           {tx?.paymentId && <Row label="Cód. de autenticação" value={tx.paymentId.replace(/^pay_/, '').toUpperCase()} mono />}
           <Row label="Processado por" value="Asaas Gestão Financeira" />
+          {tx?.officialReceiptUrl && paid && (
+            <a href={tx.officialReceiptUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-[#4156b8] hover:underline">
+              <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+              Abrir comprovante oficial do Asaas
+            </a>
+          )}
         </Section>
 
         <Section title={`Itens (${itemsCount})`}>
@@ -251,12 +257,6 @@ export const ReceiptPage: React.FC = () => {
             <br />
             Emitido em {dateTime(new Date().toISOString())}
           </p>
-          {tx?.officialReceiptUrl && paid && (
-            <a href={tx.officialReceiptUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-[#4156b8] hover:underline print:hidden">
-              <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-              Ver também o comprovante do processador (Asaas)
-            </a>
-          )}
         </footer>
 
         {/* Borda serrilhada de recibo */}
