@@ -305,7 +305,8 @@ export const registerPromotions = (app, deps) => {
           const { rows } = await pool.query('SELECT email FROM customers WHERE id = $1', [session.id]);
           email = String(rows[0]?.email || '').toLowerCase();
         }
-        if (!email) return jsonError(res, 401, 'Informe seu e-mail.');
+        // Sem login e sem e-mail não é erro: o botão de aviso pede o e-mail e a lista de desejos só não inscreve
+        if (!email) return res.json({ needsEmail: true });
       }
       if (!EMAIL.test(email)) return jsonError(res, 400, 'Informe um e-mail válido.');
       const productId = String(req.body?.productId || '').slice(0, 120);

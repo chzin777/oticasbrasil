@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { cookieChoice, onCookieChoice } from './cookieConsent';
 
 /* Medição anônima de acessos (Relatórios do painel): páginas, produtos exibidos e clicados, sacola e pedidos.
-   Junta tudo e envia de tempos em tempos, sem atrasar a navegação. */
+   Junta tudo e envia de tempos em tempos, sem atrasar a navegação.
+   Só grava o código do visitante e envia depois que a pessoa aceita no aviso de cookies. */
 
 const VISITOR_KEY = 'oticas_visitor_id';
 const SESSION_KEY = 'oticas_visit';
@@ -18,7 +20,9 @@ const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
   ? crypto.randomUUID()
   : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 
+/* null sem a permissão do visitante */
 export const visitorId = () => {
+  if (cookieChoice() !== 'accepted') return null;
   try {
     let id = localStorage.getItem(VISITOR_KEY);
     if (!id || !/^[a-z0-9-]{16,64}$/i.test(id)) {
@@ -75,6 +79,13 @@ let enabled = false;
 
 const flush = (heartbeat = false) => {
   if (!enabled || (!heartbeat && !queue.length && !impressions.size)) return;
+  const choice = cookieChoice();
+  if (choice !== 'accepted') {
+    // Ainda sem resposta: guarda só na memória desta aba o começo da visita; recusou: descarta
+    queue = choice === 'refused' ? [] : queue.slice(0, 60);
+    if (choice === 'refused') impressions.clear();
+    return;
+  }
   const visitor = visitorId();
   const session = sessionId(Date.now());
   if (!visitor || !session) return;
@@ -85,11 +96,23 @@ const flush = (heartbeat = false) => {
   void fetch('/api/store/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
 };
 
+/* Recusou ou mudou de ideia: apaga os códigos guardados neste navegador */
+const forgetVisitor = () => {
+  try {
+    localStorage.removeItem(VISITOR_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  } catch { /* navegador sem storage */ }
+};
+
 const start = () => {
   if (started || typeof window === 'undefined') return;
   started = true;
   enabled = !isStaff() && !navigator.webdriver;
   if (!enabled) return;
+  onCookieChoice(() => {
+    if (cookieChoice() === 'refused') forgetVisitor();
+    flush();
+  });
   lastActivity = Date.now();
   const active = () => { lastActivity = Date.now(); };
   for (const name of ['pointerdown', 'keydown', 'scroll', 'touchstart']) window.addEventListener(name, active, { passive: true, capture: true });

@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useNavigate } from '../lib/navigation';
 import { useStoreSettings } from '../lib/storeSettings';
+import { reopenCookieNotice } from '../lib/cookieConsent';
 
 interface FooterProps {
   onOpenCatalog?: (category: 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau') => void;
@@ -68,6 +69,7 @@ export const Footer: React.FC<FooterProps> = ({
             { title: 'Institucional', links: [
               { label: 'Quem Somos', onClick: () => navigate('/quem-somos') },
               { label: 'Política de Privacidade', onClick: () => navigate('/politica-de-privacidade') },
+              { label: 'Preferências de cookies', onClick: reopenCookieNotice },
             ] },
           ].map((group) => (
             <details key={group.title} className="group border-b border-white/10">
@@ -257,6 +259,11 @@ export const Footer: React.FC<FooterProps> = ({
                   <Link href="/politica-de-privacidade" className="inline-block hover:text-white hover:translate-x-1 transition-all cursor-pointer">
                     Política de Privacidade
                   </Link>
+                </li>
+                <li>
+                  <button type="button" onClick={reopenCookieNotice} className="inline-block text-left hover:text-white hover:translate-x-1 transition-all cursor-pointer">
+                    Preferências de cookies
+                  </button>
                 </li>
                 <li>
                   <span className="hover:text-white hover:translate-x-1 transition-all cursor-default">

@@ -45,7 +45,7 @@ export const rememberAddress = async (queryable, customerId, rawAddress) => {
 
 export const registerShopExtras = (app, deps) => {
   const {
-    pool, canSaveCards, jsonError, requireSameOrigin, requireCustomer, requireOrderAccess, requireAdmin,
+    pool, canSaveCards, jsonError, requireSameOrigin, requireCustomer, requireOrderAccess, requireAdmin, getSession,
     loadStoreState, currentProducts, sendEmail, emailLayout, escapeHtml, limitByIp, publicName, siteUrl, onOrderChanged,
   } = deps;
 
@@ -232,13 +232,16 @@ export const registerShopExtras = (app, deps) => {
     }
   });
 
-  app.get('/api/questions/mine', requireCustomer, async (req, res, next) => {
+  // A página do produto consulta sempre: sem login responde vazio, e não erro
+  app.get('/api/questions/mine', async (req, res, next) => {
     try {
+      const session = await getSession(req);
+      if (session?.role !== 'customer') return res.json({ questions: [] });
       const productId = String(req.query.productId || '').slice(0, 120);
       const { rows } = await pool.query(
         `SELECT id, question, answer, status, created_at FROM product_questions
          WHERE customer_id = $1 AND product_id = $2 AND status <> 'hidden' ORDER BY created_at DESC LIMIT 20`,
-        [req.session.id, productId],
+        [session.id, productId],
       );
       res.json({ questions: rows.map((row) => ({ id: row.id, question: row.question, answer: row.answer, status: row.status, createdAt: row.created_at })) });
     } catch (error) {

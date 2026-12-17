@@ -110,8 +110,8 @@ export const PriceAlertButton: React.FC<{ productId: string }> = ({ productId })
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, email: withEmail }),
       });
-      const result = await response.json().catch(() => ({})) as { error?: string; email?: string };
-      if (response.status === 401 && !withEmail) {
+      const result = await response.json().catch(() => ({})) as { error?: string; email?: string; needsEmail?: boolean };
+      if (result.needsEmail) {
         setState('ask');
         return;
       }

@@ -66,6 +66,7 @@ import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount'
 import { CompareBar } from './components/CompareContext';
 import { usePickupStores } from './components/StoreAvailability';
 import { PendingPaymentBanner } from './components/PendingPaymentBanner';
+import { CookieNotice } from './components/CookieNotice';
 
 import { CATALOG_PRODUCTS } from './lib/siteStore';
 import {
@@ -1416,6 +1417,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
       <CompareBar />
       <PendingPaymentBanner loggedIn={!!account} hidden={isSuccessModalOpen} path={location.pathname} />
+      <CookieNotice raised={currentPage === 'product' || currentPage === 'checkout'} />
 
       {/* Specialist Chat Widget — cada opção abre o WhatsApp com o assunto já digitado */}
       <SpecialistChat

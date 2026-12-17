@@ -1,6 +1,6 @@
 import React from 'react';
 
-const UPDATED_AT = '15 de dezembro de 2026';
+const UPDATED_AT = '17 de dezembro de 2026';
 const CONTACT_EMAIL = 'suporte@oticasbrasil.com.br';
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
@@ -20,7 +20,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
         <li><strong>Cadastro:</strong> nome, e-mail, CPF, telefone e endereço de entrega.</li>
         <li><strong>Login com Google:</strong> nome, e-mail e identificador da sua conta Google. Não temos acesso à sua senha do Google.</li>
         <li><strong>Compras:</strong> itens do pedido, valores, forma de pagamento e endereço de entrega.</li>
-        <li><strong>Navegação:</strong> carrinho, lista de desejos e preferências salvos no seu navegador, além de dados técnicos de acesso (como endereço IP e tipo de dispositivo). Também medimos páginas visitadas, cliques e origem da visita com um código anônimo, guardado por até 180 dias.</li>
+        <li><strong>Navegação:</strong> carrinho, lista de desejos e preferências salvos no seu navegador, além de dados técnicos de acesso (como endereço IP e tipo de dispositivo). Se você permitir, também medimos páginas visitadas, cliques e origem da visita com um código anônimo, guardado por até 180 dias.</li>
       </ul>
     ),
   },
@@ -58,8 +58,10 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
     body: (
       <p>
         Usamos cookies de sessão para manter você conectado com segurança e o armazenamento do navegador para guardar
-        carrinho, lista de desejos e preferências. Cookies de medição de audiência só são usados para entender o uso do
-        site. Você pode apagá-los nas configurações do seu navegador, mas algumas funções podem deixar de funcionar.
+        carrinho, lista de desejos e preferências: são essenciais para a loja funcionar. A medição de acessos só acontece
+        se você aceitar no aviso de cookies, e a escolha pode ser mudada a qualquer momento em
+        &ldquo;Preferências de cookies&rdquo;, no rodapé do site. Você também pode apagar esses dados nas configurações
+        do seu navegador, mas algumas funções podem deixar de funcionar.
       </p>
     ),
   },

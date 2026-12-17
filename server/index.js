@@ -2985,6 +2985,7 @@ registerShopExtras(app, {
   requireCustomer,
   requireOrderAccess,
   requireAdmin,
+  getSession,
   loadStoreState,
   currentProducts,
   sendEmail: engagement.sendEmail,
