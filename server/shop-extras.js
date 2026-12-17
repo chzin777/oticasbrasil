@@ -637,21 +637,36 @@ export const registerShopExtras = (app, deps) => {
 
   app.get('/api/admin/returns', requireAdmin('orders'), async (req, res, next) => {
     try {
-      const status = Object.keys(RETURN_STATUS).includes(req.query.status) ? req.query.status : 'requested';
+      // Sem situação na busca, devolve todas (a tela filtra e pesquisa na própria lista)
+      const status = Object.keys(RETURN_STATUS).includes(req.query.status) ? req.query.status : null;
       const { rows } = await pool.query(
-        `SELECT r.id, r.order_id, r.kind, r.reason, r.details, r.items, r.status, r.store_note, r.handled_by, r.created_at, r.updated_at,
+        `SELECT r.id, r.order_id, r.kind, r.reason, r.details, r.status, r.store_note, r.handled_by, r.created_at, r.updated_at,
+                (SELECT COALESCE(json_agg(line.item || jsonb_build_object(
+                    'image', i.product_snapshot->>'image',
+                    'sku', i.product_snapshot->>'sku',
+                    'color', i.product_snapshot->'selectedOptions'->>'color',
+                    'size', i.product_snapshot->'selectedOptions'->>'size',
+                    'unitPrice', i.unit_price::float) ORDER BY line.position), '[]'::json)
+                   FROM jsonb_array_elements(r.items) WITH ORDINALITY AS line(item, position)
+                   LEFT JOIN LATERAL (
+                     SELECT product_snapshot, unit_price FROM order_items
+                      WHERE order_id = r.order_id AND product_id = line.item->>'productId' ORDER BY id LIMIT 1
+                   ) i ON TRUE) AS items,
                 c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
-                o.payment_method, o.total
+                o.payment_method, o.payment_status, o.status AS order_status, o.total
          FROM return_requests r
          JOIN orders o ON o.id = r.order_id
          LEFT JOIN customers c ON c.id = r.customer_id
-         WHERE r.status = $1
-         ORDER BY ${status === 'requested' ? 'r.created_at ASC' : 'r.updated_at DESC'} LIMIT 200`,
+         WHERE $1::text IS NULL OR r.status = $1
+         ORDER BY (r.status = 'requested') DESC, CASE WHEN r.status = 'requested' THEN r.created_at END ASC, r.updated_at DESC
+         LIMIT 500`,
         [status],
       );
-      const { rows: counts } = await pool.query(`SELECT COUNT(*)::int AS count FROM return_requests WHERE status = 'requested'`);
+      const { rows: counts } = await pool.query('SELECT status, COUNT(*)::int AS count FROM return_requests GROUP BY status');
+      const totals = Object.fromEntries(counts.map((row) => [row.status, row.count]));
       res.json({
-        pendingCount: counts[0].count,
+        pendingCount: totals.requested || 0,
+        counts: totals,
         returns: rows.map((row) => ({
           ...publicReturn(row),
           handledBy: row.handled_by,
@@ -659,8 +674,73 @@ export const registerShopExtras = (app, deps) => {
           customerEmail: row.customer_email,
           customerPhone: row.customer_phone,
           paymentMethod: row.payment_method,
+          paymentStatus: row.payment_status,
+          orderStatus: row.order_status,
           orderTotal: Number(row.total),
         })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* Tudo sobre a compra da solicitação: pagamento, entrega, cliente e quem mexeu no pedido */
+  app.get('/api/admin/returns/:id', requireAdmin('orders'), async (req, res, next) => {
+    try {
+      if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Solicitação não encontrada.');
+      const { rows } = await pool.query(
+        `SELECT r.order_id, r.customer_id, r.created_at AS requested_at,
+                o.status, o.payment_status, o.payment_method, o.installments, o.payment_url, o.subtotal::float AS subtotal, o.discount::float AS discount,
+                o.shipping_cost::float AS shipping_cost, o.protection_cost::float AS protection_cost, o.total::float AS total, o.coupon_code,
+                o.delivery_method, o.shipping_service, o.tracking_code, o.label_canceled_at, o.address,
+                o.created_at, o.paid_at, o.canceled_at, o.canceled_by,
+                (SELECT COUNT(*)::int FROM orders x WHERE x.customer_id = r.customer_id) AS customer_orders,
+                (SELECT COUNT(*)::int FROM return_requests x WHERE x.customer_id = r.customer_id) AS customer_returns,
+                (SELECT created_at FROM customers x WHERE x.id = r.customer_id) AS customer_since
+           FROM return_requests r JOIN orders o ON o.id = r.order_id
+          WHERE r.id = $1`,
+        [req.params.id],
+      );
+      const order = rows[0];
+      if (!order) return jsonError(res, 404, 'Solicitação não encontrada.');
+      const { rows: log } = await pool.query(
+        `SELECT action, actor_name, details->>'status' AS status, created_at FROM audit_log
+          WHERE (entity = 'order' AND entity_id = $1 AND (action = 'order.check' OR details->>'status' IS NOT NULL))
+             OR (entity = 'return' AND entity_id = $2)
+          ORDER BY created_at DESC LIMIT 60`,
+        [order.order_id, req.params.id],
+      );
+      const history = [
+        { event: 'order.created', by: null, status: null, at: order.created_at },
+        ...(order.paid_at ? [{ event: 'order.paid', by: null, status: null, at: order.paid_at }] : []),
+        ...(order.canceled_at && order.canceled_by === 'customer' ? [{ event: 'order.customer_canceled', by: null, status: null, at: order.canceled_at }] : []),
+        { event: 'return.created', by: null, status: null, at: order.requested_at },
+        ...log.map((row) => ({ event: row.action, by: row.actor_name, status: row.status, at: row.created_at })),
+      ].sort((x, y) => new Date(y.at) - new Date(x.at));
+      res.json({
+        order: {
+          id: order.order_id,
+          status: order.status,
+          paymentStatus: order.payment_status,
+          paymentMethod: order.payment_method,
+          installments: order.installments,
+          paymentUrl: order.payment_url,
+          subtotal: order.subtotal,
+          discount: order.discount,
+          shippingCost: order.shipping_cost,
+          protectionCost: order.protection_cost,
+          total: order.total,
+          couponCode: order.coupon_code,
+          deliveryMethod: order.delivery_method,
+          shippingService: order.shipping_service,
+          trackingCode: order.tracking_code,
+          labelCanceled: Boolean(order.label_canceled_at),
+          address: order.address || {},
+          createdAt: order.created_at,
+          paidAt: order.paid_at,
+        },
+        customer: { orders: order.customer_orders, returns: order.customer_returns, since: order.customer_since },
+        history,
       });
     } catch (error) {
       next(error);

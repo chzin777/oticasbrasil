@@ -63,7 +63,7 @@ const currency = (value: string | number) =>
   Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
-const STATUS: Record<string, { label: string; dot: string; pill: string; icon: string }> = {
+export const STATUS: Record<string, { label: string; dot: string; pill: string; icon: string }> = {
   awaiting_payment: { label: 'Aguardando pagamento', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'hourglass_top' },
   payment_confirmed: { label: 'Pagamento confirmado', dot: 'bg-sky-500', pill: 'bg-sky-50 text-sky-800 ring-sky-200', icon: 'verified' },
   processing: { label: 'Em preparação', dot: 'bg-indigo-500', pill: 'bg-indigo-50 text-indigo-800 ring-indigo-200', icon: 'inventory_2' },
@@ -72,7 +72,7 @@ const STATUS: Record<string, { label: string; dot: string; pill: string; icon: s
   canceled: { label: 'Cancelado', dot: 'bg-slate-400', pill: 'bg-slate-100 text-slate-600 ring-slate-200', icon: 'block' },
 };
 
-const PAYMENT: Record<string, { label: string; tone: string }> = {
+export const PAYMENT: Record<string, { label: string; tone: string }> = {
   demo_unpaid: { label: 'Demonstrativo (não cobrado)', tone: 'text-slate-500' },
   pending: { label: 'Aguardando pagamento', tone: 'text-amber-700' },
   partially_paid: { label: 'Pago parcialmente', tone: 'text-amber-700' },
@@ -83,13 +83,13 @@ const PAYMENT: Record<string, { label: string; tone: string }> = {
   canceled: { label: 'Cobrança cancelada', tone: 'text-slate-500' },
 };
 
-const METHOD: Record<string, { label: string; icon: string }> = {
+export const METHOD: Record<string, { label: string; icon: string }> = {
   pix: { label: 'Pix', icon: 'qr_code_2' },
   card: { label: 'Cartão', icon: 'credit_card' },
   boleto: { label: 'Boleto', icon: 'barcode' },
 };
 
-const SHIPPING_NAMES: Record<string, string> = { pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' };
+export const SHIPPING_NAMES: Record<string, string> = { pac: 'PAC', sedex: 'SEDEX', sedex12: 'SEDEX 12', sedex10: 'SEDEX 10' };
 
 const statusOptions = Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }));
 const paymentOptions = Object.entries(PAYMENT).map(([value, p]) => ({ value, label: p.label }));
@@ -157,7 +157,7 @@ const nextStep = (order: OrderRecord): { status: string; label: string; icon: st
   }
 };
 
-const StatusPill: React.FC<{ status: string }> = ({ status }) => {
+export const StatusPill: React.FC<{ status: string }> = ({ status }) => {
   const s = STATUS[status] || { label: status, pill: 'bg-slate-100 text-slate-600 ring-slate-200', dot: 'bg-slate-400' };
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${s.pill}`}>
@@ -190,7 +190,7 @@ const Thumbs: React.FC<{ items: OrderRecord['items'] }> = ({ items }) => (
 
 /* ---------- Painel do pedido ---------- */
 
-const Section: React.FC<{ title: string; icon: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, icon, children, action }) => (
+export const Section: React.FC<{ title: string; icon: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, icon, children, action }) => (
   <section className="rounded-2xl border border-[#e9edf3] bg-white p-4 shadow-[0_1px_2px_rgba(11,23,54,0.04)] sm:p-5">
     <header className="mb-3.5 flex items-center justify-between gap-2">
       <h3 className="flex min-w-0 items-center gap-2.5 text-[13px] font-bold text-[#0b1736]">
@@ -247,7 +247,7 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 interface TrackingEvent { code: string; description: string; detail: string; date: string | null; place: string; destination: string }
 
 /* Andamento da entrega lido dos Correios (o mesmo que o cliente vê em Minhas compras) */
-const TrackingTimeline: React.FC<{ orderId: string; code: string }> = ({ orderId, code }) => {
+export const TrackingTimeline: React.FC<{ orderId: string; code: string }> = ({ orderId, code }) => {
   const [events, setEvents] = useState<TrackingEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
