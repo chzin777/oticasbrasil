@@ -1577,7 +1577,10 @@ export const checkAdminSession = async (): Promise<boolean> => {
     remoteStoreRevision = null;
     remoteBaseData = null;
   }
-  if (remoteAdminAuthenticated && !currentAdmin?.mustChangePassword) await loadAdminStoreState();
+  if (canLoadFullCatalog()) {
+    loadFullCatalogForAdmin();
+    await loadAdminStoreState();
+  }
   return remoteAdminAuthenticated;
 };
 
@@ -1599,6 +1602,7 @@ export const adminLogin = async (email: string, password: string): Promise<boole
   if (currentAdmin?.mustChangePassword) return true;
   try {
     await loadAdminStoreState();
+    loadFullCatalogForAdmin();
     return true;
   } catch (error) {
     remoteAdminAuthenticated = false;
@@ -1633,7 +1637,10 @@ export const changeAdminPassword = async (currentPassword: string, next: string)
   if (!response.ok) throw new Error(result.error || 'Não foi possível alterar a senha.');
   const wasPending = currentAdmin?.mustChangePassword === true;
   if (result.user) currentAdmin = result.user;
-  if (wasPending) await loadAdminStoreState();
+  if (wasPending) {
+    await loadAdminStoreState();
+    loadFullCatalogForAdmin();
+  }
 };
 
 /* ---------- Imagens ---------- */
@@ -1683,7 +1690,14 @@ let fullCatalogRequested = false;
 const defaultCatalogScope = (): 'active' | 'all' =>
   typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') ? 'all' : 'active';
 
+const canLoadFullCatalog = () => remoteAdminAuthenticated && !currentAdmin?.mustChangePassword;
+
 const hydrateCatalogFromApi = async (scope: 'active' | 'all' = catalogScope === 'all' ? 'all' : defaultCatalogScope()): Promise<void> => {
+  // O catálogo completo tem preço de custo e só é entregue a quem entrou no painel (loadFullCatalogForAdmin)
+  if (scope === 'all' && !canLoadFullCatalog()) {
+    if (defaultCatalogScope() === 'all') return;
+    scope = 'active';
+  }
   if (catalogLoading) return;
   catalogLoading = true;
   notifyStoreChanged();
@@ -1719,6 +1733,13 @@ const hydrateCatalogFromApi = async (scope: 'active' | 'all' = catalogScope === 
     catalogLoading = false;
     notifyStoreChanged();
   }
+};
+
+/* Depois de entrar no painel: baixa o catálogo completo, se ainda não estiver carregado */
+const loadFullCatalogForAdmin = () => {
+  if (catalogScope === 'all') return;
+  fullCatalogRequested = false;
+  void hydrateCatalogFromApi('all');
 };
 
 void hydrateCatalogFromApi();

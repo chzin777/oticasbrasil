@@ -305,10 +305,10 @@ const loadStoreState = async () => {
   return JSON.parse(storeStateCache.json);
 };
 
-/* Nome interno e nome do VM7 são só do painel: saem de tudo o que vai para a loja ou fica salvo no pedido */
-const withoutInternalNames = (product) => {
+/* Nome interno, nome do VM7 e preço de custo são só do painel: saem de tudo o que vai para a loja ou fica salvo no pedido */
+const withoutInternalFields = (product) => {
   if (!product || typeof product !== 'object') return product;
-  const { internalName: _internalName, erpName: _erpName, ...visible } = product;
+  const { internalName: _internalName, erpName: _erpName, cost: _cost, ...visible } = product;
   return visible;
 };
 
@@ -477,7 +477,7 @@ app.get('/api/store/state', async (req, res, next) => {
       ...state,
       coupons: null,
       overrides: {},
-      custom: (Array.isArray(state.custom) ? state.custom : []).map((product) => withCustomerName(product)).map(withoutInternalNames),
+      custom: (Array.isArray(state.custom) ? state.custom : []).map((product) => withCustomerName(product)).map(withoutInternalFields),
     } : null });
   } catch (error) {
     next(error);
@@ -571,7 +571,7 @@ const loadReviewStats = async () => {
 /* Estrelas das avaliações aprovadas + estoque atual do VM7 (selo "Últimas unidades" e "Esgotado") */
 const withReviewStats = (product, stats, stock) => {
   const row = stats.get(product.id);
-  return { ...withLiveStock(withoutInternalNames(product), stock), ...(row ? { rating: row.average, reviewCount: row.count } : {}) };
+  return { ...withLiveStock(withoutInternalFields(product), stock), ...(row ? { rating: row.average, reviewCount: row.count } : {}) };
 };
 
 /* Vendas das lojas físicas nos últimos 90 dias (vêm do CRM), guardadas por 12h; sem resposta, vale a última lista recebida */
@@ -730,7 +730,10 @@ const INTEGRATION_API_KEY = process.env.INTEGRATION_API_KEY || '';
 
 const PRODUCTS_CACHE_TTL_SECONDS = 300; // 5 minutos
 
-app.get('/api/integration/products', async (req, res, next) => {
+/* Catálogo do VM7 com custo e markup: só para o painel. Em função porque requireAdmin é criado mais abaixo */
+const adminOnly = (req, res, next) => requireAdmin()(req, res, next);
+
+app.get('/api/integration/products', adminOnly, async (req, res, next) => {
   if (!INTEGRATION_API_KEY) return jsonError(res, 503, 'Chave da API de integração não configurada.');
   try {
     const limit = String(req.query.limit || '1000');
@@ -860,7 +863,7 @@ const catalogForScope = async (req, payload) => {
   return { ...payload, data, total: data.length };
 };
 
-app.get('/api/integration/products/all', async (req, res, next) => {
+app.get('/api/integration/products/all', (req, res, next) => (req.query.scope === 'active' ? next() : adminOnly(req, res, next)), async (req, res, next) => {
   if (!INTEGRATION_API_KEY) return jsonError(res, 503, 'Chave da API de integração não configurada.');
   try {
     const cached = await readCachedCatalog(ALL_PRODUCTS_CACHE_KEY);
@@ -2286,7 +2289,7 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
     // Entrega em casa: o endereço entra na lista de endereços salvos (ou só sobe para o topo se já existir)
     if (deliveryMethod === 'sedex' && !isGuest) await rememberAddress(client, req.session.id, safeAddress);
     for (const item of orderItems) {
-      const productSnapshot = { ...withoutInternalNames(item.product), selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
+      const productSnapshot = { ...withoutInternalFields(item.product), selectedOptions: item.options, ...(item.flashOfferId ? { flashOfferId: item.flashOfferId } : {}) };
       await client.query(
         `INSERT INTO order_items (order_id, product_id, product_snapshot, quantity, unit_price)
          VALUES ($1, $2, $3::jsonb, $4, $5)`,
@@ -2543,7 +2546,7 @@ const customerOrders = async (customerId, orderId = null) => {
             o.shipping_service, o.shipping_cost, o.shipping_days, o.free_shipping, o.protection_cost, o.protection_months,
             COALESCE(json_agg(json_build_object(
               'productId', i.product_id,
-              'product', i.product_snapshot,
+              'product', i.product_snapshot - 'cost',
               'quantity', i.quantity,
               'unitPrice', i.unit_price
             )) FILTER (WHERE i.id IS NOT NULL), '[]'::json) AS items
