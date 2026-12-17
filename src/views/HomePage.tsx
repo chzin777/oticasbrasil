@@ -263,10 +263,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* 3. BENEFÍCIOS / DIFERENCIAIS */}
-      <section style={{ order: sectionOrder('benefits') }} hidden={sectionHidden('benefits')} className="w-full bg-[#061748] py-24 sm:py-32 relative before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-[clamp(60px,10vh,120px)] before:bg-gradient-to-b before:from-white before:to-transparent before:pointer-events-none">
+      <section style={{ order: sectionOrder('benefits') }} hidden={sectionHidden('benefits')} className="w-full bg-[#061748] py-8 sm:py-14 relative overflow-clip">
         <SectionShapes variant="arcs" bg="navy" />
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 relative z-10">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
               Por que escolher a gente?
             </h2>
@@ -275,7 +275,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {[
               {
                 icon: 'verified',
@@ -300,12 +300,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             ].map((item) => (
               <div
                 key={item.title}
-                className="bg-white/10 rounded-2xl p-6 sm:p-8 border border-white/20 hover:bg-white hover:border-white/40 hover:-translate-y-2 hover:scale-[1.03] transition-all duration-300 flex flex-col items-center text-center group cursor-default"
+                className="bg-white/10 rounded-2xl p-3.5 sm:p-5 border border-white/20 hover:bg-white hover:border-white/40 hover:-translate-y-1 transition-all duration-300 flex flex-col items-center text-center group cursor-default"
               >
-                <div className="w-14 h-14 rounded-full bg-[#C4D600] text-[#061748] flex items-center justify-center mb-5 group-hover:bg-[#061748] group-hover:text-[#C4D600] transition-colors duration-300">
-                  <span className="material-symbols-outlined text-[28px]">{item.icon}</span>
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#C4D600] text-[#061748] flex items-center justify-center mb-2.5 sm:mb-3 group-hover:bg-[#061748] group-hover:text-[#C4D600] transition-colors duration-300">
+                  <span className="material-symbols-outlined text-[22px] sm:text-[26px]">{item.icon}</span>
                 </div>
-                <h3 className="text-sm font-bold text-white mb-2 uppercase tracking-wide group-hover:text-[#061748] transition-colors duration-300">
+                <h3 className="text-xs sm:text-sm font-bold text-white mb-1 sm:mb-2 uppercase tracking-wide group-hover:text-[#061748] transition-colors duration-300">
                   {item.title}
                 </h3>
                 <p className="text-xs text-white/80 leading-relaxed group-hover:text-[#45464f] transition-colors duration-300">
@@ -315,9 +315,6 @@ export const HomePage: React.FC<HomePageProps> = ({
             ))}
           </div>
         </div>
-
-        {/* Fade azul para branco na parte inferior da seção */}
-        <div className="absolute bottom-0 left-0 right-0 h-[clamp(80px,12vh,150px)] bg-gradient-to-b from-transparent via-[#061748]/50 to-white pointer-events-none z-20" />
       </section>
 
       {/* 6. MAIS PRODUTOS — Nova seção após newsletter */}

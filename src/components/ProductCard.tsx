@@ -57,10 +57,10 @@ export const ProductCard: React.FC<{
   const plan = cardPlan(product.price);
   const parts = { product, original, pixPrice, pixDiscountPercent, discountPct, plan, onSelectProduct, onGoToCheckoutWithProduct };
   if (showListActions) {
-    // Listagens: no celular a linha horizontal (estilo Mercado Livre); do tablet para cima, o card normal
+    // Listagens: no celular o card compacto (dois por linha); do tablet para cima, o card normal
     return isWide
       ? <GridCard {...parts} showListActions={showListActions} className={`offscreen-card flex ${className}`} />
-      : <MobileListRow {...parts} />;
+      : <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={onSelectProduct} inList />;
   }
   return <GridCard {...parts} showListActions={showListActions} className={`flex ${className}`} />;
 };
@@ -147,63 +147,6 @@ const CardPrices: React.FC<Pick<CardParts, 'product' | 'original' | 'pixPrice' |
   </div>
 );
 
-/* Linha horizontal do celular: foto à esquerda, informações à direita */
-const MobileListRow: React.FC<CardParts> = (parts) => {
-  const { product, onSelectProduct } = parts;
-  const colors = product.variantSwatches?.length ?? 0;
-  const cardRef = useProductImpression<HTMLDivElement>(product.id);
-  return (
-    <div ref={cardRef} data-product-card={product.id} className="offscreen-card group flex gap-3 border-b border-[#eceef0] bg-white px-3 py-4 sm:hidden" onClick={() => onSelectProduct(product)}>
-      <div className="relative w-[52%] shrink-0 self-start">
-        <div className="relative aspect-square overflow-hidden rounded-lg bg-white">
-          <ProductCardImage product={product} className="" ratio={1} />
-        </div>
-        <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
-        {colors > 1 && (
-          <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-[#45464f] shadow-sm">
-            <span className="h-3 w-3 rounded-full" style={{ background: 'conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935)' }} />
-            {colors}
-          </span>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex flex-wrap gap-1.5 empty:hidden">
-          <BestSellerBadge product={product} />
-          <PixBadge percent={parts.pixDiscountPercent} />
-          <LowStockBadge product={product} />
-        </div>
-        {product.badge && (
-          <span className="self-start rounded bg-[#4156b8] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{product.badge}</span>
-        )}
-        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#061748]">{product.name}</h3>
-        <CardStars value={product.rating || 0} count={product.reviewCount || 0} />
-        <CardPrices {...parts} />
-        <CardPromoLines product={product} />
-        <div className="mt-1.5 flex gap-2">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-            className={`flex-1 rounded-lg py-2 text-xs font-bold active:scale-95 transition-all cursor-pointer ${isSoldOut(product) ? 'border border-[#061748] text-[#061748]' : 'bg-[#061748] text-white'}`}
-          >
-            {isSoldOut(product) ? 'Avise-me quando chegar' : 'Comprar Agora'}
-          </button>
-          {!isSoldOut(product) && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); addToBag(product); }}
-            aria-label={`Adicionar ${product.name} à sacola`}
-            title="Adicionar à sacola"
-            className="flex items-center justify-center rounded-lg border border-[#061748] px-3 text-[#061748] active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
-          </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 /* Card vertical (home e listagens a partir do tablet) */
 const GridCard: React.FC<CardParts & { showListActions: boolean; className: string }> = (props) => {
   const { product, onSelectProduct, showListActions, className } = props;
@@ -267,14 +210,18 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
   );
 };
 
-/* Card compacto (2 por linha no celular, home): mesmo visual do card do computador em tamanho menor —
+/* Card compacto do celular (fileiras da home e listagens, dois por linha): mesmo visual do card do computador em tamanho menor —
    contorno, selos, estrelas, preço antigo com %, preço, preço no Pix, parcelas e os botões de compra */
 export const CompactProductCard: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
   onSelectProduct: (product: EyewearProduct) => void;
-}> = ({ product, pixDiscountPercent, onSelectProduct }) => {
+  /** Listagens: mostra também quantas cores há, a etiqueta do painel, frete grátis e oferta com prazo */
+  inList?: boolean;
+}> = ({ product, pixDiscountPercent, onSelectProduct, inList = false }) => {
   const cardPlan = useCardInstallmentPlan();
+  const colors = product.variantSwatches?.length ?? 0;
+  const soldOut = isSoldOut(product);
   const original = product.originalPrice && product.originalPrice > product.price ? product.originalPrice : product.price;
   const discountPct = original > product.price ? Math.round(((original - product.price) / original) * 100) : 0;
   const pixPrice = product.price * (1 - pixDiscountPercent / 100);
@@ -284,7 +231,7 @@ export const CompactProductCard: React.FC<{
     <div
       ref={cardRef}
       data-product-card={product.id}
-      className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer"
+      className={`${inList ? 'offscreen-card ' : ''}flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer`}
       onClick={() => onSelectProduct(product)}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
@@ -292,6 +239,12 @@ export const CompactProductCard: React.FC<{
         <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
         {discountPct > 0 && (
           <span className="absolute left-1.5 top-1.5 rounded-md bg-[#C4D600] px-1.5 py-0.5 text-[10px] font-black text-[#061748]">-{discountPct}%</span>
+        )}
+        {inList && colors > 1 && (
+          <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-[#45464f] shadow-sm" aria-label={`${colors} cores disponíveis`}>
+            <span className="h-3 w-3 rounded-full" style={{ background: 'conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935)' }} />
+            {colors}
+          </span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-2.5">
@@ -301,6 +254,9 @@ export const CompactProductCard: React.FC<{
             <span className="self-start rounded bg-[#00a650] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">+{pixDiscountPercent}% OFF PIX</span>
           )}
           <LowStockBadge product={product} small />
+          {inList && product.badge && (
+            <span className="self-start rounded bg-[#061748] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">{product.badge}</span>
+          )}
         </div>
         <h3 className="line-clamp-2 min-h-[2.1rem] break-words text-[13px] font-bold leading-tight text-[#061748]">{product.name}</h3>
         {(product.reviewCount || 0) > 0 && (
@@ -327,15 +283,17 @@ export const CompactProductCard: React.FC<{
             </span>
           )}
           {plan && <span className="text-[10.5px] leading-tight text-[#45464f]">ou <strong className="text-[#061748]">{plan.count}x de R$ {plan.value}</strong></span>}
+          {inList && <CardPromoLines product={product} className="pt-0.5" />}
         </div>
         <div className="mt-auto flex gap-1.5 pt-1.5">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSelectProduct(product); }}
-            className="flex-1 rounded-lg bg-[#061748] py-2 text-[12px] font-bold text-white active:scale-95 transition-all cursor-pointer"
+            className={`flex-1 rounded-lg py-2 text-[12px] font-bold active:scale-95 transition-all cursor-pointer ${soldOut ? 'border border-[#061748] text-[#061748]' : 'bg-[#061748] text-white'}`}
           >
-            Comprar
+            {soldOut ? 'Avise-me' : 'Comprar'}
           </button>
+          {!soldOut && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); addToBag(product); }}
@@ -344,6 +302,7 @@ export const CompactProductCard: React.FC<{
           >
             <span className="material-symbols-outlined text-[17px]">shopping_bag</span>
           </button>
+          )}
         </div>
       </div>
     </div>

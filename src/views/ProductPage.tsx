@@ -13,6 +13,7 @@ import { ShareButton } from '../components/ShareButton';
 import { ReferralProductNote } from '../components/ReferralProductNote';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, colorOptionsOf, isSoldOut, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
+import { frameMaterialOf, lensSizeOf, productStoryOf } from '../lib/productStory';
 import { getNativeSectionLayout } from '../lib/pageLayout';
 import { PageBuilderBlocks } from '../components/PageBuilderBlocks';
 import { photo, photoSet } from '../lib/photo';
@@ -517,8 +518,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             {/* Description Block - Below Info Cards */}
             <section style={{ order: sectionOrder('description') }} hidden={sectionHidden('description')} className="flex flex-col gap-3 mt-6 bg-white p-6 rounded-2xl border border-[#eceef0]">
               <h2 className="text-xl font-bold text-[#061748]">Sobre o Produto</h2>
-              <p className="text-[#45464f] leading-relaxed text-sm">
-                {product.fullStory || product.description}
+              <p className="whitespace-pre-line text-[#45464f] leading-relaxed text-sm">
+                {productStoryOf(product)}
               </p>
             </section>
 
@@ -533,9 +534,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 {[
                   { label: 'Modelo', value: product.name, icon: 'eyeglasses' },
                   { label: 'Marca', value: product.brand, icon: 'branding_watermark' },
-                  { label: 'Material', value: product.material.split(' ')[0], icon: 'category' },
+                  { label: 'Material', value: frameMaterialOf(product).split(' ')[0], icon: 'category' },
                   { label: 'Formato', value: product.shape, icon: 'pentagon' },
-                  { label: 'Lente', value: product.specs.lensWidth, icon: 'width_wide' },
+                  { label: 'Lente', value: lensSizeOf(product), icon: 'width_wide' },
                   { label: 'Ponte', value: product.specs.bridgeWidth, icon: 'height' },
                   { label: 'Haste', value: product.specs.templeLength, icon: 'straighten' },
                   { label: 'Peso', value: product.specs.weight, icon: 'scale' },

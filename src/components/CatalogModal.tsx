@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { photo } from '../lib/photo';
+import { productStoryOf } from '../lib/productStory';
 import { EyewearProduct, OrderItem } from '../types';
 
 interface CatalogModalProps {
@@ -125,7 +126,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                     </span>
                     <h3 className="text-sm font-bold text-[#061748] mt-0.5">{prod.name}</h3>
                     <p className="text-xs text-[#45464f] line-clamp-2 mt-1 leading-relaxed">
-                      {prod.description}
+                      {productStoryOf(prod)}
                     </p>
                     <div className="mt-3 pt-2 border-t border-[#c6c5d0]/30 flex items-center justify-between">
                       <span className="text-sm font-extrabold text-[#061748]">

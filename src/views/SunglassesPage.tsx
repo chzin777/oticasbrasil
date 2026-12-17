@@ -358,7 +358,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
           {/* Product Grid */}
           <main className="flex-1 min-w-0">
             {catalogLoading ? (
-              <ProductGridSkeleton className="-mx-4 grid grid-cols-1 border-t border-[#eceef0] sm:mx-0 sm:border-0 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-0 sm:gap-4 xl:gap-5" />
+              <ProductGridSkeleton className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5" />
             ) : filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">search_off</span>
@@ -369,7 +369,7 @@ export const SunglassesPage: React.FC<SunglassesPageProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="-mx-4 grid grid-cols-1 border-t border-[#eceef0] sm:mx-0 sm:border-0 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-0 sm:gap-4 xl:gap-5">
+              <div className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5">
                 {filteredProducts.map((prod) => (
                   <ProductCard
                     key={prod.id}

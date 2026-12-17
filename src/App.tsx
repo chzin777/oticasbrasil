@@ -60,7 +60,7 @@ import { getDiscountPolicies, getCustomerStatus, invalidateCustomerStatus, useCa
 import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
-import { ChristmasCardLights, ChristmasOrnaments, PENDING_COUPON_KEY } from './components/ChristmasTheme';
+import { PENDING_COUPON_KEY } from './components/ChristmasTheme';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
 import { CompareBar } from './components/CompareContext';
@@ -1085,9 +1085,6 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.christmasEnabled ? 'christmas-site' : ''}`}>
-      <ChristmasCardLights enabled={settings.seasonal.christmasEnabled} />
-      {/* Bolas de Natal ficam fora das telas de formulário, onde cobriam os campos */}
-      <ChristmasOrnaments enabled={settings.seasonal.christmasEnabled && !location.pathname.startsWith('/pedido/') && !['/minha-conta', '/minhas-compras', '/checkout', '/login'].includes(location.pathname)} />
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
@@ -1436,11 +1433,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       {location.pathname !== '/login' && !isSpecialistChatOpen && !isSuccessModalOpen && !isCartDrawerOpen && !isStoresOpen && !isCatalogOpen && !isLensGuideOpen && !isCepOpen && !isSupportOpen && (
         <button
           onClick={() => setIsSpecialistChatOpen(true)}
-          className={`fixed ${currentPage === 'product' || currentPage === 'checkout' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-6 z-50 flex items-center gap-1.5 bg-[#061748] hover:bg-[#0a2366] text-white px-3 sm:px-4 py-2 rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}
+          className={`fixed ${currentPage === 'product' || currentPage === 'checkout' ? 'bottom-24 lg:bottom-6' : 'bottom-3 sm:bottom-6'} right-3 sm:right-2 z-50 flex h-11 w-11 items-center justify-center bg-[#061748] hover:bg-[#0a2366] text-white rounded-full shadow-lg transition-all duration-300 hover:scale-105 cursor-pointer group`}
           aria-label="Falar com um especialista"
+          title="Falar com um especialista"
         >
-          <span className="material-symbols-outlined text-[18px] text-[#dbee2c] group-hover:animate-pulse">support_agent</span>
-          <span className="hidden sm:inline text-xs font-bold tracking-wide">Falar com Especialista</span>
+          <span className="material-symbols-outlined text-[22px] text-[#dbee2c] group-hover:animate-pulse">support_agent</span>
         </button>
       )}
     </div>

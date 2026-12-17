@@ -119,18 +119,15 @@
   backdrop-filter: none !important;
 }
 
-.site-lite .christmas-ornament,
 .site-lite .christmas-nav-bulb,
-.site-lite .christmas-snow-layer,
-.site-lite.site-lite main [data-christmas-lights]::before,
-.site-lite.site-lite main [data-christmas-lights]::after {
+.site-lite .christmas-snow-layer {
   animation: none !important;
 }
 
 /* Cards das listagens (a página pode ter a loja inteira) */
 .offscreen-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto 250px;
+  contain-intrinsic-size: auto 370px;
 }
 
 @media (min-width: 640px) {
