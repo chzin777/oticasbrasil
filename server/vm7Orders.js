@@ -138,11 +138,11 @@ const orderNumberIn = (value) => {
   return null;
 };
 
-const postOrder = async (payload) => {
+const callApi = async (route, payload, unconfirmed) => {
   let response;
   let text;
   try {
-    response = await fetch(`${ordersUrl}/api/pedidoSaida/gravaPedidoSaida`, {
+    response = await fetch(`${ordersUrl}/api/pedidoSaida/${route}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -153,26 +153,53 @@ const postOrder = async (payload) => {
   } catch (error) {
     const code = error?.cause?.code;
     if (NOT_SENT_CODES.has(code)) throw new Vm7Error(`O VM7 está fora do ar (${code}).`, 'retry');
-    throw new Vm7Error('O VM7 não confirmou se gravou o pedido.', 'check');
+    throw new Vm7Error(unconfirmed, 'check');
   }
   let body = null;
   try { body = JSON.parse(text); } catch { /* resposta em texto puro */ }
-  const reason = body?.message || body?.mensagem || body?.erro || body?.error;
+  const reason = body?.erro || body?.error || body?.message || body?.mensagem || body?.msg;
   const detail = String(typeof reason === 'string' ? reason : text).slice(0, 400);
   if (response.status >= 400 && response.status < 500) throw new Vm7Error(`O VM7 recusou o pedido: ${detail || `HTTP ${response.status}`}`);
   if (!response.ok) throw new Vm7Error(`O VM7 respondeu com erro: ${detail || `HTTP ${response.status}`}`, 'check');
   if (body && typeof body === 'object' && (body.erro || body.error || body.success === false || body.sucesso === false)) {
     throw new Vm7Error(`O VM7 respondeu com erro: ${detail}`, 'check');
   }
-  return { number: orderNumberIn(body), response: text.slice(0, 2000) };
+  return { body, text };
 };
+
+const warningsIn = (body) => (Array.isArray(body?.dados?.avisos) ? body.dados.avisos.map(String).filter(Boolean) : []);
+
+const postOrder = async (payload) => {
+  const { body, text } = await callApi('gravaPedidoSaida', payload, 'O VM7 não confirmou se gravou o pedido.');
+  // pedido_saida_id: código exigido para cancelar o pedido lá
+  const id = body?.dados?.pedido_saida_id;
+  return { id: id ? String(id) : null, number: orderNumberIn(body), warnings: warningsIn(body), response: text.slice(0, 2000) };
+};
+
+const postCancel = async (vm7OrderId) => {
+  const { body } = await callApi(
+    'cancelaPedidoSaida',
+    { p_pedido_saida_id: vm7OrderId, usuario: ORDERS_USER },
+    'O VM7 não confirmou o cancelamento.',
+  );
+  return { warnings: warningsIn(body) };
+};
+
+/* O cancelamento pela API inativa o pedido; o feito à mão muda a situação dele */
+const canceledInVm7 = (row) => row.PEDIDO_STATUS === 'Cancelado' || /^inativ/i.test(String(row.STATUS || '').trim());
+// Venda já faturada ou entregue não é cancelada sozinha: envolve nota fiscal e fica para a equipe
+const BILLED = /fatur|entreg|conclu|finaliz/i;
 
 /* O que está diferente entre o pedido da loja e o gravado no VM7 ([] = igual) */
 export const vm7Differences = (order, row) => {
   const brl = (value) => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  if (order.status === 'canceled') return row.PEDIDO_STATUS === 'Cancelado' ? [] : ['Pedido cancelado na loja: cancele também no VM7'];
+  if (order.status === 'canceled') {
+    if (canceledInVm7(row)) return [];
+    if (order.vm7_order_id && !order.vm7_cancel_at) return ['Pedido cancelado na loja: cancelamento no VM7 em andamento'];
+    return [`Pedido cancelado na loja: cancele também no VM7${order.vm7_cancel_error ? ` (${order.vm7_cancel_error})` : ''}`];
+  }
   const issues = [];
-  if (row.PEDIDO_STATUS === 'Cancelado') issues.push('O pedido está cancelado no VM7');
+  if (canceledInVm7(row)) issues.push('O pedido está cancelado no VM7');
   else if (String(row.STATUS || '').trim() !== 'Ativo') issues.push(`O pedido ficou sem confirmação no VM7 (${String(row.STATUS || 'sem situação').trim()})`);
   if (cents(row.TOTAL) !== cents(order.total)) issues.push(`Total ${brl(row.TOTAL)} no VM7 e ${brl(order.total)} na loja`);
   if (cents(row.FRETE) !== cents(order.shipping_cost)) issues.push(`Frete ${brl(row.FRETE)} no VM7 e ${brl(order.shipping_cost)} na loja`);
@@ -269,6 +296,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
   const verify = async (orderId) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.total, o.shipping_cost, o.vm7_status, o.vm7_order_number, o.vm7_store, o.vm7_verified, o.vm7_issues, c.cpf,
+              o.vm7_order_id, o.vm7_cancel_at, o.vm7_cancel_error,
               CEIL(EXTRACT(EPOCH FROM (NOW() - o.vm7_claimed_at)) / 60)::int + 5 AS minutes,
               (SELECT SUM(i.quantity)::int FROM order_items i WHERE i.order_id = o.id) AS units
          FROM orders o JOIN customers c ON c.id = o.customer_id
@@ -291,7 +319,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
     );
     const others = new Set(taken.map((row) => row.number));
     const free = found.filter((row) => !others.has(String(row.NUMERO)));
-    const sameTotal = free.filter((row) => cents(row.TOTAL) === cents(order.total) && row.PEDIDO_STATUS !== 'Cancelado');
+    const sameTotal = free.filter((row) => cents(row.TOTAL) === cents(order.total) && !canceledInVm7(row));
     const match = order.vm7_order_number
       ? free.find((row) => String(row.NUMERO) === order.vm7_order_number)
       : sameTotal[0];
@@ -309,13 +337,45 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
               vm7_sent_at = CASE WHEN $6 THEN COALESCE(vm7_sent_at, vm7_claimed_at) ELSE vm7_sent_at END,
               vm7_error = CASE WHEN $6 THEN NULL ELSE vm7_error END
         WHERE id = $1`,
-      [orderId, verified, text, match ? String(match.NUMERO) : null, match?.PEDIDO_STATUS ?? null, Boolean(match)],
+      [orderId, verified, text, match ? String(match.NUMERO) : null, match ? (canceledInVm7(match) ? 'Cancelado' : match.PEDIDO_STATUS) : null, Boolean(match)],
     );
     // Só registra quando o resultado muda, para não repetir a mesma linha a cada conferência
     if (order.vm7_verified !== verified || (order.vm7_issues || null) !== text) {
       await log(verified ? 'info' : 'warn', verified ? 'verified' : 'mismatch',
         verified ? `Conferido no VM7: pedido nº ${match.NUMERO} igual ao da loja` : text, { orderId, details: match ? { vm7: match } : null });
     }
+  };
+
+  /* Pedido cancelado na loja é cancelado também no VM7; sem sucesso, tenta de novo a cada conferência */
+  const cancel = async (orderId) => {
+    // Situação atual lá: pode já ter sido cancelado à mão ou faturado
+    await verify(orderId);
+    // Reserva entre blue e green
+    const { rows } = await pool.query(
+      `UPDATE orders SET vm7_cancel_at = NOW()
+        WHERE id = $1 AND status = 'canceled' AND vm7_order_status IS DISTINCT FROM 'Cancelado'
+          AND (vm7_cancel_at IS NULL OR vm7_cancel_at < NOW() - INTERVAL '10 minutes')
+        RETURNING vm7_order_id, vm7_order_number, vm7_order_status`,
+      [orderId],
+    );
+    const order = rows[0];
+    if (!order) return;
+    let failure = null;
+    if (!order.vm7_order_id) failure = 'sem o código do pedido para cancelar sozinho';
+    else if (BILLED.test(order.vm7_order_status || '')) failure = `a situação lá é ${order.vm7_order_status}`;
+    else {
+      try {
+        const { warnings } = await postCancel(order.vm7_order_id);
+        await pool.query("UPDATE orders SET vm7_order_status = 'Cancelado' WHERE id = $1", [orderId]);
+        await log(warnings.length ? 'warn' : 'info', 'canceled',
+          [`Pedido${order.vm7_order_number ? ` nº ${order.vm7_order_number}` : ''} cancelado no VM7`, ...warnings].join('. '), { orderId });
+      } catch (error) {
+        console.error(`[vm7] Cancelamento do pedido ${orderId}:`, error.message);
+        failure = error instanceof Vm7Error ? error.message : 'falha inesperada ao cancelar';
+      }
+    }
+    await pool.query('UPDATE orders SET vm7_cancel_error = $2 WHERE id = $1', [orderId, failure?.slice(0, 500) ?? null]);
+    await verify(orderId);
   };
 
   const send = async (orderId, actor = null) => {
@@ -332,11 +392,12 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       const result = await postOrder(payload);
       response = result.response;
       await pool.query(
-        `UPDATE orders SET vm7_status = 'sent', vm7_sent_at = NOW(), vm7_order_number = $2, vm7_response = $3, vm7_error = NULL
+        `UPDATE orders SET vm7_status = 'sent', vm7_sent_at = NOW(), vm7_order_number = $2, vm7_response = $3, vm7_order_id = $4, vm7_error = NULL
           WHERE id = $1`,
-        [orderId, result.number, result.response],
+        [orderId, result.number, result.response, result.id],
       );
-      await log('info', 'sent', `Pedido gravado no VM7${result.number ? ` com o nº ${result.number}` : ''}, loja ${storeCode}`, { orderId, actor, details: { enviado: sent, resposta: response } });
+      const saved = `Pedido gravado no VM7${result.number ? ` com o nº ${result.number}` : ''}, loja ${storeCode}`;
+      await log(result.warnings.length ? 'warn' : 'info', 'sent', [saved, ...result.warnings].join('. '), { orderId, actor, details: { enviado: sent, resposta: response } });
     } catch (error) {
       const outcome = error instanceof Vm7Error ? error.outcome : posting ? 'check' : 'retry';
       const message = error instanceof Vm7Error ? error.message : 'Falha inesperada ao enviar o pedido ao VM7.';
@@ -399,15 +460,15 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       for (const order of rows) {
         if (await claim(order.id, ['new', 'retry'])) await send(order.id);
       }
-      // Confere de novo, a cada 15 min, o que ainda não bateu e o cancelado na loja que segue aberto no VM7
+      // Confere de novo, a cada 15 min, o que ainda não bateu; o cancelado na loja é cancelado no VM7 já na primeira passada
       const { rows: unverified } = await pool.query(
-        `SELECT id FROM orders
+        `SELECT id, status FROM orders
           WHERE vm7_status IN ('sent', 'check') AND vm7_claimed_at > NOW() - INTERVAL '30 days'
             AND (vm7_verified IS NOT TRUE OR (status = 'canceled' AND vm7_order_status IS DISTINCT FROM 'Cancelado'))
-            AND (vm7_verified_at IS NULL OR vm7_verified_at < NOW() - INTERVAL '15 minutes')
+            AND (vm7_verified_at IS NULL OR vm7_verified_at < NOW() - INTERVAL '15 minutes' OR (status = 'canceled' AND vm7_cancel_at IS NULL))
           ORDER BY vm7_verified_at NULLS FIRST LIMIT 20`,
       );
-      for (const order of unverified) await verify(order.id);
+      for (const order of unverified) await (order.status === 'canceled' ? cancel(order.id) : verify(order.id));
       await logConnection();
     } catch (error) {
       console.error('[vm7] Falha ao enviar pedidos:', error.message);

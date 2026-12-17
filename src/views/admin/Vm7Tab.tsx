@@ -129,7 +129,7 @@ export const Vm7Tab: React.FC = () => {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-[#142344]">Integração VM7</h1>
-          <p className="mt-1 text-sm text-[#7b8495]">Pedidos pagos na loja são gravados no VM7 e conferidos lá.</p>
+          <p className="mt-1 text-sm text-[#7b8495]">Pedidos pagos na loja são gravados no VM7 e conferidos lá. Os cancelados na loja são cancelados no VM7.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className={ghostBtn}>
           <span className={`material-symbols-outlined text-[17px] ${loading ? 'animate-spin' : ''}`}>refresh</span>

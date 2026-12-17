@@ -614,6 +614,10 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_verified BOOLEAN;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_verified_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_issues TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_status TEXT;
+-- Cancelamento no VM7 do pedido cancelado na loja (vm7_order_id = pedido_saida_id devolvido na gravação)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_cancel_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_cancel_error TEXT;
 -- Registros da integração (envios, conferências, falhas e quedas de conexão)
 CREATE TABLE IF NOT EXISTS vm7_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
