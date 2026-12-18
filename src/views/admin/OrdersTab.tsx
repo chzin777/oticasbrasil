@@ -162,10 +162,10 @@ const Vm7Number: React.FC<{ number: string }> = ({ number }) => {
       onClick={(event) => void copy(event)}
       aria-label={`Copiar número do VM7 ${number}`}
       title="Clique para copiar"
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d5dcf5] bg-[#f3f5fd] px-2.5 py-1 text-lg font-black leading-tight tabular-nums text-[#4156b8] transition hover:border-[#4156b8] hover:bg-[#e6eafa] cursor-pointer"
+      className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#0b1736] transition hover:text-[#4156b8] cursor-pointer"
     >
       {number}
-      <span className="material-symbols-outlined text-[16px]">content_copy</span>
+      <span className="material-symbols-outlined text-[14px] text-[#8a93a8]">content_copy</span>
     </button>
   );
 };
@@ -1164,6 +1164,7 @@ export const OrdersTab: React.FC = () => {
                   <th className="px-3 py-2.5 font-semibold">Pagamento</th>
                   <th className="px-3 py-2.5 font-semibold">Entrega</th>
                   <th className="px-3 py-2.5 font-semibold">Situação</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 font-semibold">Nº VM7</th>
                   <th className="px-3 py-2.5 font-semibold">VM7</th>
                   <th className="px-5 py-2.5 text-right font-semibold">Total</th>
                 </tr>
@@ -1207,7 +1208,9 @@ export const OrdersTab: React.FC = () => {
                       </td>
                       <td className="px-3 py-3.5"><StatusPill status={order.status} /></td>
                       <td className="px-3 py-3.5">
-                        {order.vm7_order_number && <div className="mb-1"><Vm7Number number={order.vm7_order_number} /></div>}
+                        {order.vm7_order_number ? <Vm7Number number={order.vm7_order_number} /> : <span className="text-[#8a93a8]">—</span>}
+                      </td>
+                      <td className="px-3 py-3.5">
                         <Vm7Badge order={order} />
                         {order.vm7_order_number && order.vm7_store && <span className="block text-[11px] text-[#8a93a8]">loja {order.vm7_store}</span>}
                       </td>
