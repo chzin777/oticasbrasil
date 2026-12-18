@@ -144,6 +144,32 @@ const Vm7Badge: React.FC<{ order: OrderRecord }> = ({ order }) => {
   );
 };
 
+/* Número do pedido no VM7: clicar copia, sem abrir o pedido */
+const Vm7Number: React.FC<{ number: string }> = ({ number }) => {
+  const toast = useToast();
+  const copy = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(number);
+      toast.success('Número do VM7 copiado', number);
+    } catch {
+      toast.error('Não foi possível copiar', `Número do VM7: ${number}`);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={(event) => void copy(event)}
+      aria-label={`Copiar número do VM7 ${number}`}
+      title="Clique para copiar"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d5dcf5] bg-[#f3f5fd] px-2.5 py-1 text-lg font-black leading-tight tabular-nums text-[#4156b8] transition hover:border-[#4156b8] hover:bg-[#e6eafa] cursor-pointer"
+    >
+      {number}
+      <span className="material-symbols-outlined text-[16px]">content_copy</span>
+    </button>
+  );
+};
+
 /* Próximo passo sugerido para a equipe ("packing" abre a Conferência com o pedido) */
 const nextStep = (order: OrderRecord): { status: string; label: string; icon: string; hint?: string } | null => {
   switch (order.status) {
@@ -792,8 +818,8 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
             <Section title="VM7" icon="inventory_2">
               {order.vm7_status === 'sent' ? (
                 <p className="text-[13px] text-[#4a5671]">
+                  {order.vm7_order_number && <span className="mb-1.5 block"><Vm7Number number={order.vm7_order_number} /></span>}
                   Pedido gravado{order.vm7_store ? ` na loja ${order.vm7_store}` : ''}
-                  {order.vm7_order_number && <> · nº <span className="select-all font-bold text-[#0b1736]">{order.vm7_order_number}</span></>}
                   {order.vm7_order_status && <> · {order.vm7_order_status}</>}
                   <span className="mt-1.5 block"><Vm7Badge order={order} /></span>
                   {order.vm7_issues && <span className="mt-1 block break-words text-amber-800">{order.vm7_issues}</span>}
@@ -1181,8 +1207,9 @@ export const OrdersTab: React.FC = () => {
                       </td>
                       <td className="px-3 py-3.5"><StatusPill status={order.status} /></td>
                       <td className="px-3 py-3.5">
+                        {order.vm7_order_number && <div className="mb-1"><Vm7Number number={order.vm7_order_number} /></div>}
                         <Vm7Badge order={order} />
-                        {order.vm7_order_number && <span className="block text-[11px] text-[#8a93a8]">nº {order.vm7_order_number}{order.vm7_store ? ` · loja ${order.vm7_store}` : ''}</span>}
+                        {order.vm7_order_number && order.vm7_store && <span className="block text-[11px] text-[#8a93a8]">loja {order.vm7_store}</span>}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <span className="font-bold tabular-nums text-[#0b1736]">{currency(order.total)}</span>
@@ -1213,6 +1240,12 @@ export const OrdersTab: React.FC = () => {
                       </div>
                       <span className="material-symbols-outlined text-[20px] text-[#c3c9d6]">chevron_right</span>
                     </button>
+                    {order.vm7_order_number && (
+                      <div className="flex items-center gap-2 px-4 pb-3.5">
+                        <span className="text-[11px] font-semibold text-[#8a93a8]">Nº VM7</span>
+                        <Vm7Number number={order.vm7_order_number} />
+                      </div>
+                    )}
                   </li>
                 );
               })}
