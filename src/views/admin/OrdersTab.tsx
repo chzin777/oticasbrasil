@@ -162,10 +162,10 @@ const Vm7Number: React.FC<{ number: string }> = ({ number }) => {
       onClick={(event) => void copy(event)}
       aria-label={`Copiar número do VM7 ${number}`}
       title="Clique para copiar"
-      className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#0b1736] transition hover:text-[#4156b8] cursor-pointer"
+      className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#4156b8] transition hover:text-[#1f2f78] cursor-pointer"
     >
       {number}
-      <span className="material-symbols-outlined text-[14px] text-[#8a93a8]">content_copy</span>
+      <span className="material-symbols-outlined text-[14px]">content_copy</span>
     </button>
   );
 };
