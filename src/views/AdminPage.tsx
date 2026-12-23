@@ -132,7 +132,8 @@ const TABS: TabDef[] = [
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
   { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
   { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
-  { id: 'team-activity', label: 'Acompanhamento da equipe', desc: 'Produtos ativados, inativados e editados por pessoa', icon: 'groups', permission: 'audit', ownHeader: true, el: <TeamActivityTab /> },
+  // Aberta a todos: sem a permissão "Atividades" o servidor só entrega os números da própria pessoa
+  { id: 'team-activity', label: 'Acompanhamento', desc: 'Produtos ativados, inativados e editados', icon: 'groups', ownHeader: true, el: <TeamActivityTab /> },
   { id: 'settings', label: 'Configurações', desc: 'Loja, pagamentos, equipe e conta', icon: 'settings', el: null },
 ];
 

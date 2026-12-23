@@ -126,10 +126,13 @@ export const buildTeamReport = (rows, range, team = [], now = Date.now()) => {
 };
 
 export const registerTeamReport = (app, { pool, jsonError, requireAdmin }) => {
-  app.get('/api/admin/reports/team', requireAdmin('audit'), async (req, res, next) => {
+  /* Com a permissão "Atividades" (administradores) vê a equipe toda; sem ela, só o próprio acompanhamento */
+  app.get('/api/admin/reports/team', requireAdmin(), async (req, res, next) => {
     try {
       const range = parseRange(req.query);
       if (!range) return jsonError(res, 400, 'Escolha um período válido de até um ano.');
+      const own = !req.admin.permissions.includes('audit');
+      const onlyMe = own ? req.admin.id : null;
       const [{ rows }, { rows: since }, { rows: team }] = await Promise.all([
         pool.query(
           `SELECT id::text AS id, actor_id::text AS actor_id, actor_name, action, created_at,
@@ -138,21 +141,22 @@ export const registerTeamReport = (app, { pool, jsonError, requireAdmin }) => {
                   CASE WHEN action = 'catalog.products_edited' THEN details->'created' END AS created
              FROM audit_log
             WHERE created_at >= $1 AND created_at < $2 AND actor_id IS NOT NULL AND action <> 'auth.login'
+              AND ($3::uuid IS NULL OR actor_id = $3::uuid)
             ORDER BY id`,
-          [new Date(range.start - (range.end - range.start)), new Date(range.end)],
+          [new Date(range.start - (range.end - range.start)), new Date(range.end), onlyMe],
         ),
         pool.query(
           `SELECT MIN(created_at) FILTER (WHERE action = 'catalog.active_changed') AS toggles,
                   MIN(created_at) FILTER (WHERE action = 'catalog.products_edited') AS edits
              FROM audit_log WHERE action IN ('catalog.active_changed', 'catalog.products_edited')`,
         ),
-        pool.query(
+        own ? { rows: [{ actor_id: req.admin.id, actor_name: req.admin.name }] } : pool.query(
           `SELECT DISTINCT ON (actor_id) actor_id::text AS actor_id, actor_name FROM audit_log
             WHERE actor_id IS NOT NULL AND created_at > NOW() - INTERVAL '90 days' ORDER BY actor_id, id DESC`,
         ),
       ]);
       res.set('Cache-Control', 'no-store');
-      res.json({ ...buildTeamReport(rows, range, team), since: since[0], updatedAt: new Date().toISOString() });
+      res.json({ ...buildTeamReport(rows, range, team), own, since: since[0], updatedAt: new Date().toISOString() });
     } catch (error) {
       next(error);
     }

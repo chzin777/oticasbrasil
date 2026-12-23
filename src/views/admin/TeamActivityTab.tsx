@@ -17,6 +17,8 @@ interface Person {
 }
 interface TeamReport {
   from: string; to: string; hourly: boolean; labels: string[]; people: Person[];
+  /** Sem a permissão "Atividades": só vem a própria pessoa */
+  own: boolean;
   since: { toggles: string | null; edits: string | null }; updatedAt: string;
 }
 
@@ -244,7 +246,8 @@ export const TeamActivityTab: React.FC = () => {
 
   const everyone = data?.people ?? [];
   // Quem foi escolhido aparece mesmo sem atividade; na equipe toda, só quem fez algo
-  const people = everyone.filter((person) => (selected.length ? selected.includes(person.id) : person.saves > 0));
+  const own = data?.own === true;
+  const people = everyone.filter((person) => own || (selected.length ? selected.includes(person.id) : person.saves > 0));
   const labels = (data?.labels ?? []).map((label) => (data?.hourly ? label : shortDay(label)));
   const total = (key: keyof TeamTotals, from: 'totals' | 'previous' = 'totals') => sum(people.map((person) => person[from][key]));
   const team: Point[] = labels.map((_, index) => ({
@@ -265,9 +268,9 @@ export const TeamActivityTab: React.FC = () => {
     <div className="flex w-full flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-black tracking-tight text-[#142344]">Acompanhamento da equipe</h1>
+          <h1 className="text-2xl font-black tracking-tight text-[#142344]">{!data ? 'Acompanhamento' : own ? 'Meu acompanhamento' : 'Acompanhamento da equipe'}</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#68748a]">
-            Quem ativou, inativou e editou produtos.{since && ` Registros desde ${new Date(since).toLocaleDateString('pt-BR')}.`}
+            {own ? 'Os produtos que você ativou, inativou e editou.' : 'Quem ativou, inativou e editou produtos.'}{since && ` Registros desde ${new Date(since).toLocaleDateString('pt-BR')}.`}
           </p>
         </div>
         <div className="flex max-w-full flex-col gap-2 sm:items-end">
@@ -301,7 +304,7 @@ export const TeamActivityTab: React.FC = () => {
         </div>
       )}
 
-      {data && (everyone.length > 0 || selected.length > 0) && (
+      {data && !own && (everyone.length > 0 || selected.length > 0) && (
         <div role="group" aria-label="Pessoas" className="flex flex-wrap items-center gap-2">
           {[{ id: '', name: 'Equipe toda' }, ...everyone].map((person) => {
             const on = person.id ? selected.includes(person.id) : selected.length === 0;
@@ -374,7 +377,7 @@ export const TeamActivityTab: React.FC = () => {
             <HoursPanel people={people} />
           </Panel>
 
-          <Panel title="Últimas mudanças em produtos" subtitle="O que cada pessoa mudou, do mais recente ao mais antigo." icon="history">
+          <Panel title="Últimas mudanças em produtos" subtitle={own ? 'O que você mudou, do mais recente ao mais antigo.' : 'O que cada pessoa mudou, do mais recente ao mais antigo.'} icon="history">
             {feed.length === 0 ? <Empty text="Nenhuma mudança em produtos neste período." /> : (
               <>
                 <ul className="divide-y divide-[#f0f2f6]">
