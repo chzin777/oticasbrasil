@@ -4,10 +4,22 @@ import type { EyewearProduct } from '../types';
 /* Promoções do Marketing na loja: frete grátis, ofertas relâmpago e kits.
    As contas espelham server/promotions.js (o servidor confere tudo de novo no pedido). */
 
+/* Tag já resolvida: produtos vinculados e regras por atributo */
+export interface PromoTag {
+  id: string;
+  name: string;
+  productIds: string[];
+  rules: { attribute: 'brand' | 'category' | 'subcategory' | 'material' | 'shape'; value: string }[];
+}
+
 export interface PromoScope {
   productIds: string[];
   brands: string[];
   categories: string[];
+  /** Só nas ofertas relâmpago */
+  tagIds?: string[];
+  /** Preenchido pelo servidor na leitura (não é gravado) */
+  tags?: PromoTag[];
 }
 
 export interface FreeShippingConfig {
@@ -61,16 +73,22 @@ export const DEFAULT_PROMOTIONS: Promotions = {
 
 /* ---------- Regras (espelho do servidor) ---------- */
 
-const scopeIsEmpty = (scope: PromoScope) => !scope.productIds.length && !scope.brands.length && !scope.categories.length;
+const scopeIsEmpty = (scope: PromoScope) => !scope.productIds.length && !scope.brands.length && !scope.categories.length && !scope.tagIds?.length;
 const lower = (value: unknown) => String(value || '').trim().toLowerCase();
 const round = (value: number) => Math.round(value * 100) / 100;
 
-export const matchesScope = (product: Pick<EyewearProduct, 'id' | 'brand' | 'category'> | undefined, scope: PromoScope, emptyMatches: boolean) => {
+type ScopeProduct = Pick<EyewearProduct, 'id' | 'brand' | 'category'> & Partial<Pick<EyewearProduct, 'subcategory' | 'material' | 'shape'>>;
+
+const matchesTag = (product: ScopeProduct, tag: PromoTag) => tag.productIds.includes(product.id)
+  || tag.rules.some((rule) => !!lower(rule.value) && lower(product[rule.attribute]) === lower(rule.value));
+
+export const matchesScope = (product: ScopeProduct | undefined, scope: PromoScope, emptyMatches: boolean) => {
   if (!product) return false;
   if (scopeIsEmpty(scope)) return emptyMatches;
   return scope.productIds.includes(product.id)
     || scope.brands.some((brand) => lower(brand) === lower(product.brand))
-    || scope.categories.includes(product.category);
+    || scope.categories.includes(product.category)
+    || !!scope.tags?.some((tag) => matchesTag(product, tag));
 };
 
 export interface ProductFlashOffer {

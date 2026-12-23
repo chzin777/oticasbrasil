@@ -22,6 +22,7 @@ import {
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { internalNameOf, matchesProduct, referenceOf } from '../../lib/productNames';
 import { BulkEditModal } from './BulkEditModal';
+import { ProductTagsField } from './ProductTagsField';
 import { autoVariantKey, groupByVariant, isColorCode, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
@@ -474,6 +475,10 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
             </Field>
             </FormSection>
 
+            <FormSection icon="label" title="Tags do produto" hint="Marque as que valem para este produto ou crie uma nova">
+              <ProductTagsField selectedIds={selectedTagIds} onChange={setSelectedTagIds} />
+            </FormSection>
+
             <FormSection icon="sell" title="Preço">
             <Field label="Preço (R$)" hint="Preço cheio, antes do desconto" required className="col-span-1 md:col-span-4">
               <input
@@ -753,39 +758,6 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
           </Field>
           </FormSection>
 
-          <FormSection icon="label" title="Tags do produto">
-          <div className="col-span-2 md:col-span-12">
-            {getProductTags().length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[#d9deea] px-3 py-3 text-xs text-[#8992a4]">
-                Nenhuma tag cadastrada. Crie tags na seção Tags do painel.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {getProductTags().map((tag) => {
-                  const selected = selectedTagIds.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setSelectedTagIds((current) => (
-                        selected ? current.filter((id) => id !== tag.id) : [...current, tag.id]
-                      ))}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition hover:cursor-pointer ${
-                        selected ? 'border-transparent ring-2 ring-[#4156b8]/20' : 'border-[#e1e5ec] bg-white'
-                      }`}
-                      style={selected ? { backgroundColor: `${tag.color}1A`, color: tag.color } : undefined}
-                    >
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} />
-                      {tag.name}
-                      {selected && <span className="material-symbols-outlined text-[14px]">check</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          </FormSection>
         </div>
 
         <div className={stepCls('specs')}>

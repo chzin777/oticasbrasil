@@ -1,7 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../components/ToastContext';
 import { adminRequest, errorMessage } from '../../lib/adminApi';
-import { useCatalogProducts } from '../../lib/siteStore';
+import { useCatalogProducts, usePromotionsData } from '../../lib/siteStore';
 import { DEFAULT_PROMOTIONS, emptyScope, FlashOffer, matchesScope, ProductKit, PromoScope, Promotions } from '../../lib/promotions';
 import { Countdown } from '../../components/ProductPromotions';
 import type { EyewearProduct } from '../../types';
@@ -148,13 +148,27 @@ export const ScopeEditor: React.FC<{
   onChange: (scope: PromoScope) => void;
   products: EyewearProduct[];
   emptyHint: string;
-}> = ({ scope, onChange, products, emptyHint }) => {
+  /** Mostra a escolha por tags (só onde o servidor aceita: ofertas relâmpago) */
+  withTags?: boolean;
+}> = ({ scope, onChange, products, emptyHint, withTags = false }) => {
+  const { tags } = usePromotionsData();
+  const tagIds = scope.tagIds ?? [];
+  /* Leva junto os produtos e regras da tag, para a contagem de produtos já sair certa antes de salvar */
+  const setTagIds = (ids: string[]) => onChange({
+    ...scope,
+    tagIds: ids,
+    tags: ids.flatMap((id) => {
+      const tag = tags.find((item) => item.id === id);
+      if (tag) return [{ id, name: tag.name, productIds: tag.assignedProductIds ?? [], rules: tag.rules ?? [] }];
+      return scope.tags?.filter((item) => item.id === id) ?? [];
+    }),
+  });
   const byId = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const brands = useMemo(
     () => [...new Set(products.map((product) => product.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     [products],
   );
-  const empty = !scope.productIds.length && !scope.brands.length && !scope.categories.length;
+  const empty = !scope.productIds.length && !scope.brands.length && !scope.categories.length && !tagIds.length;
   return (
     <div className="flex flex-col gap-3">
       <Field label="Categorias">
@@ -189,6 +203,30 @@ export const ScopeEditor: React.FC<{
           </div>
         )}
       </Field>
+      {withTags && (
+        <Field label="Tags" hint={tags.length ? 'Produtos que entrarem na tag depois também recebem o desconto.' : 'Nenhuma tag cadastrada. Crie em Catálogo › Tags.'}>
+          <select
+            value=""
+            disabled={!tags.length}
+            onChange={(event) => event.target.value && setTagIds([...tagIds, event.target.value])}
+            className={inputCls}
+          >
+            <option value="">Adicionar tag...</option>
+            {tags.filter((tag) => !tagIds.includes(tag.id)).map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+          </select>
+          {tagIds.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {tagIds.map((id) => (
+                <Chip
+                  key={id}
+                  label={tags.find((tag) => tag.id === id)?.name ?? scope.tags?.find((tag) => tag.id === id)?.name ?? 'Tag excluída'}
+                  onRemove={() => setTagIds(tagIds.filter((value) => value !== id))}
+                />
+              ))}
+            </div>
+          )}
+        </Field>
+      )}
       <Field label="Produtos">
         <ProductSearch products={products} exclude={scope.productIds} onPick={(product) => onChange({ ...scope, productIds: [...scope.productIds, product.id] })} />
         {scope.productIds.length > 0 && (
@@ -303,6 +341,7 @@ export const describeScope = (scope: PromoScope, byId: Map<string, EyewearProduc
   const parts: string[] = [];
   if (scope.categories.length) parts.push(scope.categories.map((value) => CATEGORIES.find((c) => c.value === value)?.label || value).join(', '));
   if (scope.brands.length) parts.push(scope.brands.length <= 2 ? scope.brands.join(', ') : `${scope.brands.length} marcas`);
+  if (scope.tagIds?.length) parts.push(scope.tagIds.length <= 2 ? scope.tagIds.map((id) => `Tag ${scope.tags?.find((tag) => tag.id === id)?.name ?? 'excluída'}`).join(', ') : `${scope.tagIds.length} tags`);
   if (scope.productIds.length) parts.push(scope.productIds.length === 1 ? (byId.get(scope.productIds[0])?.name || '1 produto') : `${scope.productIds.length} produtos`);
   return parts.join(' · ');
 };
@@ -604,7 +643,7 @@ const OfferWizard: React.FC<{
   const checks = [
     { ok: offer.name.trim().length >= 3, reason: 'Dê um nome para a oferta.' },
     { ok: offer.discountValue > 0 && (offer.discountType === 'fixed' || offer.discountValue < 100), reason: 'Informe um desconto válido.' },
-    { ok: offer.scope.productIds.length + offer.scope.brands.length + offer.scope.categories.length > 0, reason: 'Escolha pelo menos uma categoria, marca ou produto.' },
+    { ok: offer.scope.productIds.length + offer.scope.brands.length + offer.scope.categories.length + (offer.scope.tagIds?.length ?? 0) > 0, reason: 'Escolha pelo menos uma categoria, marca, tag ou produto.' },
     { ok: !!offer.startsAt && !!offer.endsAt && Date.parse(offer.endsAt) > Date.parse(offer.startsAt), reason: 'O fim precisa ser depois do início.' },
     { ok: true, reason: '' },
   ];
@@ -684,7 +723,7 @@ const OfferWizard: React.FC<{
 
       {step === 2 && (
         <div className="space-y-4">
-          <ScopeEditor scope={offer.scope} onChange={(scope) => set({ scope })} products={products} emptyHint="Escolha pelo menos uma categoria, marca ou produto." />
+          <ScopeEditor scope={offer.scope} onChange={(scope) => set({ scope })} products={products} withTags emptyHint="Escolha pelo menos uma categoria, marca, tag ou produto." />
           <div className="flex items-center gap-2 rounded-xl bg-[#f6f7fb] px-4 py-3 text-sm text-[#4a5671]">
             <span className="material-symbols-outlined text-[18px] text-[#4156b8]">inventory_2</span>
             <span><strong className="text-[#0b1736]">{matched.length.toLocaleString('pt-BR')}</strong> {matched.length === 1 ? 'produto ativo entra' : 'produtos ativos entram'} nesta oferta.</span>

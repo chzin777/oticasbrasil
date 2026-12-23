@@ -33,16 +33,24 @@ export const normalizeScope = (value) => {
   };
 };
 
-const scopeIsEmpty = (scope) => !scope.productIds.length && !scope.brands.length && !scope.categories.length;
+/* Oferta relâmpago também aceita tags; `tags` (nome, produtos e regras) é preenchido na leitura e nunca gravado */
+const normalizeOfferScope = (value) => ({ ...normalizeScope(value), tagIds: stringList(object(value).tagIds, 100) });
+
+const scopeIsEmpty = (scope) => !scope.productIds.length && !scope.brands.length && !scope.categories.length && !scope.tagIds?.length;
 
 const lower = (value) => String(value || '').trim().toLowerCase();
+
+/* Produto vinculado à tag diretamente ou por atributo (marca, categoria, material...) */
+const matchesTag = (product, tag) => tag.productIds.includes(product.id)
+  || tag.rules.some((rule) => lower(rule.value) && lower(product[rule.attribute]) === lower(rule.value));
 
 export const matchesScope = (product, scope, emptyMatches) => {
   if (!product) return false;
   if (scopeIsEmpty(scope)) return emptyMatches;
   return scope.productIds.includes(product.id)
     || scope.brands.some((brand) => lower(brand) === lower(product.brand))
-    || scope.categories.includes(product.category);
+    || scope.categories.includes(product.category)
+    || Boolean(scope.tags?.some((tag) => matchesTag(product, tag)));
 };
 
 export const defaultPromotions = {
@@ -83,7 +91,7 @@ export const normalizePromotions = (input) => {
         endsAt: isoDate(offer.endsAt),
         discountType: offer.discountType === 'fixed' ? 'fixed' : 'percentage',
         discountValue: offer.discountType === 'fixed' ? money(offer.discountValue) : number(offer.discountValue, 0, 0, 95),
-        scope: normalizeScope(offer.scope),
+        scope: normalizeOfferScope(offer.scope),
         unitsPerProduct: Math.round(number(offer.unitsPerProduct, 0, 0, 100000)),
         showOnHome: flag(offer.showOnHome, true),
       };
@@ -113,7 +121,7 @@ export const validatePromotions = (promotions) => {
     if (!offer.startsAt || !offer.endsAt) throw new PromotionsError(`Informe o início e o fim da oferta "${offer.name}".`);
     if (Date.parse(offer.endsAt) <= Date.parse(offer.startsAt)) throw new PromotionsError(`O fim da oferta "${offer.name}" precisa ser depois do início.`);
     if (!(offer.discountValue > 0)) throw new PromotionsError(`Informe o desconto da oferta "${offer.name}".`);
-    if (scopeIsEmpty(offer.scope)) throw new PromotionsError(`Escolha os produtos, marcas ou categorias da oferta "${offer.name}".`);
+    if (scopeIsEmpty(offer.scope)) throw new PromotionsError(`Escolha os produtos, marcas, categorias ou tags da oferta "${offer.name}".`);
   }
   for (const kit of promotions.kits) {
     if (kit.items.length < 2) throw new PromotionsError(`O kit "${kit.name}" precisa de pelo menos 2 produtos.`);
@@ -123,7 +131,20 @@ export const validatePromotions = (promotions) => {
 
 export const loadPromotions = async (pool) => {
   const { rows } = await pool.query('SELECT data FROM store_promotions WHERE id = 1');
-  return normalizePromotions(rows[0]?.data);
+  const promotions = normalizePromotions(rows[0]?.data);
+  const tagIds = [...new Set(promotions.flashOffers.flatMap((offer) => offer.scope.tagIds))];
+  if (!tagIds.length) return promotions;
+  // Lido a cada consulta: produto que entra ou sai da tag entra ou sai da oferta na hora
+  const { rows: tags } = await pool.query(
+    `SELECT t.id::text, t.name,
+            ARRAY(SELECT a.product_id FROM product_tag_assignments a WHERE a.tag_id = t.id) AS product_ids,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('attribute', r.attribute, 'value', r.value)) FROM product_tag_rules r WHERE r.tag_id = t.id), '[]'::jsonb) AS rules
+       FROM product_tags t WHERE t.id::text = ANY($1::text[])`,
+    [tagIds],
+  );
+  const byId = new Map(tags.map((tag) => [tag.id, { id: tag.id, name: tag.name, productIds: tag.product_ids, rules: tag.rules }]));
+  for (const { scope } of promotions.flashOffers) scope.tags = scope.tagIds.map((tagId) => byId.get(tagId)).filter(Boolean);
+  return promotions;
 };
 
 /* ---------- Ofertas relâmpago ---------- */
@@ -277,7 +298,7 @@ export const registerPromotions = (app, deps) => {
         [JSON.stringify(promotions)],
       );
       await audit(req.admin, 'promotions.update', 'promotions', null);
-      res.json({ promotions });
+      res.json({ promotions: await loadPromotions(pool) });
     } catch (error) {
       if (error instanceof PromotionsError) return jsonError(res, 400, error.message);
       next(error);
