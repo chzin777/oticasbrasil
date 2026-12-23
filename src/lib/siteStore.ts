@@ -1272,17 +1272,33 @@ export const assignProductsToTag = async (tagId: string, productIds: string[]): 
   }
 };
 
+/* Põe ou tira tags de vários produtos de uma vez. Devolve null quando salvou; senão, o motivo */
+export const changeTagsOfProducts = async (action: 'add' | 'remove', tagIds: string[], productIds: string[]): Promise<string | null> => {
+  try {
+    const response = await fetch('/api/admin/tags/products', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, tagIds, productIds }),
+    });
+    if (!response.ok) return await tagErrorFrom(response);
+    await hydratePromotionsFromApi();
+    return null;
+  } catch {
+    return TAG_CONNECTION_ERROR;
+  }
+};
+
 /* Tags marcadas no cadastro do produto: grava só as que mudaram */
 export const saveTagsOfProduct = async (productId: string, tagIds: string[]): Promise<boolean> => {
-  let ok = true;
-  for (const tag of [...getProductTags()]) {
-    const assigned = tag.assignedProductIds ?? [];
-    const wanted = tagIds.includes(tag.id);
-    if (assigned.includes(productId) === wanted) continue;
-    const saved = await assignProductsToTag(tag.id, wanted ? [...assigned, productId] : assigned.filter((id) => id !== productId));
-    ok = ok && saved;
-  }
-  return ok;
+  const current = getProductTags().filter((tag) => tag.assignedProductIds?.includes(productId)).map((tag) => tag.id);
+  const added = tagIds.filter((id) => !current.includes(id));
+  const removed = current.filter((id) => !tagIds.includes(id));
+  const failures = [
+    added.length ? await changeTagsOfProducts('add', added, [productId]) : null,
+    removed.length ? await changeTagsOfProducts('remove', removed, [productId]) : null,
+  ];
+  return failures.every((failure) => failure === null);
 };
 
 export const updateProductTag = async (tag: ProductTag & { rules?: ProductTagRule[] }): Promise<string | null> => {

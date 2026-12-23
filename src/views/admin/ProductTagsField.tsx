@@ -4,7 +4,7 @@ import { createProductTag, getProductTags, useSiteData } from '../../lib/siteSto
 import { ghostBtn, inputCls } from './ui';
 
 /* Tags no cadastro do produto: marca as que já existem ou cria uma nova ali mesmo (a nova já fica marcada) */
-export const ProductTagsField: React.FC<{ selectedIds: string[]; onChange: React.Dispatch<React.SetStateAction<string[]>> }> = ({ selectedIds, onChange }) => {
+export const ProductTagsField: React.FC<{ selectedIds: string[]; onChange: React.Dispatch<React.SetStateAction<string[]>>; allowCreate?: boolean }> = ({ selectedIds, onChange, allowCreate = true }) => {
   useSiteData();
   const toast = useToast();
   const [name, setName] = useState('');
@@ -56,7 +56,8 @@ export const ProductTagsField: React.FC<{ selectedIds: string[]; onChange: React
           })}
         </div>
       )}
-      <div className="flex gap-2">
+      {!allowCreate && tags.length === 0 && <p className="text-xs text-[#8992a4]">Nenhuma tag cadastrada.</p>}
+      {allowCreate && <div className="flex gap-2">
         <input
           aria-label="Nova tag"
           className={inputCls}
@@ -74,7 +75,7 @@ export const ProductTagsField: React.FC<{ selectedIds: string[]; onChange: React
           <span className="material-symbols-outlined text-[18px]">add</span>
           {saving ? 'Criando...' : 'Adicionar'}
         </button>
-      </div>
+      </div>}
     </div>
   );
 };

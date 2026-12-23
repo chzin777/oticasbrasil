@@ -44,6 +44,8 @@ const ACTIONS: Record<string, { label: string; icon: string }> = {
   'catalog.products_edited': { label: 'Editou ou criou produtos', icon: 'edit' },
   'tag.create': { label: 'Criou uma etiqueta de produtos', icon: 'sell' },
   'tag.update': { label: 'Alterou uma etiqueta de produtos', icon: 'sell' },
+  'tag.products_added': { label: 'Colocou tags em produtos', icon: 'sell' },
+  'tag.products_removed': { label: 'Tirou tags de produtos', icon: 'sell' },
   'tag.delete': { label: 'Excluiu uma etiqueta de produtos', icon: 'sell' },
   'discount_policy.create': { label: 'Criou uma política de desconto', icon: 'percent' },
   'discount_policy.update': { label: 'Alterou uma política de desconto', icon: 'percent' },

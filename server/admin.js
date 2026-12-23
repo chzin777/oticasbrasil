@@ -1330,6 +1330,38 @@ export const registerAdminRoutes = (app, deps) => {
     }
   });
 
+  /* Põe ou tira tags de vários produtos sem regravar a lista toda (duas pessoas podem mexer ao mesmo tempo) */
+  app.post('/api/admin/tags/products', requireSameOrigin, requireAdmin('catalog'), async (req, res, next) => {
+    try {
+      const ids = (value, max) => (Array.isArray(value)
+        ? [...new Set(value.filter((id) => typeof id === 'string' && id.trim() && id.length <= 120))].slice(0, max)
+        : []);
+      const tagIds = ids(req.body?.tagIds, 100).filter((id) => UUID.test(id));
+      const productIds = ids(req.body?.productIds, 50000);
+      const remove = req.body?.action === 'remove';
+      if (!tagIds.length) return jsonError(res, 400, 'Escolha pelo menos uma tag.');
+      if (!productIds.length) return jsonError(res, 400, 'Escolha pelo menos um produto.');
+      const { rowCount } = await pool.query(
+        remove
+          ? 'DELETE FROM product_tag_assignments WHERE tag_id = ANY($1::uuid[]) AND product_id = ANY($2::text[])'
+          : `INSERT INTO product_tag_assignments (tag_id, product_id)
+             SELECT t.id, p.id FROM product_tags t CROSS JOIN unnest($2::text[]) AS p(id) WHERE t.id = ANY($1::uuid[])
+             ON CONFLICT DO NOTHING`,
+        [tagIds, productIds],
+      );
+      const { rows: tags } = await pool.query('SELECT name FROM product_tags WHERE id = ANY($1::uuid[]) ORDER BY name', [tagIds]);
+      if (!tags.length) return jsonError(res, 404, 'Tag não encontrada. Recarregue o painel.');
+      if (rowCount) {
+        await audit(req.admin, remove ? 'tag.products_removed' : 'tag.products_added', 'product_tag', tagIds.length === 1 ? tagIds[0] : null, {
+          name: tags.map((tag) => tag.name).join(', '), products: productIds.length,
+        });
+      }
+      res.json({ changed: rowCount });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.delete('/api/admin/tags/:id', requireSameOrigin, requireAdmin('catalog'), async (req, res, next) => {
     if (!UUID.test(req.params.id)) return jsonError(res, 400, 'ID da tag inválido.');
     try {

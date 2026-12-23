@@ -22,6 +22,7 @@ import {
 import { storeFriendlyLabel, useStores } from '../../lib/stores';
 import { internalNameOf, matchesProduct, referenceOf } from '../../lib/productNames';
 import { BulkEditModal } from './BulkEditModal';
+import { BulkTagsModal } from './BulkTagsModal';
 import { ProductTagsField } from './ProductTagsField';
 import { autoVariantKey, groupByVariant, isColorCode, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
@@ -869,6 +870,7 @@ export const ProductsTab: React.FC = () => {
   const [health, setHealth] = useState<HealthKey>('all');
   const [stockDetail, setStockDetail] = useState<EyewearProduct | null>(null);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
   const storeLabel = useStoreLabel();
   /* Ordenação pelo título da coluna: números começam do maior pro menor, SKU em ordem crescente; 3º clique desliga */
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
@@ -1174,6 +1176,17 @@ export const ProductsTab: React.FC = () => {
   return (
     <div className={`space-y-5 ${selectedFilteredIds.length > 0 ? 'pb-28' : ''}`}>
       {editorModals}
+      {bulkTagsOpen && (
+        <BulkTagsModal
+          productIds={selectedFilteredIds}
+          onClose={() => setBulkTagsOpen(false)}
+          onDone={(message) => {
+            setBulkTagsOpen(false);
+            setSelectedIds(new Set());
+            toast.success('Tags salvas', message);
+          }}
+        />
+      )}
       {bulkEditOpen && (
         <BulkEditModal
           products={products.filter((p) => selectedIds.has(p.id))}
@@ -1449,6 +1462,10 @@ export const ProductsTab: React.FC = () => {
               <button type="button" onClick={() => setBulkEditOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#061748] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2060] cursor-pointer">
                 <span className="material-symbols-outlined text-[16px]">edit_note</span>
                 Editar em massa
+              </button>
+              <button type="button" onClick={() => setBulkTagsOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd3e5] bg-white px-3.5 py-2 text-xs font-bold text-[#24324b] shadow-sm transition hover:bg-[#eef1fb] cursor-pointer">
+                <span className="material-symbols-outlined text-[16px]">label</span>
+                Tags
               </button>
               <button type="button" onClick={() => bulkSetVariants(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd3e5] bg-white px-3.5 py-2 text-xs font-bold text-[#24324b] shadow-sm transition hover:bg-[#eef1fb] cursor-pointer">
                 <span className="material-symbols-outlined text-[16px]">join</span>
