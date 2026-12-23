@@ -28,9 +28,13 @@ const toLocalInput = (iso: string | null) => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  // Ano sempre com 4 dígitos: enquanto se digita ele passa por "0002", e sem os zeros o campo se apagava
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
-const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+const fromLocalInput = (value: string) => {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+};
 
 /* Carrega as promoções e salva só a seção da tela (relendo o resto do servidor para não apagar o que outra tela salvou) */
 const usePromotionsSection = <K extends keyof Promotions>(key: K) => {

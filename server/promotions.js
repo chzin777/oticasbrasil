@@ -230,7 +230,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const registerPromotions = (app, deps) => {
   const {
-    pool, redis, jsonError, requireSameOrigin, requireAdmin, getSession, loadStoreState, currentProducts,
+    pool, redis, jsonError, requireSameOrigin, requireAdmin, audit, getSession, loadStoreState, currentProducts,
     sendEmail, emailLayout, itemsTable, escapeHtml, limitByIp, siteUrl, evaluateCoupon, couponLimitError, crmCustomerProfile, crmMarketPrice,
   } = deps;
 
@@ -276,7 +276,7 @@ export const registerPromotions = (app, deps) => {
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
         [JSON.stringify(promotions)],
       );
-      if (audit) await audit(req.admin, 'promotions.update', 'promotions', null, {}).catch(() => {});
+      await audit(req.admin, 'promotions.update', 'promotions', null);
       res.json({ promotions });
     } catch (error) {
       if (error instanceof PromotionsError) return jsonError(res, 400, error.message);

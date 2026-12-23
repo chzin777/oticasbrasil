@@ -1685,5 +1685,5 @@ export const registerAdminRoutes = (app, deps) => {
     }
   });
 
-  return { requireAdmin };
+  return { requireAdmin, audit };
 };

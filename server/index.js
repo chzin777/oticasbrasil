@@ -1732,7 +1732,7 @@ app.post('/api/auth/password', requireSameOrigin, requireCustomer, limitAttempts
 
 registerAsaasWebhook(app, { pool, onOrderChanged: (orderId) => enqueueOrder(pool, orderId) });
 
-const { requireAdmin } = registerAdminRoutes(app, {
+const { requireAdmin, audit } = registerAdminRoutes(app, {
   pool,
   jsonError,
   hashPassword,
@@ -3042,6 +3042,7 @@ const promotionsModule = registerPromotions(app, {
   jsonError,
   requireSameOrigin,
   requireAdmin,
+  audit,
   getSession,
   loadStoreState,
   currentProducts,
