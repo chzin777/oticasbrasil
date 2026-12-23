@@ -1224,7 +1224,16 @@ export interface ProductTagWithRules extends ProductTag {
 
 export const getProductTags = (): ProductTagWithRules[] => remoteTags.length > 0 ? remoteTags as ProductTagWithRules[] : data.tags;
 
-export const createProductTag = async (tag: ProductTag & { rules?: ProductTagRule[] }): Promise<boolean> => {
+const TAG_CONNECTION_ERROR = 'Verifique sua conexão ou tente novamente.';
+
+/* Motivo da recusa enviado pelo servidor (sessão vencida, sem permissão, nome repetido...) */
+const tagErrorFrom = async (response: Response): Promise<string> => {
+  const result = await response.json().catch(() => null) as { error?: string } | null;
+  return result?.error || TAG_CONNECTION_ERROR;
+};
+
+/* Devolve null quando salvou; senão, o motivo para mostrar na tela */
+export const createProductTag = async (tag: ProductTag & { rules?: ProductTagRule[] }): Promise<string | null> => {
   try {
     const response = await fetch('/api/admin/tags', {
       method: 'POST',
@@ -1232,11 +1241,11 @@ export const createProductTag = async (tag: ProductTag & { rules?: ProductTagRul
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(tag),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return await tagErrorFrom(response);
     await hydratePromotionsFromApi();
-    return true;
+    return null;
   } catch {
-    return false;
+    return TAG_CONNECTION_ERROR;
   }
 };
 
@@ -1263,7 +1272,20 @@ export const assignProductsToTag = async (tagId: string, productIds: string[]): 
   }
 };
 
-export const updateProductTag = async (tag: ProductTag & { rules?: ProductTagRule[] }): Promise<boolean> => {
+/* Tags marcadas no cadastro do produto: grava só as que mudaram */
+export const saveTagsOfProduct = async (productId: string, tagIds: string[]): Promise<boolean> => {
+  let ok = true;
+  for (const tag of [...getProductTags()]) {
+    const assigned = tag.assignedProductIds ?? [];
+    const wanted = tagIds.includes(tag.id);
+    if (assigned.includes(productId) === wanted) continue;
+    const saved = await assignProductsToTag(tag.id, wanted ? [...assigned, productId] : assigned.filter((id) => id !== productId));
+    ok = ok && saved;
+  }
+  return ok;
+};
+
+export const updateProductTag = async (tag: ProductTag & { rules?: ProductTagRule[] }): Promise<string | null> => {
   try {
     const response = await fetch(`/api/admin/tags/${tag.id}`, {
       method: 'PUT',
@@ -1276,11 +1298,11 @@ export const updateProductTag = async (tag: ProductTag & { rules?: ProductTagRul
         rules: tag.rules ?? [],
       }),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return await tagErrorFrom(response);
     await hydratePromotionsFromApi();
-    return true;
+    return null;
   } catch {
-    return false;
+    return TAG_CONNECTION_ERROR;
   }
 };
 

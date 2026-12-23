@@ -685,7 +685,7 @@ app.get('/api/store/promotions', async (_req, res, next) => {
       pool.query(
         `SELECT t.id::text, t.name, t.color,
                 COALESCE((SELECT json_agg(product_id) FROM (SELECT DISTINCT a2.product_id FROM product_tag_assignments a2 WHERE a2.tag_id = t.id) sub_a), '[]'::json) AS assigned_product_ids,
-                COALESCE((SELECT json_agg(rule_obj) FROM (SELECT DISTINCT json_build_object('attribute', r2.attribute, 'value', r2.value)::text AS rule_obj FROM product_tag_rules r2 WHERE r2.tag_id = t.id) sub_r), '[]'::json) AS rules
+                COALESCE((SELECT json_agg(rule_obj) FROM (SELECT DISTINCT jsonb_build_object('attribute', r2.attribute, 'value', r2.value) AS rule_obj FROM product_tag_rules r2 WHERE r2.tag_id = t.id) sub_r), '[]'::json) AS rules
          FROM product_tags t
          ORDER BY t.created_at DESC`,
       ),

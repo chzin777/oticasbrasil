@@ -4,6 +4,7 @@ import { useToast } from '../../components/ToastContext';
 import { CATALOG_PRODUCTS } from '../../lib/siteStore';
 import { internalNameOf, matchesProduct } from '../../lib/productNames';
 import { assignProductsToTag, createProductTag, deleteProductTag, getProductTags, ProductTagRule, ProductTagWithRules, updateProductTag, useSiteData } from '../../lib/siteStore';
+import { TagProductPicker } from './TagProductPicker';
 import { Card, Field, inputCls, Modal, Notice, Pagination, primaryBtn } from './ui';
 
 const TAG_RULE_ATTRIBUTES: { value: ProductTagRule['attribute']; label: string }[] = [
@@ -22,7 +23,6 @@ const TagsTab: React.FC = () => {
   const [color, setColor] = useState('#4156b8');
   const [linkMode, setLinkMode] = useState<'products' | 'attribute'>('products');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
-  const [createProductSearch, setCreateProductSearch] = useState('');
   const [ruleAttr, setRuleAttr] = useState<ProductTagRule['attribute']>('brand');
   const [ruleValue, setRuleValue] = useState('');
   const [page, setPage] = useState(1);
@@ -42,7 +42,6 @@ const TagsTab: React.FC = () => {
   const [editColor, setEditColor] = useState('#4156b8');
   const [editLinkMode, setEditLinkMode] = useState<'products' | 'attribute'>('products');
   const [editSelectedProductIds, setEditSelectedProductIds] = useState<string[]>([]);
-  const [editProductSearch, setEditProductSearch] = useState('');
   const [editRuleAttr, setEditRuleAttr] = useState<ProductTagRule['attribute']>('brand');
   const [editRuleValue, setEditRuleValue] = useState('');
   const [editSaving, setEditSaving] = useState(false);
@@ -101,7 +100,7 @@ const TagsTab: React.FC = () => {
     const payloadProducts = linkMode === 'products' ? selectedProductIds : [];
 
     setSaving(true);
-    const saved = await createProductTag({
+    const failure = await createProductTag({
       id: '',
       name: normalizedName,
       color,
@@ -110,9 +109,9 @@ const TagsTab: React.FC = () => {
     });
     setSaving(false);
 
-    if (!saved) {
+    if (failure) {
       setMessage(null);
-      toast.error('Não foi possível criar a tag', 'Verifique sua conexão ou tente novamente.');
+      toast.error('Não foi possível criar a tag', failure);
       return;
     }
     setName('');
@@ -122,7 +121,7 @@ const TagsTab: React.FC = () => {
     setRuleAttr('brand');
     setRuleValue('');
     setCreateModalOpen(false);
-    setPage(Math.ceil((tags.length + 1) / pageSize));
+    setPage(1); // a mais nova vem primeiro
     setMessage(null);
     toast.success('Tag criada', normalizedName);
   };
@@ -147,6 +146,7 @@ const TagsTab: React.FC = () => {
     } else {
       setPage((current) => Math.min(current, Math.max(Math.ceil((tags.length - 1) / pageSize), 1)));
       setMessage(null);
+      setEditingTag(null);
       toast.success('Tag removida', tag?.name);
     }
   };
@@ -203,7 +203,6 @@ const TagsTab: React.FC = () => {
     setEditName(tag.name);
     setEditColor(tag.color);
     setEditSelectedProductIds(tag.assignedProductIds ?? []);
-    setEditProductSearch('');
     if (firstRule) {
       setEditLinkMode('attribute');
       setEditRuleAttr(firstRule.attribute);
@@ -223,7 +222,6 @@ const TagsTab: React.FC = () => {
     setEditColor('#4156b8');
     setEditLinkMode('products');
     setEditSelectedProductIds([]);
-    setEditProductSearch('');
     setEditRuleAttr('brand');
     setEditRuleValue('');
   };
@@ -253,7 +251,7 @@ const TagsTab: React.FC = () => {
     const payloadProducts = editLinkMode === 'products' ? editSelectedProductIds : [];
 
     setEditSaving(true);
-    const ok = await updateProductTag({
+    const failure = await updateProductTag({
       id: editingTag.id,
       name: normalizedName,
       color: editColor,
@@ -262,9 +260,9 @@ const TagsTab: React.FC = () => {
     });
     setEditSaving(false);
 
-    if (!ok) {
+    if (failure) {
       setMessage(null);
-      toast.error('Não foi possível atualizar a tag', 'Verifique sua conexão ou tente novamente.');
+      toast.error('Não foi possível atualizar a tag', failure);
       return;
     }
     toast.success('Tag atualizada', normalizedName);
@@ -569,62 +567,12 @@ const TagsTab: React.FC = () => {
               </div>
 
               {editLinkMode === 'products' ? (
-                <div className="space-y-3">
-                  <div className="relative">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8d96] text-[18px]">search</span>
-                    <input
-                      className={`${inputCls} pl-9 text-sm`}
-                      placeholder="Buscar por nome, SKU ou marca..."
-                      value={editProductSearch}
-                      onChange={(e) => setEditProductSearch(e.target.value)}
-                    />
-                  </div>
-                  <div className="max-h-[360px] overflow-y-auto rounded-lg border border-[#e8ebf1] bg-white">
-                    {(() => {
-                      const term = editProductSearch.trim().toLocaleLowerCase('pt-BR');
-                      const filtered = term
-                        ? CATALOG_PRODUCTS.filter((p) => matchesProduct(p, term))
-                        : CATALOG_PRODUCTS;
-                      if (CATALOG_PRODUCTS.length === 0) {
-                        return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto disponível.</p>;
-                      }
-                      if (filtered.length === 0) {
-                        return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto encontrado para "{editProductSearch}".</p>;
-                      }
-                      return (
-                        <ul className="divide-y divide-[#eceef0]">
-                          {filtered.map((product) => {
-                            const checked = editSelectedProductIds.includes(product.id);
-                            return (
-                              <li key={product.id}>
-                                <label className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-[#f7f8fa]">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) => {
-                                      setEditSelectedProductIds((prev) =>
-                                        e.target.checked ? [...prev, product.id] : prev.filter((id) => id !== product.id),
-                                      );
-                                    }}
-                                    className="h-5 w-5 accent-[#4156b8]"
-                                  />
-                                  <img src={product.image} alt="" className="h-10 w-12 rounded border border-[#eceef0] bg-white object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{internalNameOf(product)}</span>
-                                  <span className="shrink-0 text-xs text-[#8992a4]">{product.brand}</span>
-                                </label>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      );
-                    })()}
-                    {editSelectedProductIds.length > 0 && (
-                      <p className="border-t border-[#eceef0] px-4 py-3 text-sm font-semibold text-[#4156b8]">
-                        {editSelectedProductIds.length} {editSelectedProductIds.length === 1 ? 'produto selecionado' : 'produtos selecionados'}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                <TagProductPicker
+                  products={CATALOG_PRODUCTS}
+                  productCount={CATALOG_PRODUCTS.length}
+                  selectedIds={editSelectedProductIds}
+                  onChange={setEditSelectedProductIds}
+                />
               ) : (
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <Field label="Atributo">
@@ -658,7 +606,7 @@ const TagsTab: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-[#eceef0] pt-4">
+            <div className="sticky -bottom-4 sm:-bottom-6 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#eceef0] bg-white py-4">
               <button
                 type="button"
                 onClick={() => remove(editingTag.id)}
@@ -737,62 +685,12 @@ const TagsTab: React.FC = () => {
               </div>
 
               {linkMode === 'products' ? (
-                <div className="space-y-3">
-                  <div className="relative">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8d96] text-[18px]">search</span>
-                    <input
-                      className={`${inputCls} pl-9 text-sm`}
-                      placeholder="Buscar por nome, SKU ou marca..."
-                      value={createProductSearch}
-                      onChange={(e) => setCreateProductSearch(e.target.value)}
-                    />
-                  </div>
-                  <div className="max-h-[360px] overflow-y-auto rounded-lg border border-[#e8ebf1] bg-white">
-                    {(() => {
-                      const term = createProductSearch.trim().toLocaleLowerCase('pt-BR');
-                      const filtered = term
-                        ? CATALOG_PRODUCTS.filter((p) => matchesProduct(p, term))
-                        : CATALOG_PRODUCTS;
-                      if (CATALOG_PRODUCTS.length === 0) {
-                        return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto disponível.</p>;
-                      }
-                      if (filtered.length === 0) {
-                        return <p className="py-8 text-center text-sm text-[#8992a4]">Nenhum produto encontrado para "{createProductSearch}".</p>;
-                      }
-                      return (
-                        <ul className="divide-y divide-[#eceef0]">
-                          {filtered.map((product) => {
-                            const checked = selectedProductIds.includes(product.id);
-                            return (
-                              <li key={product.id}>
-                                <label className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-[#f7f8fa]">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) => {
-                                      setSelectedProductIds((prev) =>
-                                        e.target.checked ? [...prev, product.id] : prev.filter((id) => id !== product.id),
-                                      );
-                                    }}
-                                    className="h-5 w-5 accent-[#4156b8]"
-                                  />
-                                  <img src={product.image} alt="" className="h-10 w-12 rounded border border-[#eceef0] bg-white object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#34415e]">{internalNameOf(product)}</span>
-                                  <span className="shrink-0 text-xs text-[#8992a4]">{product.brand}</span>
-                                </label>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      );
-                    })()}
-                    {selectedProductIds.length > 0 && (
-                      <p className="border-t border-[#eceef0] px-4 py-3 text-sm font-semibold text-[#4156b8]">
-                        {selectedProductIds.length} {selectedProductIds.length === 1 ? 'produto selecionado' : 'produtos selecionados'}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                <TagProductPicker
+                  products={CATALOG_PRODUCTS}
+                  productCount={CATALOG_PRODUCTS.length}
+                  selectedIds={selectedProductIds}
+                  onChange={setSelectedProductIds}
+                />
               ) : (
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <Field label="Atributo">
@@ -826,7 +724,7 @@ const TagsTab: React.FC = () => {
               )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-[#eceef0] pt-4">
+            <div className="sticky -bottom-4 sm:-bottom-6 z-10 flex justify-end gap-3 border-t border-[#eceef0] bg-white py-4">
               <button
                 type="button"
                 onClick={closeCreateModal}

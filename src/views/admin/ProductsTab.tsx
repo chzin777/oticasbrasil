@@ -13,6 +13,7 @@ import {
   isCustomProduct,
   restoreProduct,
   saveProduct,
+  saveTagsOfProduct,
   setProductsActive,
   updateProducts,
   useCatalogProducts,
@@ -290,6 +291,9 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
       toast.error('Não foi possível salvar o produto', STORAGE_FULL_MSG);
       return;
     }
+    void saveTagsOfProduct(next.id, selectedTagIds).then((saved) => {
+      if (!saved) toast.error('As tags do produto não foram salvas', 'Abra o produto e tente marcar as tags de novo.');
+    });
     onSaved(isNew, next.name);
     onClose();
   };
