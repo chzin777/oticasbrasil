@@ -6,6 +6,7 @@ import { settleCanceledPayment } from './asaas.js';
 import { crmAdminAuth } from './integration.js';
 import { vm7OrdersEnabled } from './vm7Orders.js';
 import { referralReport } from './referrals.js';
+import { productEdits } from './teamReport.js';
 
 /* Telas que um cargo pode liberar. Os cargos ficam em admin_roles (editáveis no painel, como no CRM). */
 export const PERMISSION_KEYS = ['catalog', 'orders', 'customers', 'integration', 'integration_send', 'settings', 'team', 'audit'];
@@ -401,6 +402,14 @@ export const registerAdminRoutes = (app, deps) => {
           [req.admin?.id ?? null, req.admin?.name ?? 'Sistema', JSON.stringify({
             activated, deactivated, activeBefore: wasActive.size, activeAfter: isActive.size, ip: req.ip,
           })],
+        );
+      }
+      const edits = previousRows[0]?.data ? productEdits(previousRows[0].data, nextState, [...activated, ...deactivated]) : { edited: [], created: [] };
+      if (edits.edited.length || edits.created.length) {
+        await client.query(
+          `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, details)
+           VALUES ($1, $2, 'catalog.products_edited', 'store_state', NULL, $3::jsonb)`,
+          [req.admin?.id ?? null, req.admin?.name ?? 'Sistema', JSON.stringify(edits)],
         );
       }
       const previousPromotions = getStorePromotions(previousRows[0]?.data);

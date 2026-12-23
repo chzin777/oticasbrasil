@@ -57,6 +57,7 @@ const ReferralTab = screen(() => import('./admin/ReferralTab').then((m) => ({ de
 const KitsTab = screen(() => import('./admin/PromotionsTab').then((m) => ({ default: m.KitsTab })));
 const BannersTab = screen(() => import('./admin/OtherTabs').then((m) => ({ default: m.BannersTab })));
 const SettingsTab = screen(() => import('./admin/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const TeamActivityTab = screen(() => import('./admin/TeamActivityTab').then((m) => ({ default: m.TeamActivityTab })));
 const PageEditorTab = screen(() => import('./admin/PageEditorTab').then((m) => ({ default: m.PageEditorTab })), false);
 
 /* Endereço de cada tela: /admin/<caminho> */
@@ -83,6 +84,7 @@ const TAB_PATHS: Record<string, string> = {
   kits: 'kits',
   banners: 'banners',
   'page-editor': 'editor-de-paginas',
+  'team-activity': 'acompanhamento-da-equipe',
   settings: 'configuracoes',
 };
 
@@ -130,6 +132,7 @@ const TABS: TabDef[] = [
   // Banners e Editor de páginas inativos por enquanto (código mantido; para reativar, remova `disabled`)
   { id: 'banners', label: 'Banners', desc: 'Anúncios e textos do banner principal', icon: 'campaign', permission: 'catalog', el: <BannersTab />, disabled: true },
   { id: 'page-editor', label: 'Editor de páginas', desc: 'Monte páginas em um canvas visual', icon: 'web', permission: 'catalog', el: null, disabled: true },
+  { id: 'team-activity', label: 'Acompanhamento da equipe', desc: 'Produtos ativados, inativados e editados por pessoa', icon: 'groups', permission: 'audit', ownHeader: true, el: <TeamActivityTab /> },
   { id: 'settings', label: 'Configurações', desc: 'Loja, pagamentos, equipe e conta', icon: 'settings', el: null },
 ];
 
@@ -138,7 +141,7 @@ const allowedTabsOf = (user: AdminUser) => TABS.filter((item) => !item.disabled 
 
 const NAV_GROUPS = [
   { id: 'sales', label: 'Vendas', icon: 'shopping_bag', items: ['orders', 'returns', 'vm7', 'customers', 'product-alerts'] },
-  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights', 'market-prices'] },
+  { id: 'catalog', label: 'Catálogo', icon: 'inventory_2', items: ['products', 'kits', 'showcases', 'tags', 'reviews', 'questions', 'insights', 'market-prices', 'team-activity'] },
   { id: 'marketing', label: 'Marketing', icon: 'campaign', items: ['discounts', 'coupons', 'free-shipping', 'flash-offers', 'referral', 'banners', 'page-editor'] },
 ];
 

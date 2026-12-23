@@ -41,6 +41,7 @@ const ACTIONS: Record<string, { label: string; icon: string }> = {
   'order.check': { label: 'Conferiu os produtos de um pedido (leitor de código)', icon: 'barcode_reader' },
   'product.barcode': { label: 'Cadastrou o código de barras de um produto', icon: 'barcode' },
   'catalog.active_changed': { label: 'Ativou/desativou produtos na loja', icon: 'inventory_2' },
+  'catalog.products_edited': { label: 'Editou ou criou produtos', icon: 'edit' },
   'tag.create': { label: 'Criou uma etiqueta de produtos', icon: 'sell' },
   'tag.update': { label: 'Alterou uma etiqueta de produtos', icon: 'sell' },
   'tag.delete': { label: 'Excluiu uma etiqueta de produtos', icon: 'sell' },

@@ -18,6 +18,7 @@ import { otpEmail, registerEngagement, storeCodeOf } from './engagement.js';
 import { externalizeInlineImages, resizedMedia } from './media.js';
 import { registerShopExtras, rememberAddress } from './shop-extras.js';
 import { registerAnalytics } from './analytics.js';
+import { registerTeamReport } from './teamReport.js';
 import { registerMarketPrices } from './marketPrices.js';
 import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGuest, removeIdleGuests, sameBuyer } from './guests.js';
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
@@ -3058,6 +3059,7 @@ const promotionsModule = registerPromotions(app, {
   siteUrl: (process.env.SITE_URL || 'https://oticasbrasil.com.br').replace(/\/$/, ''),
 });
 
+registerTeamReport(app, { pool, jsonError, requireAdmin });
 const marketPrices = registerMarketPrices(app, { pool, redis, requireAdmin, loadStoreState, currentProducts, getCatalogStock, crmMarketPrice });
 
 app.use('/api', (_req, res) => jsonError(res, 404, 'Endpoint não encontrado.'));
