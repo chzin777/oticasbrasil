@@ -2760,6 +2760,20 @@ app.post('/api/admin/orders/:id/vm7', requireSameOrigin, requireAdmin('integrati
   }
 });
 
+/* Fatura o pedido no VM7 e gera a NFe (só por aqui: nenhuma nota sai sozinha) */
+app.post('/api/admin/orders/:id/nfe', requireSameOrigin, requireAdmin('integration_send'), async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return jsonError(res, 404, 'Pedido não encontrado.');
+    if (!vm7OrdersEnabled) return jsonError(res, 503, 'A integração com o VM7 está desligada.');
+    const failure = await vm7Orders.issueNfe(req.params.id, req.admin.name, req.body?.confirmed === true);
+    if (failure) return jsonError(res, 422, failure);
+    const { rows } = await pool.query('SELECT vm7_nfe_number FROM orders WHERE id = $1', [req.params.id]);
+    res.json({ number: rows[0]?.vm7_nfe_number ?? null });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* Página Integração VM7: conexão, totais, pedidos com problema e registros */
 app.get('/api/admin/vm7', requireAdmin('integration'), async (_req, res, next) => {
   try {

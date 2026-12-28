@@ -41,6 +41,13 @@ interface OrderRecord {
   vm7_verified?: boolean | null;
   vm7_issues?: string | null;
   vm7_order_status?: string | null;
+  /* NFe no VM7: sending, done, error (recusada) ou check (conferir lá antes de tentar de novo) */
+  vm7_nfe_status?: string | null;
+  vm7_nfe_number?: string | null;
+  vm7_nfe_series?: string | null;
+  vm7_nfe_error?: string | null;
+  vm7_nfe_at?: string | null;
+  vm7_nfe_by?: string | null;
   email: string;
   name: string;
   phone: string | null;
@@ -443,6 +450,27 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
       setPendingVm7(false);
     }
   };
+  /* NFe do pedido no VM7 */
+  const [nfeBusy, setNfeBusy] = useState(false);
+  const [pendingNfe, setPendingNfe] = useState(false);
+  const issueNfe = async () => {
+    setNfeBusy(true);
+    try {
+      const result = await adminRequest<{ number: string | null }>(`/api/admin/orders/${order.id}/nfe`, {
+        method: 'POST',
+        body: { confirmed: order.vm7_nfe_status === 'check' },
+      });
+      toast.success(result.number ? `NFe nº ${result.number} gerada` : 'Pedido já faturado no VM7');
+    } catch (error) {
+      toast.error('A NFe não foi confirmada', errorMessage(error));
+    } finally {
+      await onChanged();
+      setNfeBusy(false);
+      setPendingNfe(false);
+    }
+  };
+  const nfeAllowed = vm7Enabled && Boolean(getAdminUser()?.permissions.includes('integration_send')) && order.vm7_status === 'sent'
+    && order.payment_status === 'paid' && order.status !== 'canceled' && !['sending', 'done'].includes(order.vm7_nfe_status || '');
   const vm7Sendable = vm7Enabled && Boolean(getAdminUser()?.permissions.includes('integration_send')) && order.payment_status === 'paid' && order.status !== 'canceled' && order.vm7_status !== 'sent' && order.vm7_status !== 'sending';
 
   const awaitingLabel = !isPickup(order) && !order.label_id && !order.tracking_code
@@ -849,6 +877,41 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
             </Section>
           )}
 
+          {/* Nota fiscal */}
+          {(order.vm7_nfe_status || nfeAllowed) && (
+            <Section title="Nota fiscal" icon="description">
+              {order.vm7_nfe_status === 'done' ? (
+                <p className="text-[13px] text-[#4a5671]">
+                  <span className="block text-sm font-bold text-emerald-700">
+                    {order.vm7_nfe_number ? `NFe nº ${order.vm7_nfe_number}${order.vm7_nfe_series ? ` · série ${order.vm7_nfe_series}` : ''}` : 'Pedido faturado no VM7'}
+                  </span>
+                  {order.vm7_nfe_at && <span className="mt-1 block">Gerada em {new Date(order.vm7_nfe_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{order.vm7_nfe_by ? ` por ${order.vm7_nfe_by}` : ''}</span>}
+                  <span className="mt-1 block text-xs text-[#68748a]">A autorização na SEFAZ e o arquivo da nota ficam no VM7.</span>
+                </p>
+              ) : order.vm7_nfe_status === 'sending' ? (
+                <p className="text-[13px] text-[#4a5671]">Gerando a NFe no VM7.</p>
+              ) : (
+                <>
+                  <p className={`break-words text-[13px] ${order.vm7_nfe_error ? 'text-red-800' : 'text-[#4a5671]'}`}>
+                    {order.vm7_nfe_error || 'Este pedido ainda não foi faturado.'}
+                    {order.vm7_nfe_status === 'check' && ' Confira no VM7 se a nota existe antes de tentar de novo.'}
+                  </p>
+                  {nfeAllowed && (
+                    <button
+                      type="button"
+                      disabled={nfeBusy}
+                      onClick={() => setPendingNfe(true)}
+                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#4156b8] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#3344a0] disabled:opacity-60 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">description</span>
+                      {order.vm7_nfe_status ? 'Tentar de novo' : 'Faturar e gerar NFe'}
+                    </button>
+                  )}
+                </>
+              )}
+            </Section>
+          )}
+
           {/* Ajustes manuais */}
           <Section title="Ajustes manuais" icon="tune">
             <p className="mb-3 text-xs text-[#8a93a8]">As mudanças valem na hora. Use quando precisar corrigir algo fora do fluxo normal.</p>
@@ -894,7 +957,7 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
         <ConfirmDialog
           title="Cancelar pedido?"
           heading="O pedido será marcado como cancelado"
-          message="A cobrança em aberto é cancelada e, se já foi pago no cartão ou Pix, o valor é estornado. O cliente verá o pedido como cancelado."
+          message={`A cobrança em aberto é cancelada e, se já foi pago no cartão ou Pix, o valor é estornado. O cliente verá o pedido como cancelado.${['done', 'check', 'sending'].includes(order.vm7_nfe_status || '') ? ' Este pedido pode ter NFe: ela não é cancelada por aqui, cancele a nota no VM7.' : ''}`}
           subjectLabel="Pedido selecionado"
           subject={`#${shortId(order.id)} · ${order.name}`}
           confirmLabel="Cancelar pedido"
@@ -904,6 +967,24 @@ const OrderDrawer: React.FC<{ order: OrderRecord; vm7Enabled: boolean; onClose: 
           busy={busy}
           onConfirm={() => void update({ status: 'canceled' }, 'Pedido cancelado')}
           onClose={() => setPendingCancel(false)}
+        />
+      )}
+      {pendingNfe && (
+        <ConfirmDialog
+          title="Faturar e gerar NFe?"
+          heading={order.vm7_nfe_status === 'check' ? 'Só continue se a nota não existir no VM7' : 'A nota fiscal é gerada agora no VM7'}
+          message={order.vm7_nfe_status === 'check'
+            ? 'A tentativa anterior ficou sem confirmação. Se a nota já existir lá, tentar de novo pode gerar uma segunda.'
+            : 'O pedido é faturado com os dados gravados no VM7. Depois de gerada, a nota só pode ser cancelada por lá.'}
+          subjectLabel="Pedido selecionado"
+          subject={`#${shortId(order.id)} · ${order.name} · ${currency(order.total)}`}
+          confirmLabel="Gerar NFe"
+          cancelLabel="Voltar"
+          icon="description"
+          danger={order.vm7_nfe_status === 'check'}
+          busy={nfeBusy}
+          onConfirm={() => void issueNfe()}
+          onClose={() => setPendingNfe(false)}
         />
       )}
       {pendingVm7 && (
@@ -1213,6 +1294,7 @@ export const OrdersTab: React.FC = () => {
                       <td className="px-3 py-3.5">
                         <Vm7Badge order={order} />
                         {order.vm7_order_number && order.vm7_store && <span className="block text-[11px] text-[#8a93a8]">loja {order.vm7_store}</span>}
+                        {order.vm7_nfe_number && <span className="block text-[11px] font-semibold text-emerald-700">NFe {order.vm7_nfe_number}</span>}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <span className="font-bold tabular-nums text-[#0b1736]">{currency(order.total)}</span>

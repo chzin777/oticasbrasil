@@ -619,6 +619,14 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_status TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_order_id TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_cancel_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_cancel_error TEXT;
+-- NFe gerada no VM7 pelo painel: sending, done, error (recusada) ou check (sem resposta: conferir lá antes de tentar de novo)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_status TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_number TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_series TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_movement_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_error TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS vm7_nfe_by TEXT;
 -- Registros da integração (envios, conferências, falhas e quedas de conexão)
 CREATE TABLE IF NOT EXISTS vm7_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

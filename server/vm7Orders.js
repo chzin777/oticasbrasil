@@ -16,6 +16,7 @@ const PAYMENT_ADMIN = /ASAAS/i;
 
 const ORDERS_USER = env('VM7_ORDERS_USER') || 'horus';
 const SEND_TIMEOUT_MS = 60_000;
+const NFE_TIMEOUT_MS = 75_000;
 const RETRY_MAX_SECONDS = 1800;
 // Falhas antes de a conexão abrir: o pedido com certeza não foi gravado
 const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
@@ -138,16 +139,16 @@ const orderNumberIn = (value) => {
   return null;
 };
 
-const callApi = async (route, payload, unconfirmed) => {
+const callApi = async (route, payload, unconfirmed, timeout = SEND_TIMEOUT_MS) => {
   let response;
   let text;
   try {
-    response = await fetch(`${ordersUrl}/api/pedidoSaida/${route}`, {
+    response = await fetch(`${ordersUrl}/api/${route}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       redirect: 'manual',
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
     text = await response.text();
   } catch (error) {
@@ -170,7 +171,7 @@ const callApi = async (route, payload, unconfirmed) => {
 const warningsIn = (body) => (Array.isArray(body?.dados?.avisos) ? body.dados.avisos.map(String).filter(Boolean) : []);
 
 const postOrder = async (payload) => {
-  const { body, text } = await callApi('gravaPedidoSaida', payload, 'O VM7 não confirmou se gravou o pedido.');
+  const { body, text } = await callApi('pedidoSaida/gravaPedidoSaida', payload, 'O VM7 não confirmou se gravou o pedido.');
   // pedido_saida_id: código exigido para cancelar o pedido lá
   const id = body?.dados?.pedido_saida_id;
   return { id: id ? String(id) : null, number: orderNumberIn(body), warnings: warningsIn(body), response: text.slice(0, 2000) };
@@ -178,11 +179,30 @@ const postOrder = async (payload) => {
 
 const postCancel = async (vm7OrderId) => {
   const { body } = await callApi(
-    'cancelaPedidoSaida',
+    'pedidoSaida/cancelaPedidoSaida',
     { p_pedido_saida_id: vm7OrderId, usuario: ORDERS_USER },
     'O VM7 não confirmou o cancelamento.',
   );
   return { warnings: warningsIn(body) };
+};
+
+/* Fatura o pedido e gera a NFe. Só vale como gerada quando a resposta traz o número da nota */
+const postNfe = async (vm7OrderId) => {
+  const { body, text } = await callApi(
+    'nfe/geraNFe',
+    { p_pedido_saida_id: vm7OrderId, p_usuario: ORDERS_USER },
+    'O VM7 não confirmou se gerou a NFe.',
+    NFE_TIMEOUT_MS,
+  );
+  const data = body?.dados;
+  if (!data?.p_numero_nota) throw new Vm7Error('O VM7 respondeu sem o número da NFe.', 'check');
+  return {
+    number: String(data.p_numero_nota),
+    series: data.p_serie_nota ? String(data.p_serie_nota) : null,
+    movementId: data.p_movimento_estoque_id ? String(data.p_movimento_estoque_id) : null,
+    warnings: warningsIn(body),
+    response: text.slice(0, 2000),
+  };
 };
 
 /* O cancelamento pela API inativa o pedido; o feito à mão muda a situação dele */
@@ -292,7 +312,8 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
     return rowCount > 0;
   };
 
-  /* Confere no banco do VM7 se o pedido existe e está igual ao da loja. Envio sem resposta que aparece lá vira "enviado" */
+  /* Confere no banco do VM7 se o pedido existe e está igual ao da loja. Envio sem resposta que aparece lá vira "enviado".
+     Devolve true só quando conseguiu consultar o VM7 agora */
   const verify = async (orderId) => {
     const { rows } = await pool.query(
       `SELECT o.id, o.status, o.total, o.shipping_cost, o.vm7_status, o.vm7_order_number, o.vm7_store, o.vm7_verified, o.vm7_issues, c.cpf,
@@ -304,14 +325,14 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       [orderId],
     );
     const order = rows[0];
-    if (!order) return;
+    if (!order) return false;
     let found;
     try {
       found = await readVm7('/v1/vm7/orders', { store: order.vm7_store, cpf: digits(order.cpf), minutes: order.minutes });
     } catch (error) {
       console.error(`[vm7] Conferência do pedido ${orderId}:`, error.message);
       await pool.query('UPDATE orders SET vm7_verified_at = NOW() WHERE id = $1', [orderId]);
-      return;
+      return false;
     }
     const { rows: taken } = await pool.query(
       'SELECT vm7_order_number AS number FROM orders WHERE id <> $1 AND vm7_store = $2 AND vm7_order_number IS NOT NULL',
@@ -344,6 +365,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       await log(verified ? 'info' : 'warn', verified ? 'verified' : 'mismatch',
         verified ? `Conferido no VM7: pedido nº ${match.NUMERO} igual ao da loja` : text, { orderId, details: match ? { vm7: match } : null });
     }
+    return true;
   };
 
   /* Pedido cancelado na loja é cancelado também no VM7; sem sucesso, tenta de novo a cada conferência */
@@ -355,13 +377,16 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       `UPDATE orders SET vm7_cancel_at = NOW()
         WHERE id = $1 AND status = 'canceled' AND vm7_order_status IS DISTINCT FROM 'Cancelado'
           AND (vm7_cancel_at IS NULL OR vm7_cancel_at < NOW() - INTERVAL '10 minutes')
-        RETURNING vm7_order_id, vm7_order_number, vm7_order_status`,
+        RETURNING vm7_order_id, vm7_order_number, vm7_order_status, vm7_nfe_status, vm7_nfe_number`,
       [orderId],
     );
     const order = rows[0];
     if (!order) return;
     let failure = null;
-    if (!order.vm7_order_id) failure = 'sem o código do pedido para cancelar sozinho';
+    // Nota gerada, ou sem saber se foi: cancelar só o pedido deixaria a nota de pé
+    if (['sending', 'done', 'check'].includes(order.vm7_nfe_status)) {
+      failure = order.vm7_nfe_number ? `a NFe nº ${order.vm7_nfe_number} já foi gerada: cancele a nota lá primeiro` : 'a NFe pode já ter sido gerada: confira a nota lá primeiro';
+    } else if (!order.vm7_order_id) failure = 'sem o código do pedido para cancelar sozinho';
     else if (BILLED.test(order.vm7_order_status || '')) failure = `a situação lá é ${order.vm7_order_status}`;
     else {
       try {
@@ -376,6 +401,58 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
     }
     await pool.query('UPDATE orders SET vm7_cancel_error = $2 WHERE id = $1', [orderId, failure?.slice(0, 500) ?? null]);
     await verify(orderId);
+  };
+
+  /* Fatura o pedido e gera a NFe, sempre a pedido de alguém do painel e nunca de novo sozinho: nota repetida tem efeito fiscal.
+     confirmed = a pessoa conferiu no VM7 que a tentativa sem resposta não gerou nota. Devolve null ou o motivo de não ter gerado */
+  const issueNfe = async (orderId, actor, confirmed = false) => {
+    if (!await verify(orderId)) return 'Não foi possível conferir este pedido no VM7 agora. Nenhuma nota foi pedida.';
+    const { rows: current } = await pool.query(
+      'SELECT vm7_verified, vm7_issues, vm7_order_id, vm7_order_status, vm7_nfe_status FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const order = current[0];
+    if (BILLED.test(order.vm7_order_status || '')) {
+      if (order.vm7_nfe_status === 'check') {
+        await pool.query("UPDATE orders SET vm7_nfe_status = 'done', vm7_nfe_error = NULL WHERE id = $1 AND vm7_nfe_status = 'check'", [orderId]);
+        await log('warn', 'nfe', 'O pedido já consta como faturado no VM7. O número da nota está lá', { orderId, actor });
+        return null;
+      }
+      return `O pedido já está como ${order.vm7_order_status} no VM7.`;
+    }
+    if (!order.vm7_verified) return `O pedido está diferente no VM7: ${order.vm7_issues || 'confira lá'}.`;
+    if (!order.vm7_order_id) return 'Este pedido está sem o código do VM7. Fature direto no VM7.';
+
+    // Reserva: dois cliques, ou blue e green, nunca pedem a mesma nota duas vezes
+    const { rows: claimed } = await pool.query(
+      `UPDATE orders SET vm7_nfe_status = 'sending', vm7_nfe_at = NOW(), vm7_nfe_by = $2, vm7_nfe_error = NULL
+        WHERE id = $1 AND vm7_status = 'sent' AND payment_status = 'paid' AND status <> 'canceled'
+          AND (vm7_nfe_status IS NULL OR vm7_nfe_status = 'error' OR (vm7_nfe_status = 'check' AND $3::boolean))
+        RETURNING vm7_order_id`,
+      [orderId, actor, confirmed],
+    );
+    if (!claimed[0]) return 'Só dá para gerar a NFe de pedido pago, não cancelado e ainda sem nota.';
+
+    try {
+      const nfe = await postNfe(claimed[0].vm7_order_id);
+      await pool.query(
+        `UPDATE orders SET vm7_nfe_status = 'done', vm7_nfe_number = $2, vm7_nfe_series = $3, vm7_nfe_movement_id = $4, vm7_nfe_error = NULL
+          WHERE id = $1`,
+        [orderId, nfe.number, nfe.series, nfe.movementId],
+      );
+      const saved = `NFe nº ${nfe.number}${nfe.series ? `, série ${nfe.series},` : ''} gerada no VM7`;
+      await log(nfe.warnings.length ? 'warn' : 'info', 'nfe', [saved, ...nfe.warnings].join('. '), { orderId, actor, details: { resposta: nfe.response } });
+    } catch (error) {
+      // Só é certo que não há nota quando a API recusou ou nem chegou a receber; o resto precisa ser conferido lá
+      const outcome = error instanceof Vm7Error && error.outcome !== 'check' ? 'error' : 'check';
+      const message = (error instanceof Vm7Error ? error.message : 'Falha inesperada ao gerar a NFe.').replace('recusou o pedido', 'recusou a NFe').slice(0, 500);
+      console.error(`[vm7] NFe do pedido ${orderId} (${outcome}):`, error.message);
+      await pool.query('UPDATE orders SET vm7_nfe_status = $2, vm7_nfe_error = $3 WHERE id = $1', [orderId, outcome, message]);
+      await log('error', 'nfe', message, { orderId, actor });
+      return outcome === 'check' ? `${message} Confira no VM7 se a nota existe antes de tentar de novo.` : message;
+    }
+    await verify(orderId).catch((error) => console.error(`[vm7] Conferência do pedido ${orderId}:`, error.message));
+    return null;
   };
 
   const send = async (orderId, actor = null) => {
@@ -450,6 +527,10 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
         `UPDATE orders SET vm7_status = 'check', vm7_error = 'O envio foi interrompido antes da confirmação do VM7.'
           WHERE vm7_status = 'sending' AND vm7_claimed_at < NOW() - INTERVAL '5 minutes'`,
       );
+      await pool.query(
+        `UPDATE orders SET vm7_nfe_status = 'check', vm7_nfe_error = 'A geração da NFe foi interrompida antes da confirmação do VM7.'
+          WHERE vm7_nfe_status = 'sending' AND vm7_nfe_at < NOW() - INTERVAL '5 minutes'`,
+      );
       // Só pedidos pagos depois que a integração foi ligada: os anteriores podem já ter sido lançados à mão
       const { rows } = await pool.query(
         `SELECT o.id FROM orders o, vm7_sync s
@@ -478,6 +559,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
   };
 
   return {
+    issueNfe,
     /* Envio pelo painel; false = pedido já enviado, em envio, não pago ou cancelado */
     resend: async (orderId, actor) => {
       // Envio sem resposta: procura antes no VM7, para não criar uma segunda venda
