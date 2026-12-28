@@ -1,23 +1,21 @@
-/* Formas geométricas da marca (círculos, losangos, meias-luas e anéis) no fundo da home, do topo até as vitrines.
-   São só imagens de fundo repetidas: acompanham seções de qualquer altura, ficam sempre atrás dos produtos e não pesam.
-   A coluna esquerda, a direita e o meio têm alturas diferentes para o desenho não parecer repetido. */
+/* Formas geométricas da marca no fundo da home, do topo até as vitrines: poucas, claras e só nas laterais.
+   São imagens de fundo repetidas: acompanham seções de qualquer altura, ficam sempre atrás dos produtos e não pesam.
+   As duas colunas têm alturas diferentes para o desenho não parecer repetido. */
 .home-shapes {
   --shapes-base: #f2f4f6;
   --shapes-scale: 0.55;
   background-image:
     linear-gradient(var(--shapes-base), transparent),
     linear-gradient(transparent, var(--shapes-base)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 1000'%3E%3Ccircle cx='10' cy='190' r='150' fill='%23C4D600' opacity='.24'/%3E%3Ccircle cx='10' cy='190' r='185' fill='none' stroke='%23C4D600' stroke-width='3' opacity='.4'/%3E%3Crect x='170' y='330' width='64' height='64' fill='%23002cdb' opacity='.12' transform='rotate(45 202 362)'/%3E%3Crect x='-90' y='500' width='200' height='200' fill='%23061748' opacity='.09' transform='rotate(45 10 600)'/%3E%3Crect x='-115' y='475' width='250' height='250' fill='none' stroke='%23061748' stroke-width='3' opacity='.16' transform='rotate(45 10 600)'/%3E%3Cpath d='M60 900a90 90 0 0 1 180 0z' fill='%23C4D600' opacity='.28'/%3E%3Ccircle cx='280' cy='800' r='14' fill='%23002cdb' opacity='.2'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 1180'%3E%3Crect x='250' y='60' width='210' height='210' fill='%23002cdb' opacity='.1' transform='rotate(45 355 165)'/%3E%3Crect x='222' y='32' width='266' height='266' fill='none' stroke='%23002cdb' stroke-width='3' opacity='.18' transform='rotate(45 355 165)'/%3E%3Ccircle cx='130' cy='330' r='26' fill='none' stroke='%23C4D600' stroke-width='9' opacity='.5'/%3E%3Cpath d='M360 480a130 130 0 0 0 0 260z' fill='%23C4D600' opacity='.28'/%3E%3Cpath d='M360 440a170 170 0 0 0 0 340' fill='none' stroke='%23C4D600' stroke-width='3' opacity='.42'/%3E%3Cpath d='M150 860l70 120h-140z' fill='%23061748' opacity='.09'/%3E%3Ccircle cx='350' cy='1010' r='110' fill='%23061748' opacity='.08'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 1400'%3E%3Ccircle cx='150' cy='240' r='70' fill='none' stroke='%23061748' stroke-width='3' opacity='.13'/%3E%3Crect x='500' y='420' width='90' height='90' fill='%23C4D600' opacity='.22' transform='rotate(45 545 465)'/%3E%3Cpath d='M180 760a80 80 0 0 0 160 0z' fill='%23002cdb' opacity='.09'/%3E%3Ccircle cx='560' cy='960' r='95' fill='%23061748' opacity='.05'/%3E%3Crect x='130' y='1170' width='70' height='70' fill='none' stroke='%23C4D600' stroke-width='5' opacity='.45' transform='rotate(45 165 1205)'/%3E%3C/svg%3E");
-  background-repeat: no-repeat, no-repeat, repeat-y, repeat-y, repeat-y;
-  background-position: top, bottom, left top 40px, right top 90px, center top;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 1900'%3E%3Ccircle cx='0' cy='420' r='150' fill='%23C4D600' opacity='.13'/%3E%3Crect x='-90' y='1330' width='180' height='180' fill='none' stroke='%23061748' stroke-width='3' opacity='.1' transform='rotate(45 0 1420)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 2200'%3E%3Crect x='265' y='805' width='190' height='190' fill='%23002cdb' opacity='.05' transform='rotate(45 360 900)'/%3E%3Cpath d='M360 1750a140 140 0 0 0 0 280' fill='none' stroke='%23C4D600' stroke-width='3' opacity='.32'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat, repeat-y, repeat-y;
+  background-position: top, bottom, left top, right top;
   background-size:
     100% 70px,
     100% 90px,
-    calc(360px * var(--shapes-scale)) calc(1000px * var(--shapes-scale)),
-    calc(360px * var(--shapes-scale)) calc(1180px * var(--shapes-scale)),
-    calc(700px * var(--shapes-scale)) calc(1400px * var(--shapes-scale));
+    calc(360px * var(--shapes-scale)) calc(1900px * var(--shapes-scale)),
+    calc(360px * var(--shapes-scale)) calc(2200px * var(--shapes-scale));
 }
 
 @media (min-width: 640px) {
