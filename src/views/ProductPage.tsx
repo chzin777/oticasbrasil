@@ -667,8 +667,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             )}
           </div>
 
-          {/* RIGHT: Product Details & Configurator (5 Cols) */}
-          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-24">
+          {/* RIGHT: Product Details & Configurator. No computador cabe inteira abaixo do menu e rola sozinha com o mouse em cima */}
+          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-[150px] lg:max-h-[calc(100dvh-198px)] lg:overflow-y-auto lg:[scrollbar-width:thin] lg:[scrollbar-color:#c6cedd_transparent]">
             {/* Title & Brand (no celular fica acima das fotos) */}
             <div className="hidden sm:block">
               <div className="flex items-center justify-between gap-3">
@@ -884,7 +884,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <StockAlertForm productId={product.id} />
               </div>
             ) : (
-              <div ref={setInlineCtaEl} className="flex flex-col gap-2.5">
+              <div ref={setInlineCtaEl} className="flex flex-col gap-2.5 lg:contents">
                 {/* Quantidade */}
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs font-bold text-[#061748] uppercase tracking-wide">Quantidade</span>
@@ -913,7 +913,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="w-full bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 cursor-pointer"
+                  className="w-full shrink-0 bg-[#061748] text-white text-sm font-black py-4 rounded-xl hover:bg-[#0a2470] active:scale-[0.98] transition-all shadow-lg shadow-[#061748]/20 lg:sticky lg:-bottom-2 lg:z-10 lg:[box-shadow:0_16px_0_#fff,0_-8px_12px_#fff] cursor-pointer"
                 >
                   Comprar Agora
                 </button>
