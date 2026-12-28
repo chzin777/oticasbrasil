@@ -3,7 +3,7 @@ import { useNavigate } from '../lib/navigation';
 import { usePromotions } from '../lib/promotions';
 import { useStoreSettings } from '../lib/storeSettings';
 import { FireworksLayer } from './FireworksLayer';
-import { NewYearGlasses, useNewYearCountdown } from './NewYearTheme';
+import { useNewYearCountdown } from './NewYearTheme';
 
 /* Banners de Ano Novo em carrossel (arrasta para o lado ou passa sozinho a cada 5 s).
    Os textos mudam sozinhos depois da meia-noite do dia 31. */
@@ -13,60 +13,42 @@ interface Slide {
   eyebrow: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  /** Mostra a contagem para a virada; no celular ela entra no lugar do texto de apoio */
+  countdown?: boolean;
   cta: string;
   path: string;
-  background: string;
-  image?: { src: string; className: string; alt: string };
+  /** Cor do banner: a foto some nela na direção do texto */
+  shade: string;
+  background?: string;
   photo?: string;
   /** Ponto da foto que fica sempre visível (rosto/óculos), em CSS background-position */
   photoPosition?: string;
-  art?: React.ReactNode;
-  /** Escurece a foto da esquerda para a direita nesta cor (padrão: azul da marca) */
-  shade?: string;
-  dark?: boolean;
+  image?: { src: string; className: string; alt: string };
+  fireworks?: boolean;
+  light?: boolean;
 }
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
+/* Contagem para a virada em blocos: dias, horas, minutos e segundos */
+const COUNT_LABELS: Record<string, string> = { d: 'dias', h: 'horas', min: 'min', s: 'seg' };
 const Countdown: React.FC = () => {
   const { text } = useNewYearCountdown();
   if (!text) return null;
-  return <span className="tabular-nums">Faltam <strong className="text-[#ffd34d]">{text}</strong></span>;
+  return (
+    <span className="flex items-center gap-1.5 sm:gap-2" aria-label={`Faltam ${text} para 2027`}>
+      {text.split(' ').map((part) => {
+        const unit = part.replace(/\d/g, '');
+        return (
+          <span key={unit} className="flex min-w-[42px] flex-col items-center rounded-lg border border-white/20 bg-white/10 px-1.5 py-1 sm:min-w-[54px] sm:py-1.5">
+            <strong className="text-base font-extrabold leading-none tabular-nums text-white sm:text-xl">{part.replace(/\D/g, '')}</strong>
+            <span className="mt-1 text-[9px] font-medium leading-none text-white/75 sm:text-[11px]">{COUNT_LABELS[unit]}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
 };
-
-/* Festa: feixes de luz neon vindos do alto e confetes brilhando */
-const Party: React.FC = () => (
-  <span className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-    {([['58%', '#ff2bd6', -24], ['74%', '#22e4ff', 8], ['90%', '#c4ff3a', 30]] as const).map(([left, color, angle]) => (
-      <span
-        key={left}
-        className="absolute top-[-20%] h-[150%] w-[22%] origin-top"
-        style={{ left, transform: `translateX(-50%) rotate(${angle}deg)`, background: `linear-gradient(180deg, ${color}66 0%, ${color}22 45%, transparent 85%)`, clipPath: 'polygon(46% 0, 54% 0, 100% 100%, 0 100%)' }}
-      />
-    ))}
-  </span>
-);
-
-/* Primeiro nascer do sol do ano, com reflexo no mar */
-const Sunrise: React.FC = () => (
-  <svg viewBox="0 0 900 200" preserveAspectRatio="xMaxYMid slice" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-    <circle cx="795" cy="128" r="92" fill="#ffe9a8" opacity="0.3" />
-    <circle cx="795" cy="128" r="60" fill="#fff3c9" />
-    <rect y="128" width="900" height="72" fill="#0d4f7c" />
-    {[[136, 120], [148, 88], [160, 108], [172, 66], [184, 82]].map(([y, width]) => (
-      <rect key={y} x={795 - width / 2} y={y} width={width} height="5" rx="2.5" fill="#ffe9a8" opacity="0.65" />
-    ))}
-  </svg>
-);
-
-/* Bolhas de champanhe subindo */
-const Bubbles: React.FC = () => (
-  <span className="pointer-events-none absolute inset-0" aria-hidden="true">
-    {[['56%', '20%', 10], ['62%', '70%', 16], ['70%', '12%', 8], ['78%', '34%', 12], ['88%', '14%', 18], ['94%', '58%', 10], ['52%', '84%', 7], ['84%', '86%', 9]].map(([left, top, size]) => (
-      <span key={`${left}-${top}`} className="absolute rounded-full" style={{ left, top, width: size, height: size, border: '1.5px solid #d4a63a', background: 'rgba(255,255,255,0.6)' }} />
-    ))}
-  </span>
-);
 
 export const NewYearBannerCarousel: React.FC<{ maxDiscount: number }> = ({ maxDiscount }) => {
   const navigate = useNavigate();
@@ -79,95 +61,90 @@ export const NewYearBannerCarousel: React.FC<{ maxDiscount: number }> = ({ maxDi
   const settleTimer = useRef(0);
   const freeFrom = freeShipping.enabled && freeShipping.minSubtotal > 0 ? freeShipping.minSubtotal : 0;
 
+  const installments = payment.card.enabled && payment.card.maxInstallments > 1 ? payment.card.maxInstallments : 0;
+  const pixDiscount = payment.pix.enabled && payment.pix.discountPercent > 0 ? payment.pix.discountPercent : 0;
+
   const slides: Slide[] = [
     {
       id: 'virada',
-      eyebrow: arrived ? 'Feliz Ano Novo' : 'Contagem para a virada',
-      title: <>Veja <span className="text-[#dbee2c]">2027</span> com um novo olhar</>,
-      subtitle: arrived ? 'O ano começou. Comece pelos óculos.' : <Countdown />,
+      eyebrow: arrived ? 'Feliz 2027' : 'Contagem para 2027',
+      title: arrived ? <>O ano é novo.<br />O olhar também.</> : 'Ano novo pede um novo olhar.',
+      subtitle: arrived ? 'Comece 2027 com os óculos que você vinha adiando.' : 'Escolha hoje os óculos que vão com você o ano inteiro.',
+      countdown: !arrived,
       cta: 'Escolher meus óculos',
       path: '/todos-os-produtos',
-      background: 'linear-gradient(120deg, #061748 0%, #1a1450 55%, #3a1d6e 100%)',
-      art: (
-        <>
-          {/* Some aos poucos na direção do texto, para não atrapalhar a leitura */}
-          <FireworksLayer className="absolute inset-y-0 right-0 w-[62%]" style={{ maskImage: 'linear-gradient(90deg, transparent, #000 28%)', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 28%)' }} />
-          <NewYearGlasses className="pointer-events-none absolute right-[3%] top-1/2 w-[42%] -translate-y-1/2 rotate-[-5deg] sm:right-[7%] sm:w-[36%]" />
-        </>
-      ),
-      dark: true,
+      shade: '#050b24',
+      background: 'url("/assets/ano-novo/noite.webp") 100% 72% / cover no-repeat #050b24',
+      fireworks: true,
+      image: { src: '/assets/ano-novo/aviador.webp', className: 'left-1/2 top-[7%] w-[68%] -translate-x-1/2 sm:left-auto sm:right-[5%] sm:top-1/2 sm:w-[43%] sm:translate-x-0 sm:-translate-y-1/2', alt: 'Óculos de sol Ray-Ban Aviador dourado' },
     },
     {
       id: 'festa',
-      eyebrow: arrived ? 'O ano é seu' : 'Look da virada',
-      title: <>Brilhe {arrived ? 'em 2027' : 'na virada'} com <span className="whitespace-nowrap text-[#ff8fe9]">Ray-Ban</span></>,
-      subtitle: 'Modelos originais para curtir a noite toda.',
+      eyebrow: arrived ? 'Para sair à noite' : 'Look da virada',
+      title: arrived ? 'Toda noite merece uma boa entrada.' : 'A festa termina. O estilo fica.',
+      subtitle: 'Ray-Ban original para chegar, brilhar e ver o sol nascer.',
       cta: 'Ver óculos de sol',
       path: '/oculos-de-sol',
-      background: '#1a0633',
+      shade: '#140706',
       photo: '/assets/balada.webp',
       photoPosition: '50% 24%',
-      shade: '#1a0633',
-      art: <Party />,
-      dark: true,
     },
     {
       id: 'ofertas',
       eyebrow: 'Ofertas de Ano Novo',
-      title: maxDiscount >= 10 ? <>Comece 2027 com até <span className="whitespace-nowrap text-[#ffd34d]">{maxDiscount}% OFF</span></> : <>Comece 2027 com <span className="text-[#ffd34d]">óculos originais</span></>,
-      cta: 'Ver ofertas',
+      title: maxDiscount >= 10 ? <>Óculos originais com até <span className="whitespace-nowrap text-[#dbee2c]">{maxDiscount}% OFF</span></> : 'Comece o ano com óculos originais.',
+      subtitle: 'As marcas que você já conhece, com preço de fim de ano.',
+      cta: 'Aproveitar as ofertas',
       path: '/todos-os-produtos?lista=ofertas',
-      background: '#16358f',
+      shade: '#10161c',
       photo: '/assets/carroussel/6.webp',
       photoPosition: '50% 30%',
-      shade: '#16358f',
-      dark: true,
     },
     {
       id: 'sol',
       eyebrow: 'Verão 2027',
-      title: <>Pronto para o <span className="text-[#ffe28a]">primeiro sol</span> do ano?</>,
-      cta: 'Ver óculos de sol',
+      title: 'O primeiro sol do ano já tem par.',
+      subtitle: 'Óculos de sol originais para a praia, a estrada e o resto do verão.',
+      cta: 'Escolher óculos de sol',
       path: '/oculos-de-sol',
-      background: 'linear-gradient(100deg, #5a1f5e 0%, #c2415a 48%, #f59a4a 100%)',
-      art: <Sunrise />,
-      image: { src: '/assets/glasses-rayban.webp', className: 'right-[-4%] bottom-[14%] w-[52%] sm:w-[30%] rotate-[-6deg]', alt: 'Óculos de sol Ray-Ban' },
-      dark: true,
+      shade: '#0c2b3a',
+      photo: '/assets/women1.webp',
+      photoPosition: '50% 30%',
     },
     {
       id: 'meta',
-      eyebrow: 'Resolução de Ano Novo',
-      title: <>Sua <span className="text-[#dbee2c]">Meta</span> de 2027 já tem nome: Ray-Ban Meta</>,
-      cta: 'Conhecer',
+      eyebrow: 'Ray-Ban Meta',
+      title: 'Uma Meta que você vai cumprir em 2027.',
+      subtitle: 'Fotos, música e inteligência artificial, sem tirar o celular do bolso.',
+      cta: 'Conhecer o Ray-Ban Meta',
       path: '/rayban-meta',
-      background: '#061748',
+      shade: '#0b1526',
       photo: '/hero-bg.webp',
       photoPosition: '70% 40%',
-      dark: true,
     },
     {
       id: 'frete',
-      eyebrow: 'Ano novo, óculos novos',
-      title: freeFrom
-        ? <>Frete grátis acima de <span className="whitespace-nowrap text-[#dbee2c]">R$&nbsp;{brl(freeFrom)}</span></>
-        : <>Entrega para <span className="text-[#dbee2c]">todo o Brasil</span> ou retire na loja</>,
-      subtitle: freeFrom ? 'Para todo o Brasil, com rastreio.' : undefined,
+      eyebrow: freeFrom ? 'Entrega para todo o Brasil' : 'Entrega ou retirada',
+      title: freeFrom ? 'Seus óculos chegam com frete grátis.' : 'Do nosso balcão para a sua casa.',
+      subtitle: freeFrom ? <>Em compras acima de <strong className="whitespace-nowrap font-bold">R$&nbsp;{brl(freeFrom)}</strong>, com rastreio até a sua porta.</> : 'Entregamos em todo o Brasil, ou você retira na loja.',
       cta: 'Escolher óculos',
       path: '/todos-os-produtos',
-      background: '#061748',
-      photo: '/assets/women1.webp',
-      photoPosition: '50% 30%',
-      dark: true,
+      shade: '#dfe5ec',
+      background: 'radial-gradient(60% 120% at 74% 45%, #ffffff 0%, #eef2f6 45%, #d3dbe4 100%)',
+      image: { src: '/assets/glasses-rayban.webp', className: 'left-1/2 top-[5%] w-[62%] -translate-x-1/2 sm:left-auto sm:right-[8%] sm:top-1/2 sm:w-[38%] sm:translate-x-0 sm:-translate-y-1/2', alt: 'Óculos de sol Ray-Ban preto' },
+      light: true,
     },
     {
       id: 'pagamento',
-      eyebrow: 'Um brinde ao seu bolso',
-      title: <>{payment.card.enabled && payment.card.maxInstallments > 1 ? `Até ${payment.card.maxInstallments}x sem juros` : 'Pague como preferir'}{payment.pix.enabled && payment.pix.discountPercent > 0 ? <> ou <span className="text-[#8a5a00]">{brl(payment.pix.discountPercent)}% OFF no Pix</span></> : null}</>,
-      cta: 'Comprar agora',
+      eyebrow: 'Pague do seu jeito',
+      title: installments ? <>Seus próximos óculos em até <span className="whitespace-nowrap">{installments}x sem juros</span></> : 'Seus próximos óculos, do jeito que cabe no bolso.',
+      subtitle: pixDiscount ? <>{installments ? 'Ou pague' : 'Pague'} no Pix e ganhe <strong className="whitespace-nowrap font-bold">{brl(pixDiscount)}% de desconto</strong> na hora.</> : undefined,
+      cta: 'Escolher armação',
       path: '/armacoes',
-      background: 'linear-gradient(135deg, #fffaf0 0%, #f6e3ae 100%)',
-      art: <Bubbles />,
-      image: { src: '/assets/glasses1.webp', className: 'right-[-4%] bottom-[6%] w-[46%] sm:w-[22%] rotate-[-4deg]', alt: 'Óculos' },
+      shade: '#ecdfc4',
+      background: 'radial-gradient(60% 120% at 74% 45%, #fffdf7 0%, #f6ecd6 45%, #e2d0a8 100%)',
+      image: { src: '/assets/ano-novo/redondo.webp', className: 'left-1/2 top-[8%] w-[62%] -translate-x-1/2 sm:left-auto sm:right-[7%] sm:top-1/2 sm:w-[40%] sm:translate-x-0 sm:-translate-y-1/2', alt: 'Óculos Ray-Ban redondo dourado' },
+      light: true,
     },
   ];
 
@@ -223,7 +200,7 @@ export const NewYearBannerCarousel: React.FC<{ maxDiscount: number }> = ({ maxDi
           aria-roledescription="carrossel"
         >
           {[...slides, { ...slides[0], id: `${slides[0].id}-loop` }].map((slide, index) => {
-            const shade = slide.shade ?? '#061748';
+            const { shade, light } = slide;
             return (
               <button
                 key={slide.id}
@@ -232,35 +209,47 @@ export const NewYearBannerCarousel: React.FC<{ maxDiscount: number }> = ({ maxDi
                 aria-hidden={index === slides.length ? true : undefined}
                 tabIndex={index === slides.length ? -1 : undefined}
                 aria-label={`Banner ${(index % slides.length) + 1} de ${slides.length}: ${slide.cta}`}
-                className="relative aspect-[16/9] sm:aspect-[16/5] lg:aspect-[9/2] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
-                style={{ background: slide.background }}
+                className="group/slide relative aspect-[10/9] sm:aspect-[16/7] lg:aspect-[10/3] w-full shrink-0 snap-start overflow-hidden text-left cursor-pointer"
+                style={{ background: slide.background ?? shade }}
               >
-                {/* Foto: no celular ocupa o banner todo; no computador só a parte da direita (assim não corta o rosto) */}
+                {/* Foto: no celular em cima, sumindo no texto; no computador só a parte da direita (assim não corta o rosto) */}
                 {slide.photo && (
+                  <span
+                    className="absolute inset-x-0 top-0 h-[72%] sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[62%]"
+                    style={{ backgroundImage: seen.has(index % slides.length) ? `url("${slide.photo}")` : undefined, backgroundSize: 'cover', backgroundPosition: slide.photoPosition }}
+                    aria-hidden="true"
+                  />
+                )}
+                {slide.fireworks && (
+                  <FireworksLayer className="absolute inset-x-0 top-0 h-[70%] sm:inset-y-0 sm:left-auto sm:right-0 sm:h-full sm:w-[62%]" />
+                )}
+                {!light && (
                   <>
-                    <span
-                      className="absolute inset-y-0 right-0 w-full sm:w-[62%]"
-                      style={{ backgroundImage: seen.has(index % slides.length) ? `url("${slide.photo}")` : undefined, backgroundSize: 'cover', backgroundPosition: slide.photoPosition ?? '70% center' }}
-                      aria-hidden="true"
-                    />
-                    <span className="absolute inset-0 sm:hidden" style={{ background: `linear-gradient(90deg, ${shade}e6 0%, ${shade}99 45%, transparent 100%)` }} aria-hidden="true" />
-                    <span className="absolute inset-0 hidden sm:block" style={{ background: `linear-gradient(90deg, ${shade} 0%, ${shade} 38%, ${shade}b3 50%, transparent 70%)` }} aria-hidden="true" />
+                    <span className="absolute inset-0 sm:hidden" style={{ background: `linear-gradient(0deg, ${shade} 0%, ${shade} 30%, ${shade}cc 48%, transparent 74%)` }} aria-hidden="true" />
+                    <span className="absolute inset-0 hidden sm:block" style={{ background: slide.photo ? `linear-gradient(90deg, ${shade} 38%, ${shade}cc 48%, ${shade}40 62%, transparent 76%)` : `linear-gradient(90deg, ${shade}e6 0%, ${shade}99 40%, transparent 62%)` }} aria-hidden="true" />
                   </>
                 )}
-                {slide.art}
                 {slide.image && (
-                  <img src={slide.image.src} alt={slide.image.alt} loading="lazy" className={`pointer-events-none absolute drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] ${slide.image.className} sm:!right-[8%]`} />
+                  <img src={slide.image.src} alt={slide.image.alt} loading={index === 0 ? 'eager' : 'lazy'} className={`pointer-events-none absolute transition-transform duration-500 ${light ? 'drop-shadow-[0_18px_16px_rgba(40,30,10,0.28)]' : 'drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)]'} motion-safe:group-hover/slide:scale-[1.03] ${slide.image.className}`} />
                 )}
-                <span className="relative flex h-full max-w-[60%] sm:max-w-[52%] flex-col justify-center gap-1.5 p-4 sm:gap-2.5 sm:p-10 lg:px-16">
-                  <span className={`text-[10px] sm:text-sm font-bold uppercase tracking-[0.14em] ${slide.dark ? 'text-[#ffe28a]' : 'text-[#8a5a00]'}`}>{slide.eyebrow}</span>
-                  <span className={`text-lg sm:text-4xl lg:text-[44px] font-black leading-tight ${slide.dark ? 'text-white' : 'text-[#061748]'}`}>{slide.title}</span>
-                  {slide.subtitle && <span className="text-[11px] sm:text-base text-white/90">{slide.subtitle}</span>}
-                  <span
-                    className="mt-1 inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-black sm:mt-2 sm:px-6 sm:py-3 sm:text-base"
-                    style={slide.dark ? { background: '#C4D600', color: '#061748' } : { background: '#061748', color: '#ffffff' }}
-                  >
-                    {slide.cta}
-                    <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                <span className={`relative flex h-full flex-col justify-end p-5 pb-5 sm:max-w-[50%] sm:justify-center sm:p-8 lg:pl-16 lg:pr-0 ${light ? 'text-[#061748]' : 'text-white'}`}>
+                  <span className={`text-xs font-semibold sm:text-base ${light ? 'text-[#4a5671]' : 'text-[#ffe0a0]'}`}>{slide.eyebrow}</span>
+                  <span className="mt-1 text-balance text-[25px] font-extrabold leading-[1.08] tracking-[-0.03em] sm:mt-2 sm:text-[32px] lg:text-[clamp(38px,3.8vw,52px)] lg:leading-[1.04]">{slide.title}</span>
+                  {slide.subtitle && <span className={`mt-1.5 max-w-[44ch] text-pretty text-[13px] leading-snug sm:mt-3 sm:text-base lg:text-lg ${slide.countdown ? 'hidden xl:block' : 'sm:hidden lg:block'} ${light ? 'text-[#3b4763]' : 'text-white/85'}`}>{slide.subtitle}</span>}
+                  <span className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-5 lg:mt-6">
+                    {slide.countdown && <Countdown />}
+                    <span
+                      className="inline-flex w-fit items-center gap-3 whitespace-nowrap rounded-full py-1.5 pl-5 pr-1.5 text-sm font-bold shadow-[0_8px_24px_rgba(0,0,0,0.25)] sm:pl-7 sm:text-base lg:text-lg"
+                      style={light ? { background: '#061748', color: '#ffffff' } : { background: '#C4D600', color: '#061748' }}
+                    >
+                      {slide.cta}
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-full transition-transform group-hover/slide:translate-x-0.5 sm:h-10 sm:w-10"
+                        style={light ? { background: '#C4D600', color: '#061748' } : { background: '#061748', color: '#ffffff' }}
+                      >
+                        <span className="material-symbols-outlined text-[18px] sm:text-[20px]">arrow_forward</span>
+                      </span>
+                    </span>
                   </span>
                 </span>
               </button>

@@ -54,48 +54,6 @@ export const NewYearGarland: React.FC = () => (
   </>
 );
 
-/* Luzes desfocadas no reflexo das lentes: distância do centro, altura, raio e cor */
-const LENS_LIGHTS: [number, number, number, string][] = [
-  [-58, 66, 13, '#f1c75b'], [-22, 46, 8, '#C4D600'], [26, 54, 15, '#f1c75b'], [62, 82, 9, '#7cc4ff'],
-  [-68, 176, 10, '#7cc4ff'], [-28, 196, 14, '#C4D600'], [20, 190, 9, '#ffffff'], [56, 172, 14, '#f1a93b'],
-];
-
-/* Os óculos de 2027: cada lente leva metade do ano e reflete as luzes da festa */
-export const NewYearGlasses: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 520 236" className={className} role="img" aria-label="Óculos com 2027 nas lentes">
-    <defs>
-      <linearGradient id="ny-lens" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#3a2a86" />
-        <stop offset="0.55" stopColor="#14103f" />
-        <stop offset="1" stopColor="#070a26" />
-      </linearGradient>
-      <linearGradient id="ny-gold" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#fff0b8" />
-        <stop offset="0.45" stopColor="#e8b93c" />
-        <stop offset="1" stopColor="#f6dc8b" />
-      </linearGradient>
-      <clipPath id="ny-left"><circle cx="138" cy="122" r="96" /></clipPath>
-      <clipPath id="ny-right"><circle cx="382" cy="122" r="96" /></clipPath>
-    </defs>
-    <g fill="none" stroke="url(#ny-gold)" strokeWidth="13" strokeLinecap="round">
-      <path d="M232 104 Q260 72 288 104" />
-      <path d="M44 100 L12 82" />
-      <path d="M476 100 L508 82" />
-    </g>
-    {([[138, 'ny-left', '20'], [382, 'ny-right', '27']] as const).map(([x, clip, digits]) => (
-      <g key={clip}>
-        <circle cx={x} cy="122" r="96" fill="url(#ny-lens)" />
-        <g clipPath={`url(#${clip})`}>
-          {LENS_LIGHTS.map(([dx, y, radius, color]) => <circle key={`${dx}-${y}`} cx={x + dx} cy={y} r={radius} fill={color} opacity="0.35" />)}
-          <path d={`M${x - 90} 60 L${x - 40} 20 L${x - 96} 190 Z`} fill="#fff" opacity="0.1" />
-        </g>
-        <text x={x} y="160" textAnchor="middle" fontSize="108" fontWeight="900" fill="#fff" stroke="#070a26" strokeWidth="8" paintOrder="stroke">{digits}</text>
-        <circle cx={x} cy="122" r="96" fill="none" stroke="url(#ny-gold)" strokeWidth="13" />
-      </g>
-    ))}
-  </svg>
-);
-
 interface SeasonalCoupon {
   code: string;
   discountPercent: number;
