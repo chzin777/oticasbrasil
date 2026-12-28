@@ -43,6 +43,8 @@ export const metadata: Metadata = {
   applicationName: 'Óticas Brasil',
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
   manifest: '/site.webmanifest',
+  // O site é sempre claro: impede a extensão Dark Reader de escurecer a página (o modo escuro do navegador é recusado pelo colorScheme abaixo)
+  other: { 'darkreader-lock': 'true' },
   icons: {
     icon: [
       { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
