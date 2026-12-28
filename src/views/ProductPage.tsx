@@ -106,32 +106,34 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Infinite scroll: use fixed card dimensions to avoid layout-dependent jumps
+  // Infinite scroll: o card acompanha a largura da coluna, então a medida é lida na hora
   useEffect(() => {
     const container = similarRef.current;
     if (!container || similarProducts.length === 0) return;
 
-    const CARD_W = 256;
-    const GAP = 16;
-    const SET_WIDTH = similarProducts.length * (CARD_W + GAP);
+    const measure = () => {
+      const cardWidth = container.firstElementChild?.getBoundingClientRect().width || 256;
+      return { cardWidth, setWidth: similarProducts.length * (cardWidth + 16) };
+    };
 
     // Initialize at the start of the middle set
-    container.scrollLeft = SET_WIDTH;
+    container.scrollLeft = measure().setWidth;
 
     const handleScroll = () => {
       if (isScrollingProgrammatically.current) return;
       const { scrollLeft } = container;
+      const { cardWidth, setWidth } = measure();
 
       // User scrolled into the left clone → jump forward by one set
-      if (scrollLeft < SET_WIDTH - CARD_W) {
+      if (scrollLeft < setWidth - cardWidth) {
         isScrollingProgrammatically.current = true;
-        container.scrollLeft = scrollLeft + SET_WIDTH;
+        container.scrollLeft = scrollLeft + setWidth;
         requestAnimationFrame(() => { isScrollingProgrammatically.current = false; });
       }
       // User scrolled into the right clone → jump back by one set
-      else if (scrollLeft >= SET_WIDTH * 2 - CARD_W) {
+      else if (scrollLeft >= setWidth * 2 - cardWidth) {
         isScrollingProgrammatically.current = true;
-        container.scrollLeft = scrollLeft - SET_WIDTH;
+        container.scrollLeft = scrollLeft - setWidth;
         requestAnimationFrame(() => { isScrollingProgrammatically.current = false; });
       }
     };
@@ -144,9 +146,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     const container = similarRef.current;
     if (!container || similarProducts.length === 0) return;
 
-    const CARD_W = 256;
-    const GAP = 16;
-    const STEP = (CARD_W + GAP) * 4;
+    // Passa os cards que cabem inteiros na tela
+    const card = (container.firstElementChild?.getBoundingClientRect().width || 256) + 16;
+    const STEP = card * Math.max(1, Math.floor((container.clientWidth + 16) / card));
 
     // Use relative scrollBy so the browser always animates in the correct direction.
     // The infinite-scroll handler will silently reposition after the animation ends.
@@ -285,7 +287,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   return (
     <div className="w-full bg-[#f7f9fb] pb-28 lg:pb-16">
       {/* Breadcrumb */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12 py-2.5 sm:py-4">
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-2.5 sm:py-4">
         <nav className="text-[11px] sm:text-xs text-[#767680] flex items-center gap-1.5 whitespace-nowrap overflow-hidden">
           <button type="button" onClick={() => navigate('/')} className="hover:text-[#061748] cursor-pointer">Início</button>
           <span>/</span>
@@ -302,12 +304,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       </div>
 
       {/* Main PDP Grid */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-12">
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6">
         {/* Celular: fotos → compra (título, preço, opções) → detalhes. Desktop: fotos e detalhes à esquerda, compra fixa à direita */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-x-8 xl:gap-x-12 lg:gap-y-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_480px] gap-4 lg:gap-x-6 xl:gap-x-8 lg:gap-y-4 items-start">
 
           {/* LEFT: Product Gallery & Virtual Try-On (7 Cols) */}
-          <div className="order-1 lg:col-span-7 lg:col-start-1 lg:row-start-1 flex flex-col gap-4">
+          <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1 flex flex-col gap-4">
             {/* Celular: marca, referência e nome acima das fotos */}
             <div className="sm:hidden">
               <div className="flex items-center justify-between gap-3">
@@ -487,7 +489,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
           </div>
 
           {/* Detalhes do produto: no celular vêm depois da compra; no desktop ficam abaixo das fotos */}
-          <div className="order-3 lg:col-span-7 lg:col-start-1 lg:row-start-2 flex flex-col gap-4">
+          <div className="order-3 min-w-0 lg:col-start-1 lg:row-start-2 flex flex-col gap-4">
 
             {/* Info Cards Row - Below Images */}
             {infoCardCount > 0 && (
@@ -601,7 +603,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                       pixDiscountPercent={pixDiscountPercent}
                       onSelectProduct={(item) => onSelectProduct?.(item)}
                       onGoToCheckoutWithProduct={(item) => onGoToCheckoutWithProduct?.(item)}
-                      className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] snap-start"
+                      className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] lg:w-[calc((100%_-_2rem)/2.5)] lg:max-w-none xl:w-[calc((100%_-_3rem)/3.5)] snap-start"
                     />
                   ))}
                 </div>
@@ -666,7 +668,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
           </div>
 
           {/* RIGHT: Product Details & Configurator (5 Cols) */}
-          <div className="order-2 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-24">
+          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start -mx-4 sm:mx-0 flex flex-col gap-4 bg-white p-4 sm:p-5 md:p-6 sm:rounded-3xl border-y sm:border border-[#eceef0] sm:shadow-sm lg:sticky lg:top-24">
             {/* Title & Brand (no celular fica acima das fotos) */}
             <div className="hidden sm:block">
               <div className="flex items-center justify-between gap-3">

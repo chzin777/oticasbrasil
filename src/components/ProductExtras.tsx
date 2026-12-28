@@ -69,8 +69,9 @@ export const ProductMiniShelf: React.FC<{
   const scroll = (direction: 'left' | 'right') => {
     const row = rowRef.current;
     if (!row) return;
-    // Passa uma "página" de cards (a largura visível da faixa)
-    row.scrollBy({ left: (direction === 'right' ? 1 : -1) * Math.max(272, row.clientWidth - 16), behavior: 'smooth' });
+    // Passa os cards que cabem inteiros na faixa
+    const card = (row.firstElementChild?.getBoundingClientRect().width || 256) + 16;
+    row.scrollBy({ left: (direction === 'right' ? 1 : -1) * card * Math.max(1, Math.floor((row.clientWidth + 16) / card)), behavior: 'smooth' });
   };
   const arrowCls = 'w-8 h-8 rounded-full border border-[#e0e3e5] flex items-center justify-center hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer';
   return (
@@ -97,7 +98,7 @@ export const ProductMiniShelf: React.FC<{
             pixDiscountPercent={pixDiscountPercent}
             onSelectProduct={(item) => (onSelectProduct ? onSelectProduct(item) : navigate(productPath(item)))}
             onGoToCheckoutWithProduct={(item) => (onGoToCheckoutWithProduct ? onGoToCheckoutWithProduct(item) : navigate(productPath(item)))}
-            className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] snap-start"
+            className="flex-none w-[75vw] max-w-[256px] sm:w-[256px] lg:w-[calc((100%_-_2rem)/2.5)] lg:max-w-none xl:w-[calc((100%_-_3rem)/3.5)] snap-start"
           />
         ))}
       </div>
