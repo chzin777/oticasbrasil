@@ -9,8 +9,8 @@ import { useIsWide } from '../lib/useMedia';
 /* Fileira que se arrasta para o lado: 1 card e meio na tela (o pedaço do segundo mostra que dá para arrastar);
    no computador usa o mesmo card (e tamanho) das outras vitrines da home, com troca de foto ao passar o mouse;
    carrega mais 10 quando chega perto do fim e termina com "Ver todas" */
-export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void; endsAt?: string | null }> = ({
-  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct, endsAt = null,
+export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void; endsAt?: string | null; /** Sem cabeçalho (quem usa já tem título): no computador as setas ficam sobre as pontas da fileira */ bare?: boolean }> = ({
+  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct, endsAt = null, bare = false,
 }) => {
   const openProduct = (item: EyewearProduct) => navigate(productPath(item));
   const navigate = useNavigate();
@@ -24,8 +24,8 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
   };
   if (!products.length) return null;
   return (
-    <section className={className}>
-      {(title || morePath) && (
+    <section className={`${className} ${bare ? 'relative' : ''}`}>
+      {!bare && (title || morePath) && (
         <div className="flex items-end justify-between gap-3 px-4 pb-2 sm:px-0 sm:pb-3">
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words text-base sm:text-2xl font-bold text-[#061748]">
@@ -94,6 +94,17 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
           </button>
         )}
       </div>
+      {bare && isWide && products.length > 2 && [-1, 1].map((direction) => (
+        <button
+          key={direction}
+          type="button"
+          onClick={() => slide(direction as 1 | -1)}
+          aria-label={direction < 0 ? 'Produtos anteriores' : 'Próximos produtos'}
+          className={`absolute top-24 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#061748] shadow-lg ring-1 ring-[#061748]/10 transition-colors hover:bg-[#d6e82a] cursor-pointer ${direction < 0 ? '-left-4' : '-right-4'}`}
+        >
+          <span className="material-symbols-outlined text-[24px]">{direction < 0 ? 'chevron_left' : 'chevron_right'}</span>
+        </button>
+      ))}
     </section>
   );
 };

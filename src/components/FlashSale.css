@@ -1,0 +1,22 @@
+/* Painel do saldão: azul-marinho da marca com um brilho quente no canto; os cards claros saltam sobre ele */
+.flash-sale {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(232, 57, 47, 0.55) 0%, transparent 55%),
+    linear-gradient(120deg, #061748 0%, #0b2163 100%);
+}
+
+/* Dentro do painel o contorno já destaca: sem o brilho vermelho em volta de cada card */
+.flash-sale .flash-card {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flash-sale-row {
+    animation: flash-sale-in 0.35s ease-out;
+  }
+}
+
+@keyframes flash-sale-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}

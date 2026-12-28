@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { FlashOfferShelves } from '../components/ProductPromotions';
+import { FlashSale } from '../components/FlashSale';
 import '../components/HomeShapes.css';
 import { useCatalogProducts } from '../lib/siteStore';
 import { MobileRowSkeleton } from '../components/ProductSkeleton';
@@ -10,7 +10,7 @@ import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { buildHomeShelves } from '../lib/homeShelves';
-import { usePromotions, flashOfferPath } from '../lib/promotions';
+import { usePromotions } from '../lib/promotions';
 import { HomeShelf } from '../components/HomeShelf';
 import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
 import { getNativeSectionLayout } from '../lib/pageLayout';
@@ -150,21 +150,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   const shelvesFor = (placement: HomeListPlacement) => home.lists.filter(({ list }) => list.placement === placement && !risesToTop(list));
   /* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago): primeiras vitrines da página, antes das Ofertas do dia */
   const renderFlashShelves = (flush: boolean) => (
-    <FlashOfferShelves
-      products={CATALOG_PRODUCTS}
+    <FlashSale
+      shelves={home.flash}
       flush={flush}
-      renderShelf={(offerId) => (
-        <HomeShelf
-          list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: 40, active: true, placement: 'featured', rows: 1 }}
-          products={home.flash.get(offerId) ?? []}
-          variant="row"
-          flush={flush}
-          morePath={flashOfferPath(offerId)}
-          pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-          onSelectProduct={onSelectProduct}
-          onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-        />
-      )}
+      pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+      onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
     />
   );
   const [internalHeroTheme, setInternalHeroTheme] = useState<HeroTheme>('default');
@@ -208,7 +198,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
-      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="home-shapes home-shapes-white bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">
+      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="home-shapes bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">
 
         {!hasProducts && (
           <>
@@ -257,7 +247,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
-      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="home-shapes home-shapes-white bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
+      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="home-shapes bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
         <div className="flex flex-col gap-6 sm:gap-20">
           {shelvesFor('exclusive').map(({ list, items }) => (
             <HomeShelf

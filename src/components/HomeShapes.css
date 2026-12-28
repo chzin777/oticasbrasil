@@ -1,24 +1,18 @@
-/* Formas geométricas da marca no fundo da home, do topo até as vitrines: poucas, claras e só nas laterais.
-   São imagens de fundo repetidas: acompanham seções de qualquer altura, ficam sempre atrás dos produtos e não pesam.
-   As duas colunas têm alturas diferentes para o desenho não parecer repetido. */
+/* Formas geométricas da marca no fundo da home, do topo até as vitrines. De propósito quase nada: por seção, um círculo
+   claro na direita e, só no computador, um losango de contorno na esquerda. Não repetem e ficam sempre atrás dos produtos. */
 .home-shapes {
-  --shapes-base: #f2f4f6;
-  --shapes-scale: 0.55;
-  background-image:
-    linear-gradient(var(--shapes-base), transparent),
-    linear-gradient(transparent, var(--shapes-base)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 1900'%3E%3Ccircle cx='0' cy='420' r='150' fill='%23C4D600' opacity='.13'/%3E%3Crect x='-90' y='1330' width='180' height='180' fill='none' stroke='%23061748' stroke-width='3' opacity='.1' transform='rotate(45 0 1420)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 2200'%3E%3Crect x='265' y='805' width='190' height='190' fill='%23002cdb' opacity='.05' transform='rotate(45 360 900)'/%3E%3Cpath d='M360 1750a140 140 0 0 0 0 280' fill='none' stroke='%23C4D600' stroke-width='3' opacity='.32'/%3E%3C/svg%3E");
-  background-repeat: no-repeat, no-repeat, repeat-y, repeat-y;
-  background-position: top, bottom, left top, right top;
-  background-size:
-    100% 70px,
-    100% 90px,
-    calc(360px * var(--shapes-scale)) calc(1900px * var(--shapes-scale)),
-    calc(360px * var(--shapes-scale)) calc(2200px * var(--shapes-scale));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400'%3E%3Ccircle cx='200' cy='200' r='200' fill='%23C4D600' opacity='.08'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 62%;
+  background-size: 90px 180px;
 }
 
 @media (min-width: 640px) {
-  .home-shapes { --shapes-scale: 1; }
-  .home-shapes-white { --shapes-base: #ffffff; }
+  .home-shapes {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400'%3E%3Ccircle cx='200' cy='200' r='200' fill='%23C4D600' opacity='.09'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 320'%3E%3Cpath d='M0 4L156 160L0 316' fill='none' stroke='%23061748' stroke-width='2' opacity='.07'/%3E%3C/svg%3E");
+    background-position: right 58%, left 88%;
+    background-size: 200px 400px, 150px 300px;
+  }
 }
