@@ -140,7 +140,7 @@ export const FlashSale: React.FC<{
         )}
 
         <div id="flash-panel" role={single ? undefined : 'tabpanel'} aria-labelledby={single ? undefined : `flash-tab-${active.offer.id}`} key={active.offer.id} className="flash-sale-row mt-4 sm:mt-5">
-          <MobileProductRow bare title="" products={active.items} morePath={flashOfferPath(active.offer.id)} pixDiscountPercent={pixDiscountPercent} className="" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
+          <MobileProductRow bare twoRows title="" products={active.items} morePath={flashOfferPath(active.offer.id)} pixDiscountPercent={pixDiscountPercent} className="" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
         </div>
 
         <div className="mt-3 px-4 text-center sm:mt-5 sm:px-0">

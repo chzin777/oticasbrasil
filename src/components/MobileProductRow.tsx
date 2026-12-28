@@ -9,13 +9,16 @@ import { useIsWide } from '../lib/useMedia';
 /* Fileira que se arrasta para o lado: 1 card e meio na tela (o pedaço do segundo mostra que dá para arrastar);
    no computador usa o mesmo card (e tamanho) das outras vitrines da home, com troca de foto ao passar o mouse;
    carrega mais 10 quando chega perto do fim e termina com "Ver todas" */
-export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void; endsAt?: string | null; /** Sem cabeçalho (quem usa já tem título): no computador as setas ficam sobre as pontas da fileira */ bare?: boolean }> = ({
-  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct, endsAt = null, bare = false,
+export const MobileProductRow: React.FC<{ title: string; subtitle?: string; products: EyewearProduct[]; morePath?: string; pixDiscountPercent: number; className?: string; onGoToCheckoutWithProduct?: (product: EyewearProduct) => void; endsAt?: string | null; /** Sem cabeçalho (quem usa já tem título): no computador as setas ficam sobre as pontas da fileira */ bare?: boolean; /** Duas linhas de produtos, uma embaixo da outra (com poucos produtos continua uma só) */ twoRows?: boolean }> = ({
+  title, subtitle, products, morePath, pixDiscountPercent, className = 'mt-5', onGoToCheckoutWithProduct, endsAt = null, bare = false, twoRows = false,
 }) => {
   const openProduct = (item: EyewearProduct) => navigate(productPath(item));
   const navigate = useNavigate();
   const isWide = useIsWide();
-  const [visibleCount, setVisibleCount] = useState(10);
+  const [visibleCount, setVisibleCount] = useState(twoRows ? 20 : 10);
+  // 7 produtos + "Ver todas" já fecham as duas linhas de 4 do computador
+  const stacked = twoRows && products.length >= 7;
+  const cardWidth = stacked ? '' : 'w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)]';
   const rowRef = useRef<HTMLDivElement>(null);
   // Computador: setas para passar a fileira (no celular é só arrastar)
   const slide = (direction: 1 | -1) => {
@@ -68,10 +71,10 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
             setVisibleCount((count) => Math.min(products.length, count + 10));
           }
         }}
-        className="flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 sm:scroll-px-0 sm:gap-4 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={`${stacked ? 'grid grid-flow-col grid-rows-2 auto-cols-[min(62vw,280px)] sm:auto-cols-[calc(50%_-_0.5rem)] lg:auto-cols-[calc(33.333%_-_0.667rem)] xl:auto-cols-[calc(25%_-_0.75rem)]' : 'flex'} snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-2 sm:scroll-px-0 sm:gap-4 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       >
         {products.slice(0, visibleCount).map((product) => (
-          <div key={product.id} className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start">
+          <div key={product.id} className={`flex min-w-0 ${cardWidth} shrink-0 snap-start`}>
             {isWide ? (
               <div className="w-full">
                 <ProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={openProduct} onGoToCheckoutWithProduct={onGoToCheckoutWithProduct ?? openProduct} className="h-full" />
@@ -87,7 +90,7 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
           <button
             type="button"
             onClick={() => navigate(morePath)}
-            className="flex w-[62vw] max-w-[280px] sm:max-w-none sm:w-[calc(50%_-_0.5rem)] lg:w-[calc(33.333%_-_0.667rem)] xl:w-[calc(25%_-_0.75rem)] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer"
+            className={`flex ${cardWidth} ${stacked && products.length % 2 === 0 ? 'row-span-2' : ''} shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c6c9d2] bg-white text-sm font-bold text-[#4156b8] cursor-pointer`}
           >
             <span className="material-symbols-outlined text-[28px]">arrow_forward</span>
             Ver todas
@@ -100,7 +103,7 @@ export const MobileProductRow: React.FC<{ title: string; subtitle?: string; prod
           type="button"
           onClick={() => slide(direction as 1 | -1)}
           aria-label={direction < 0 ? 'Produtos anteriores' : 'Próximos produtos'}
-          className={`absolute top-24 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#061748] shadow-lg ring-1 ring-[#061748]/10 transition-colors hover:bg-[#d6e82a] cursor-pointer ${direction < 0 ? '-left-4' : '-right-4'}`}
+          className={`absolute ${stacked ? 'top-1/2 -translate-y-1/2' : 'top-24'} z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#061748] shadow-lg ring-1 ring-[#061748]/10 transition-colors hover:bg-[#d6e82a] cursor-pointer ${direction < 0 ? '-left-4' : '-right-4'}`}
         >
           <span className="material-symbols-outlined text-[24px]">{direction < 0 ? 'chevron_left' : 'chevron_right'}</span>
         </button>
