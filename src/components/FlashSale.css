@@ -1,13 +1,19 @@
-/* Painel do saldão: azul-marinho da marca com um brilho quente no canto; os cards claros saltam sobre ele */
-.flash-sale {
-  background:
-    radial-gradient(90% 120% at 100% 0%, rgba(232, 57, 47, 0.55) 0%, transparent 55%),
-    linear-gradient(120deg, #061748 0%, #0b2163 100%);
-}
-
-/* Dentro do painel o contorno já destaca: sem o brilho vermelho em volta de cada card */
+/* Na vitrine o contorno já destaca: o brilho em volta do card era cortado pela borda da fileira */
 .flash-sale .flash-card {
   box-shadow: none;
+}
+
+/* Bico da aba escolhida apontando para os produtos dela */
+.flash-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  background: #061748;
+  border-radius: 0 0 3px 0;
+  transform: translateX(-50%) rotate(45deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
