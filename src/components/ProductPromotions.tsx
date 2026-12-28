@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { EyewearProduct, OrderItem } from '../types';
 import { useCatalogProducts } from '../lib/siteStore';
-import { evaluateFreeShipping, FreeShippingConfig, matchesScope, useCountdown, usePromotions } from '../lib/promotions';
+import { evaluateFreeShipping, flashOfferPath, FreeShippingConfig, matchesScope, useCountdown, usePromotions } from '../lib/promotions';
+import { useNavigate } from '../lib/navigation';
 import { ProductCardImage } from './ProductCardImage';
 
 const brl = (value: number) => `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}`;
@@ -308,6 +309,7 @@ export const FlashOfferShelves: React.FC<{
   flush?: boolean;
 }> = ({ products, renderShelf, flush = false }) => {
   const { flashOffers } = usePromotions();
+  const navigate = useNavigate();
   const running = flashOffers
     .filter((offer) => offer.showOnHome)
     .map((offer) => ({ offer, items: products.filter((product) => product.flashOffer?.id === offer.id) }))
@@ -318,10 +320,20 @@ export const FlashOfferShelves: React.FC<{
       {running.map(({ offer, items }) => (
         <div key={offer.id} className="flex flex-col gap-4">
           <div className={`max-w-[1440px] w-full mx-auto ${flush ? 'px-3 sm:px-0' : 'px-4 sm:px-8 md:px-12'}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#e8392f] to-[#f7915e] px-5 py-4 text-white shadow-lg shadow-[#e8392f]/20">
+            {/* A faixa inteira abre a listagem só com os produtos da oferta */}
+            <a
+              href={flashOfferPath(offer.id)}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                navigate(flashOfferPath(offer.id));
+              }}
+              className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#e8392f] to-[#f7915e] px-5 py-4 text-white shadow-lg shadow-[#e8392f]/20 transition-shadow hover:shadow-xl hover:shadow-[#e8392f]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#061748]"
+            >
               <h2 className="flex items-center gap-2 text-xl sm:text-2xl font-black tracking-tight">
                 <span className="material-symbols-outlined text-[28px]">bolt</span>
                 {offer.name}
+                <span className="material-symbols-outlined text-[22px] transition-transform group-hover:translate-x-1">arrow_forward</span>
               </h2>
               {offer.endsAt && (
                 <p className="flex items-center gap-2 text-sm font-bold">
@@ -330,7 +342,7 @@ export const FlashOfferShelves: React.FC<{
                   <Countdown endsAt={offer.endsAt} className="rounded-lg bg-white/20 px-2.5 py-1 text-base font-black" />
                 </p>
               )}
-            </div>
+            </a>
           </div>
           {renderShelf(offer.id, items)}
         </div>

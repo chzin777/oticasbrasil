@@ -10,6 +10,7 @@ import { getEditableFilterOptions, getHomeLists, getProductTags, resolveHomeList
 import { HomeShelf } from '../components/HomeShelf';
 import { useStoreSettings } from '../lib/storeSettings';
 import { productPath } from '../lib/productUrl';
+import { promotionsSettled, usePromotions } from '../lib/promotions';
 import { useMonthSoldOf } from '../lib/salesStats';
 
 interface FramesPageProps {
@@ -19,10 +20,10 @@ interface FramesPageProps {
 }
 
 /* Listas abertas pelos atalhos da home: /todos-os-produtos?lista=ofertas | mais-vendidos | novos | presentes,
-   ?marca=RAY BAN, ?genero=masculino|feminino (etiquetas "Masculino"/"Feminino"/"Unissex" do painel) e ?ate=299 */
+   ?marca=RAY BAN, ?genero=masculino|feminino (etiquetas "Masculino"/"Feminino"/"Unissex" do painel) ?ate=299 e ?oferta=<código da oferta relâmpago> */
 type ListMode = 'ofertas' | 'mais-vendidos' | 'novos' | 'presentes';
 const LIST_TITLES: Record<ListMode, string> = { ofertas: 'Ofertas', 'mais-vendidos': 'Mais vendidos', novos: 'Novidades', presentes: 'Ideias de presente' };
-interface UrlView { mode: ListMode | null; brand: string | null; gender: 'masculino' | 'feminino' | null; maxPrice: number | null }
+interface UrlView { mode: ListMode | null; brand: string | null; gender: 'masculino' | 'feminino' | null; maxPrice: number | null; offer: string | null }
 const readUrlView = (): UrlView | null => {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
@@ -32,10 +33,12 @@ const readUrlView = (): UrlView | null => {
   const generoParam = params.get('genero')?.toLowerCase();
   const gender = generoParam === 'masculino' || generoParam === 'feminino' ? generoParam : null;
   const maxPrice = Number(params.get('ate')) > 0 ? Number(params.get('ate')) : null;
-  return mode || brand || gender || maxPrice ? { mode, brand, gender, maxPrice } : null;
+  const offer = params.get('oferta')?.trim() || null;
+  return mode || brand || gender || maxPrice || offer ? { mode, brand, gender, maxPrice, offer } : null;
 };
 const titleCase = (text: string) => text.toLowerCase().replace(/(^|\s|-)(\S)/g, (_, space, letter) => space + letter.toUpperCase());
-const urlViewTitle = (view: UrlView) => view.mode ? LIST_TITLES[view.mode]
+const urlViewTitle = (view: UrlView, offerName?: string) => view.offer ? offerName || 'Oferta relâmpago'
+  : view.mode ? LIST_TITLES[view.mode]
   : view.brand ? titleCase(view.brand)
   : view.gender ? (view.gender === 'masculino' ? 'Masculino' : 'Feminino')
   : `Até R$ ${view.maxPrice}`;
@@ -96,6 +99,9 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const [showingTopDiscounts, setShowingTopDiscounts] = useState(false);
   const [urlView, setUrlView] = useState<UrlView | null>(null);
   const listMode = urlView?.mode ?? null;
+  const offerId = urlView?.offer ?? null;
+  const offerName = usePromotions().flashOffers.find((offer) => offer.id === offerId)?.name;
+  const listLoading = catalogLoading || (offerId !== null && !promotionsSettled());
   const monthSoldOf = useMonthSoldOf();
 
   // Lista vem do endereço (atalhos da home); lido depois de montar para não divergir da página gerada no servidor
@@ -169,6 +175,8 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const filteredProducts = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     return collapseVariants(framesProducts.filter((product) => {
+      // Antes de juntar as cores do modelo: a oferta pode valer só para uma delas
+      if (offerId && product.flashOffer?.id !== offerId) return false;
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
       if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1]) return false;
@@ -184,7 +192,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
     }));
-  }, [framesProducts, filters, searchTerm]);
+  }, [framesProducts, filters, searchTerm, offerId]);
 
   // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas das lojas; novos: ativados por último
   const listedProducts = useMemo(() => {
@@ -437,7 +445,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
               <span>Início</span>
             </button>
             <span className="text-[#c6c5d0]">/</span>
-            <h1 className="text-lg sm:text-xl font-bold text-[#061748] truncate">{urlView ? urlViewTitle(urlView) : showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
+            <h1 className={`sm:text-xl font-bold text-[#061748] ${offerId ? 'line-clamp-2 min-w-0 text-sm leading-tight' : 'truncate text-lg'}`}>{urlView ? urlViewTitle(urlView, offerName) : showAll ? 'Todos os Produtos' : 'Armações de Grau'}</h1>
             {urlView && (
               <button
                 type="button"
@@ -452,7 +460,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-sm text-[#767680] hidden sm:block">
-              {catalogLoading ? 'Carregando produtos…' : <>{listedProducts.length} {listedProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}</>}
+              {listLoading ? 'Carregando produtos…' : <>{listedProducts.length} {listedProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}</>}
             </span>
             <button
               className="lg:hidden p-2 bg-[#f2f4f6] rounded-lg text-[#061748]"
@@ -549,8 +557,17 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                 ))}
               </div>
             )}
-            {catalogLoading ? (
+            {listLoading ? (
               <ProductGridSkeleton className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5" />
+            ) : offerId && listedProducts.length === 0 && !searchTerm.trim() && activeFilterCount === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">timer</span>
+                <h3 className="text-xl font-bold text-[#061748] mb-2">Esta oferta já terminou</h3>
+                <p className="text-[#767680] mb-6">Veja os outros óculos da loja.</p>
+                <button onClick={clearListMode} className="px-6 py-2 bg-[#4156b8] text-white rounded-full text-sm font-bold hover:bg-[#3445a0] transition-colors cursor-pointer">
+                  Ver todos os produtos
+                </button>
+              </div>
             ) : listedProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="material-symbols-outlined text-6xl text-[#c6c5d0] mb-4">search_off</span>

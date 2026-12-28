@@ -187,6 +187,8 @@ let current: Promotions = DEFAULT_PROMOTIONS;
 let clockOffset = 0;
 let version = 0;
 let started = false;
+/* As ofertas já responderam (ou falharam): antes disso não dá para dizer que uma oferta não existe */
+let settled = false;
 let boundaryTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
@@ -227,10 +229,15 @@ const load = async () => {
       flashOffers: Array.isArray(result.flashOffers) ? result.flashOffers : [],
       kits: Array.isArray(result.kits) ? result.kits : [],
     };
+    settled = true;
     publish();
     scheduleBoundary();
   } catch (error) {
     console.error('Não foi possível carregar as promoções da loja.', error);
+    if (!settled) {
+      settled = true;
+      publish();
+    }
   }
 };
 
@@ -250,6 +257,10 @@ export const subscribeOffers = (listener: () => void) => {
 };
 
 export const getPromotions = () => current;
+export const promotionsSettled = () => settled;
+
+/* Listagem só com os produtos de uma oferta relâmpago */
+export const flashOfferPath = (offerId: string) => `/todos-os-produtos?oferta=${encodeURIComponent(offerId)}`;
 
 /* Preços das ofertas relâmpago aplicados a uma lista de produtos da loja */
 export const applyFlashOffers = (products: EyewearProduct[]): EyewearProduct[] => {

@@ -15,6 +15,8 @@ interface HomeShelfProps {
   variant?: 'section' | 'row';
   /** Dentro de uma coluna que já tem margem (ex.: página Todos os produtos): sem padding lateral */
   flush?: boolean;
+  /** Destino do "Ver todas"; sem ele vale a página da origem da vitrine */
+  morePath?: string;
 }
 
 /* Vitrine da home: cada produto aparece uma única vez; com poucos itens a fileira fica centralizada
@@ -27,6 +29,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   onGoToCheckoutWithProduct,
   variant = 'section',
   flush = false,
+  morePath: ownMorePath,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -54,7 +57,7 @@ export const HomeShelf: React.FC<HomeShelfProps> = ({
   if (products.length === 0) return null;
   const isRow = variant === 'row';
   const rows = Math.min(3, Math.max(1, list.rows ?? 1));
-  const morePath = MORE_PATHS[list.source] ?? '/todos-os-produtos';
+  const morePath = ownMorePath ?? MORE_PATHS[list.source] ?? '/todos-os-produtos';
 
   /* Celular: fileira de cards compactos que se arrasta para o lado (igual às Ofertas do dia do topo) */
   if (!isWide) {

@@ -10,7 +10,7 @@ import CustomBannerHero from '../components/CustomBannerHero';
 import SectionShapes from '../components/SectionShapes';
 import { getHomeLists, getPageEditorConfig, SITE_CONFIG, useSiteData, type HomeListPlacement } from '../lib/siteStore';
 import { buildHomeShelves } from '../lib/homeShelves';
-import { usePromotions } from '../lib/promotions';
+import { usePromotions, flashOfferPath } from '../lib/promotions';
 import { HomeShelf } from '../components/HomeShelf';
 import { AccountInvite, MobileHomeTop } from '../components/MobileHomeTop';
 import { getNativeSectionLayout } from '../lib/pageLayout';
@@ -159,6 +159,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           products={home.flash.get(offerId) ?? []}
           variant="row"
           flush={flush}
+          morePath={flashOfferPath(offerId)}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
           onSelectProduct={onSelectProduct}
           onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
