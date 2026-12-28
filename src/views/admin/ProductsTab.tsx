@@ -25,6 +25,7 @@ import { BulkEditModal } from './BulkEditModal';
 import { BulkTagsModal } from './BulkTagsModal';
 import { ProductTagsField } from './ProductTagsField';
 import { autoVariantKey, groupByVariant, isColorCode, variantColorOf, variantHexOf, variantKeyOf, variantLabelOf, variantSizeOf, variantsOf } from '../../lib/variants';
+import { youtubeVideoOf } from '../../lib/youtube';
 import { Card, Field, fmtBRL, ghostBtn, inputCls, Modal, Notice, Pagination, primaryBtn, STORAGE_FULL_MSG } from './ui';
 
 const CATEGORIES: { value: EyewearProduct['category']; label: string }[] = [
@@ -252,9 +253,15 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
       return;
     }
 
+    if (p.videoUrl?.trim() && !youtubeVideoOf(p.videoUrl)) {
+      toast.error('Link do vídeo inválido', 'Cole o link de um vídeo ou Shorts do YouTube, ou deixe em branco.');
+      return;
+    }
+
     const next: EyewearProduct = {
       ...p,
       name: p.name.trim(),
+      videoUrl: p.videoUrl?.trim() || undefined,
       // Igual ao do VM7 não é gravado: continua acompanhando o cadastro de lá
       internalName: p.internalName?.trim() && p.internalName.trim() !== internalNameOf({ ...p, internalName: undefined }) ? p.internalName.trim() : undefined,
       reference: p.reference?.trim() || undefined,
@@ -708,6 +715,9 @@ export const ProductForm: React.FC<{ initial: EyewearProduct; isNew: boolean; on
             />
             <button type="button" onClick={addUrl} className={ghostBtn}>Adicionar</button>
           </div>
+          <Field label="Vídeo do produto (opcional)" hint="Link do YouTube ou Shorts. Aparece em “Sobre o Produto”." className="mt-4">
+            <input className={inputCls} placeholder="https://www.youtube.com/shorts/..." value={p.videoUrl ?? ''} onChange={(e) => set('videoUrl', e.target.value)} />
+          </Field>
           {gallery.length > 1 && (
             <Field label="Foto ao passar o mouse no card" hint="Ex.: o produto no rosto. Sem escolha, o card não troca de foto." className="mt-4 max-w-sm">
               <CustomSelect

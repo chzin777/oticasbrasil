@@ -13,7 +13,8 @@ import { ShareButton } from '../components/ShareButton';
 import { ReferralProductNote } from '../components/ReferralProductNote';
 import { getPageEditorConfig, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { collapseVariants, colorOptionsOf, isSoldOut, variantColorOf, variantHexOf, variantKeyOf, variantSizeOf, variantsOf } from '../lib/variants';
-import { frameMaterialOf, lensSizeOf, productStoryOf } from '../lib/productStory';
+import { frameMaterialOf, lensSizeOf } from '../lib/productStory';
+import { ProductStory } from '../components/ProductStory';
 import { getNativeSectionLayout } from '../lib/pageLayout';
 import { PageBuilderBlocks } from '../components/PageBuilderBlocks';
 import { photo, photoSet } from '../lib/photo';
@@ -518,9 +519,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
             {/* Description Block - Below Info Cards */}
             <section style={{ order: sectionOrder('description') }} hidden={sectionHidden('description')} className="flex flex-col gap-3 mt-6 bg-white p-6 rounded-2xl border border-[#eceef0]">
               <h2 className="text-xl font-bold text-[#061748]">Sobre o Produto</h2>
-              <p className="whitespace-pre-line text-[#45464f] leading-relaxed text-sm">
-                {productStoryOf(product)}
-              </p>
+              <ProductStory product={product} images={images} />
             </section>
 
             {/* Technical Specifications Grid - Redesigned */}

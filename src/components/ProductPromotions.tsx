@@ -174,7 +174,10 @@ export const PriceAlertButton: React.FC<{ productId: string }> = ({ productId })
   );
 };
 
-/* Compre junto: kits do painel que têm este produto, com o preço do kit e um botão para comprar tudo */
+const isLensCleaner = (product: EyewearProduct) => /limpa[\s-]*lentes|lens wipes/i.test(product.name);
+
+/* Compre junto: kits do painel que têm este produto, com o preço do kit e um botão para comprar tudo.
+   Produto sem kit sugere o limpa lentes, sem desconto */
 export const BuyTogether: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
@@ -186,7 +189,8 @@ export const BuyTogether: React.FC<{
   const { products } = useCatalogProducts();
   const options = useMemo(() => {
     const byId = new Map(products.map((item) => [item.id, item]));
-    return kits
+    const inStock = (item: EyewearProduct) => item.stockByStore === undefined || (item.stock ?? 0) > 0;
+    const fromKits = kits
       .filter((kit) => kit.active && kit.items.some((item) => item.productId === product.id))
       .map((kit) => {
         const lines = kit.items.map((item) => ({ product: item.productId === product.id ? product : byId.get(item.productId), quantity: item.quantity }));
@@ -194,9 +198,15 @@ export const BuyTogether: React.FC<{
         if (lines.some((line) => !line.product || (line.product.stockByStore !== undefined && (line.product.stock ?? 0) < line.quantity))) return null;
         const full = lines.reduce((sum, line) => sum + line.product!.price * line.quantity, 0);
         const discount = kit.discountType === 'fixed' ? Math.min(full, kit.discountValue) : full * kit.discountValue / 100;
-        return { kit, lines: lines as { product: EyewearProduct; quantity: number }[], full, price: Math.max(0, full - discount) };
+        return { id: kit.id, name: kit.name, lines: lines as { product: EyewearProduct; quantity: number }[], full, price: Math.max(0, full - discount) };
       })
       .filter((option): option is NonNullable<typeof option> => !!option);
+    if (fromKits.length || isLensCleaner(product) || !inStock(product)) return fromKits;
+    // Sem kit no painel: sugere o limpa lentes da loja, pelo preço normal
+    const cleaner = products.filter((item) => isLensCleaner(item) && inStock(item)).sort((a, b) => a.price - b.price)[0];
+    if (!cleaner) return [];
+    const full = product.price + cleaner.price;
+    return [{ id: 'limpa-lentes', name: 'Leve junto e cuide das lentes', lines: [{ product, quantity: 1 }, { product: cleaner, quantity: 1 }], full, price: full }];
   }, [kits, products, product]);
 
   if (!options.length) return null;
@@ -222,8 +232,8 @@ export const BuyTogether: React.FC<{
         <span className="material-symbols-outlined text-[#4156b8] text-[20px]">redeem</span>
         <h2 className="text-lg font-bold text-[#061748]">Compre junto</h2>
       </div>
-      {options.map(({ kit, lines, full, price }) => (
-        <div key={kit.id} className="flex flex-col gap-4 rounded-2xl border border-[#eceef0] bg-white p-4 sm:p-5 lg:flex-row lg:items-center">
+      {options.map(({ id, name, lines, full, price }) => (
+        <div key={id} className="flex flex-col gap-4 rounded-2xl border border-[#eceef0] bg-white p-4 sm:p-5 lg:flex-row lg:items-center">
           <div className="flex flex-1 flex-wrap items-center gap-2 sm:gap-3">
             {lines.map(({ product: item, quantity }, index) => (
               <React.Fragment key={item.id}>
@@ -244,18 +254,18 @@ export const BuyTogether: React.FC<{
             ))}
           </div>
           <div className="flex shrink-0 flex-col gap-1.5 lg:w-56">
-            <p className="text-xs font-bold text-[#45464f]">{kit.name}</p>
-            <p className="text-[11px] text-[#8a8d96] line-through">De {brl(full)}</p>
+            <p className="text-xs font-bold text-[#45464f]">{name}</p>
+            {full > price && <p className="text-[11px] text-[#8a8d96] line-through">De {brl(full)}</p>}
             <p className="text-xl font-black text-[#061748]">
               {brl(price * (1 - pixDiscountPercent / 100))} <span className="text-[10px] font-bold text-[#45464f]">no Pix</span>
             </p>
-            <p className="text-[11px] text-[#45464f]">ou {brl(price)} no cartão · economize {brl(full - price)}</p>
+            <p className="text-[11px] text-[#45464f]">ou {brl(price)} no cartão{full > price && ` · economize ${brl(full - price)}`}</p>
             <button
               type="button"
               onClick={() => buy(lines)}
               className="mt-1 w-full rounded-xl bg-[#061748] py-3 text-xs font-black text-white hover:bg-[#0a2470] active:scale-[0.98] transition-all cursor-pointer"
             >
-              Comprar o kit
+              {full > price ? 'Comprar o kit' : 'Comprar os dois'}
             </button>
           </div>
         </div>

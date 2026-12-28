@@ -143,7 +143,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     isNewestList,
     showNewestRow: !hasNewestShelf,
   });
-  const shelvesFor = (placement: HomeListPlacement) => home.lists.filter(({ list }) => list.placement === placement);
+  /* "Mais vendidos" da vitrine principal sobe para logo abaixo das Ofertas do dia (com o topo escondido, fica no lugar dela) */
+  const risesToTop = (list: (typeof homeLists)[number]) => list.placement === 'featured' && list.source === 'best-sellers' && !sectionHidden('hero');
+  const topShelves = home.lists.filter(({ list }) => risesToTop(list));
+  const shelvesFor = (placement: HomeListPlacement) => home.lists.filter(({ list }) => list.placement === placement && !risesToTop(list));
   const [internalHeroTheme, setInternalHeroTheme] = useState<HeroTheme>('default');
   const setHeroTheme = onSetHeroTheme ?? setInternalHeroTheme;
   const selectedHeroTheme = externalHeroTheme ?? internalHeroTheme;
@@ -174,6 +177,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           products={home.top}
           productsTitle={home.topIsOffers ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+          bestSellers={topShelves}
           newestProducts={hasNewestShelf ? undefined : home.newest}
           loading={catalogLoading && !hasProducts}
           onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}

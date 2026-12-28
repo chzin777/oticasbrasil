@@ -714,6 +714,8 @@ app.get('/api/store/promotions', async (_req, res, next) => {
     const policies = policiesResult.rows.map((p) => ({
       id: p.id,
       name: p.name,
+      // A consulta já traz só as ativas; sem este campo a sacola ignorava todas
+      active: true,
       trigger: p.trigger_type,
       discountType: p.discount_type,
       discountValue: Number(p.discount_value),

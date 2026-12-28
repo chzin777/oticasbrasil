@@ -74,6 +74,8 @@ export interface EyewearProduct {
   gallery: string[];
   /** Foto exibida no card ao passar o mouse (ex.: produto no rosto) */
   hoverImage?: string;
+  /** Link do YouTube (vídeo ou Shorts) mostrado em "Sobre o Produto" */
+  videoUrl?: string;
   colorName: string;
   colorHex: string;
   availableColors: ProductColorOption[];

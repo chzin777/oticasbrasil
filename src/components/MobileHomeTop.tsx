@@ -1,7 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { productPath } from '../lib/productUrl';
-import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
+import { SITE_CONFIG, useCatalogProducts, usePromotionsData, useSiteData } from '../lib/siteStore';
+import type { HomeShelves } from '../lib/homeShelves';
 import { EyewearProduct } from '../types';
 import { THEME_CONFIG, type HeroTheme } from './themeConfig';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
@@ -129,13 +130,15 @@ export const MobileHomeTop: React.FC<{
   products: EyewearProduct[];
   productsTitle: string;
   pixDiscountPercent: number;
+  /** Vitrines de mais vendidos do painel, logo abaixo das ofertas */
+  bestSellers?: HomeShelves['lists'];
   newestProducts?: EyewearProduct[];
   loading?: boolean;
   /** Banner próprio do computador (banner personalizado do painel); sem ele usa o mesmo do celular */
   desktopBanner?: React.ReactNode;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   onOpenStores?: () => void;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
+}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, bestSellers = [], newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -210,6 +213,10 @@ export const MobileHomeTop: React.FC<{
       {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}
       <ProductRow title={productsTitle} products={products} endsAt={offersEndAt} morePath="/todos-os-produtos?lista=ofertas" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
 
+      {bestSellers.map(({ list, items }) => (
+        <ProductRow key={list.id} title={list.title} subtitle={list.subtitle} products={items} morePath="/todos-os-produtos?lista=mais-vendidos" pixDiscountPercent={pixDiscountPercent} className="mt-5 sm:mt-8" onGoToCheckoutWithProduct={onGoToCheckoutWithProduct} />
+      ))}
+
       <BrandsRow />
 
       {/* Segunda fileira: novidades (só quando a vitrine de novidades do painel não está na home) */}
@@ -227,8 +234,19 @@ export const MobileHomeTop: React.FC<{
 /* Convite para criar conta (só para quem não entrou), no meio da home */
 export const AccountInvite: React.FC = () => {
   const navigate = useNavigate();
+  // Desconto automático de primeira compra ativo no painel, para todos os produtos: anunciado com o valor de verdade
+  const welcome = usePromotionsData().policies
+    .filter((policy) => policy.active && policy.allProducts && ['first_purchase', 'new_customer'].includes(policy.trigger))
+    .sort((a, b) => b.discountValue - a.discountValue)[0];
+  const welcomeText = welcome && (welcome.discountType === 'percentage' ? `${brl(welcome.discountValue)}% OFF` : `R$ ${brl(welcome.discountValue)} OFF`);
   return (
         <>
+        {welcomeText && (
+          <p className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-center text-sm font-black sm:mx-0 sm:text-lg" style={{ background: '#C4D600', color: '#061748' }}>
+            <span className="material-symbols-outlined text-[22px]">sell</span>
+            {welcomeText} na primeira compra: crie sua conta e o desconto entra sozinho na sacola
+          </p>
+        )}
         {/* Computador: faixa grande em azul com as vantagens da conta */}
         <section
           className="relative hidden overflow-hidden rounded-3xl px-12 py-10 text-white shadow-[0_18px_40px_-20px_rgba(6,23,72,0.7)] sm:flex sm:items-center sm:justify-between sm:gap-10"
