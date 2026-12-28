@@ -84,9 +84,9 @@ export const defaultSettings = {
     ],
   },
   seasonal: {
-    christmasEnabled: true,
+    newYearEnabled: true,
     /* Cupom revelado pela estrela escondida da barra de anúncio (precisa existir em Cupons) */
-    christmasCouponCode: 'BRILHONATAL',
+    newYearCouponCode: 'BRILHA2027',
   },
 };
 
@@ -225,8 +225,8 @@ export const normalizeSettings = (input) => {
       message: text(maintenance.message, base.maintenance.message, 240) || base.maintenance.message,
     },
     seasonal: {
-      christmasEnabled: flag(seasonal.christmasEnabled, base.seasonal.christmasEnabled),
-      christmasCouponCode: text(seasonal.christmasCouponCode, base.seasonal.christmasCouponCode, 40).toUpperCase(),
+      newYearEnabled: flag(seasonal.newYearEnabled, base.seasonal.newYearEnabled),
+      newYearCouponCode: text(seasonal.newYearCouponCode, base.seasonal.newYearCouponCode, 40).toUpperCase(),
     },
     faq: {
       enabled: flag(faq.enabled, base.faq.enabled),

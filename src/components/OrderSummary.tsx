@@ -6,7 +6,7 @@ import { AddOnOffer, useAddOn } from './AddOnOffer';
 import { EyewearProduct, OrderItem, PaymentMethod, DeliveryMethod } from '../types';
 import { validateCoupon } from '../lib/siteStore';
 import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from '../lib/storeSettings';
-import { PENDING_COUPON_KEY } from './ChristmasTheme';
+import { PENDING_COUPON_KEY } from './NewYearTheme';
 import { REFERRAL_CODE_KEY } from '../lib/referral';
 import { photo } from '../lib/photo';
 
@@ -55,7 +55,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
   isSubmitting,
   canCheckout = true,
 }) => {
-  // Cupom revelado na surpresa de Natal ("Usar agora") já vem digitado
+  // Cupom revelado na surpresa de Ano Novo ("Usar agora") já vem digitado
   const [couponCodeInput, setCouponCodeInput] = useState(() => {
     if (appliedCoupon) return '';
     try { return sessionStorage.getItem(PENDING_COUPON_KEY) || ''; } catch { return ''; }

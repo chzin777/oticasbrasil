@@ -403,30 +403,30 @@ export const SeasonalSection: React.FC<SectionProps> = ({ settings, saving, onSa
   const { draft, setDraft, dirty } = useDraft(settings.seasonal);
 
   return (
-    <Card title="Tema de Natal" subtitle="Ative ou esconda os detalhes natalinos da loja sem alterar o restante do site.">
+    <Card title="Tema de Ano Novo" subtitle="Ative ou esconda a decoração de Ano Novo da loja sem alterar o restante do site.">
       <Toggle
-        label="Exibir decoração natalina"
-        description="Mostra neve, enfeites parallax e a surpresa de Natal nas páginas da loja."
-        checked={draft.christmasEnabled}
-        onChange={(christmasEnabled) => setDraft({ ...draft, christmasEnabled })}
+        label="Exibir decoração de Ano Novo"
+        description="Mostra a contagem para 2027, os enfeites do menu e os banners de Ano Novo."
+        checked={draft.newYearEnabled}
+        onChange={(newYearEnabled) => setDraft({ ...draft, newYearEnabled })}
       />
       <Field
-        label="Cupom da surpresa de Natal"
+        label="Cupom da surpresa de Ano Novo"
         hint="Código revelado na estrela escondida da barra de anúncio. Cadastre-o em Marketing > Cupons com o desconto desejado; sem cupom ativo, a estrela não aparece."
         className="mt-4"
       >
         <input
           className={inputCls}
-          value={draft.christmasCouponCode}
+          value={draft.newYearCouponCode}
           maxLength={40}
-          placeholder="BRILHONATAL"
-          onChange={(event) => setDraft({ ...draft, christmasCouponCode: event.target.value.toUpperCase().replace(/\s+/g, '') })}
+          placeholder="BRILHA2027"
+          onChange={(event) => setDraft({ ...draft, newYearCouponCode: event.target.value.toUpperCase().replace(/\s+/g, '') })}
         />
       </Field>
       <SaveBar
         dirty={dirty}
         saving={saving}
-        onSave={() => void onSave({ ...settings, seasonal: draft }, 'Tema de Natal atualizado')}
+        onSave={() => void onSave({ ...settings, seasonal: draft }, 'Tema de Ano Novo atualizado')}
         onReset={() => setDraft(settings.seasonal)}
       />
     </Card>

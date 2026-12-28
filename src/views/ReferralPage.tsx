@@ -89,7 +89,6 @@ export const ReferralPage: React.FC<{ isLoggedIn: boolean }> = ({ isLoggedIn }) 
       {/* Topo */}
       <section
         className="relative overflow-hidden rounded-3xl px-6 py-10 text-white sm:px-12 sm:py-14"
-        // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
         style={{ background: 'linear-gradient(120deg, #061748 0%, #13276e 55%, #2a3fa0 100%)' }}
       >
         <span className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(196,214,0,0.35) 0%, rgba(196,214,0,0) 70%)' }} aria-hidden="true" />

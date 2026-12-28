@@ -92,7 +92,7 @@ export interface StoreSettings {
   protection: ProtectionSettings;
   referral: ReferralSettings;
   maintenance: { enabled: boolean; message: string };
-  seasonal: { christmasEnabled: boolean; christmasCouponCode: string };
+  seasonal: { newYearEnabled: boolean; newYearCouponCode: string };
   faq: { enabled: boolean; items: { question: string; answer: string }[] };
 }
 
@@ -152,7 +152,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     enabled: false,
     message: 'Estamos fazendo melhorias na loja. Voltamos em breve!',
   },
-  seasonal: { christmasEnabled: true, christmasCouponCode: 'BRILHONATAL' },
+  seasonal: { newYearEnabled: true, newYearCouponCode: 'BRILHA2027' },
   faq: { enabled: true, items: [] },
 };
 

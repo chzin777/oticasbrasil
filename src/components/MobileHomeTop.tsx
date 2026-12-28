@@ -8,7 +8,7 @@ import { THEME_CONFIG, type HeroTheme } from './themeConfig';
 import { MobileProductRow as ProductRow } from './MobileProductRow';
 import { FramedProductImage } from './FramedProductImage';
 import { MobileRowSkeleton } from './ProductSkeleton';
-import { ChristmasBannerCarousel } from './ChristmasBannerCarousel';
+import { NewYearBannerCarousel } from './NewYearBannerCarousel';
 import { usePromotions } from '../lib/promotions';
 import { useStoreSettings } from '../lib/storeSettings';
 
@@ -29,7 +29,6 @@ const BenefitsStrip: React.FC<{ pixDiscountPercent: number }> = ({ pixDiscountPe
   return (
     <div
       className="mx-3 mt-3 sm:mx-0 sm:mt-4 sm:py-4 flex overflow-x-auto rounded-2xl py-3 shadow-[0_6px_18px_-8px_rgba(6,23,72,0.55)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
       style={{ background: 'linear-gradient(100deg, #061748 0%, #1b2f86 100%)' }}
     >
       {items.map((item, index) => (
@@ -126,7 +125,7 @@ const BrandsRow: React.FC = () => {
 
 export const MobileHomeTop: React.FC<{
   theme: HeroTheme;
-  christmasEnabled: boolean;
+  newYearEnabled: boolean;
   products: EyewearProduct[];
   productsTitle: string;
   pixDiscountPercent: number;
@@ -138,7 +137,7 @@ export const MobileHomeTop: React.FC<{
   desktopBanner?: React.ReactNode;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   onOpenStores?: () => void;
-}> = ({ theme, christmasEnabled, products, productsTitle, pixDiscountPercent, bestSellers = [], newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
+}> = ({ theme, newYearEnabled, products, productsTitle, pixDiscountPercent, bestSellers = [], newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -150,10 +149,8 @@ export const MobileHomeTop: React.FC<{
     .map((product) => product.flashOffer?.endsAt)
     .filter((endsAt): endsAt is string => !!endsAt && Date.parse(endsAt) > Date.now())
     .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
-  const background = christmasEnabled ? '/christmas-hero-bg.jpg' : SITE_CONFIG.images[theme].background;
-  const banner = christmasEnabled
-    ? { eyebrow: 'Natal 2026 · Óticas Brasil', title: 'Presenteie com um novo olhar.', cta: 'Encontrar meu presente', path: '/todos-os-produtos' }
-    : theme === 'blackfriday'
+  const background = SITE_CONFIG.images[theme].background;
+  const banner = theme === 'blackfriday'
       ? { eyebrow: config.brandBadge, title: `${config.headlineCom} ${config.headlinePercent} ${config.headlineOff}`, cta: config.primaryCta, path: '/todos-os-produtos?lista=ofertas' }
       : { eyebrow: config.brandBadge, title: `${config.headlineCom} ${config.headlinePercent} ${config.headlineOff}`, cta: config.primaryCta, path: '/rayban-meta' };
 
@@ -161,17 +158,16 @@ export const MobileHomeTop: React.FC<{
     <div className="bg-[#f2f4f6] pb-4 pt-16 sm:pb-10 sm:pt-[136px]">
       {desktopBanner && <div className="hidden sm:block">{desktopBanner}</div>}
       <div className="mx-auto max-w-[1440px] sm:px-8 md:px-12">
-      {/* Banner: no Natal, carrossel com os banners de Natal; fora dele, o banner do tema */}
+      {/* Banner: no Ano Novo, carrossel da época; fora dele, o banner do tema */}
       <div className={desktopBanner ? 'sm:hidden' : ''}>
-      {christmasEnabled ? (
-        <ChristmasBannerCarousel maxDiscount={maxDiscount} />
+      {newYearEnabled ? (
+        <NewYearBannerCarousel maxDiscount={maxDiscount} />
       ) : (
       <div className="px-3 pt-3 sm:px-0 sm:pt-4">
         <button
           type="button"
           onClick={() => navigate(banner.path)}
           className="relative block aspect-[16/9] sm:aspect-[16/5] lg:aspect-[9/2] w-full overflow-hidden rounded-2xl text-left shadow-sm cursor-pointer"
-          // Fundo por style: o tema de Natal repinta botões com classe de fundo azul
           style={{ backgroundColor: '#061748', ...(background ? { backgroundImage: `url("${background}")`, backgroundSize: 'cover', backgroundPosition: '70% center' } : {}) }}
         >
           <span className="absolute inset-0 bg-gradient-to-r from-[#061748]/90 via-[#061748]/60 to-transparent" aria-hidden="true" />
@@ -250,7 +246,6 @@ export const AccountInvite: React.FC = () => {
         {/* Computador: faixa grande em azul com as vantagens da conta */}
         <section
           className="relative hidden overflow-hidden rounded-3xl px-12 py-10 text-white shadow-[0_18px_40px_-20px_rgba(6,23,72,0.7)] sm:flex sm:items-center sm:justify-between sm:gap-10"
-          // Fundo por style: o tema de Natal repinta elementos com classe de fundo azul
           style={{ background: 'linear-gradient(120deg, #061748 0%, #13276e 55%, #2a3fa0 100%)' }}
         >
           <span className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-20" style={{ background: '#C4D600' }} aria-hidden="true" />

@@ -72,7 +72,7 @@ const SECTION_LABELS: Record<string, string> = {
   policies: 'trocas',
   protection: 'proteção contra quebra',
   referral: 'indique e ganhe',
-  seasonal: 'tema de Natal',
+  seasonal: 'tema de Ano Novo',
   faq: 'dúvidas frequentes',
 };
 

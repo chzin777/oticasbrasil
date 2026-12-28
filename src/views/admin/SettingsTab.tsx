@@ -15,7 +15,7 @@ const SECTIONS: { id: SectionId; label: string; desc: string; icon: string; perm
   { id: 'checkout', label: 'Pagamento e entrega', desc: 'Formas aceitas no checkout', icon: 'payments', permission: 'settings' },
   { id: 'faq', label: 'Dúvidas do produto', desc: 'Frete, devoluções e afins', icon: 'help', permission: 'settings' },
   { id: 'maintenance', label: 'Manutenção', desc: 'Tirar a loja do ar', icon: 'construction', permission: 'settings' },
-  { id: 'seasonal', label: 'Tema de Natal', desc: 'Decoração sazonal da loja', icon: 'park', permission: 'settings' },
+  { id: 'seasonal', label: 'Tema de Ano Novo', desc: 'Decoração sazonal da loja', icon: 'stars', permission: 'settings' },
   { id: 'team', label: 'Usuários', desc: 'Pessoas com acesso ao painel', icon: 'group', permission: 'team' },
   { id: 'roles', label: 'Permissões', desc: 'Cargos e telas liberadas', icon: 'admin_panel_settings', permission: 'team' },
   { id: 'audit', label: 'Atividades', desc: 'Histórico de ações', icon: 'history', permission: 'audit' },

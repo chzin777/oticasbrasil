@@ -173,7 +173,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <div style={{ order: sectionOrder('hero') }} hidden={sectionHidden('hero')}>
         <MobileHomeTop
           theme={heroTheme}
-          christmasEnabled={storeSettings.seasonal.christmasEnabled}
+          newYearEnabled={storeSettings.seasonal.newYearEnabled}
           products={home.top}
           productsTitle={home.topIsOffers ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
@@ -182,7 +182,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           loading={catalogLoading && !hasProducts}
           onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
           onOpenStores={onOpenStores}
-          desktopBanner={activeCustomBanner && !storeSettings.seasonal.christmasEnabled ? <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} /> : undefined}
+          desktopBanner={activeCustomBanner && !storeSettings.seasonal.newYearEnabled ? <CustomBannerHero banner={activeCustomBanner} onOpenCatalog={onOpenCatalog} /> : undefined}
         />
       </div>
 

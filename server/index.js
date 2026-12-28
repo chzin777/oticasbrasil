@@ -486,12 +486,12 @@ app.get('/api/store/state', async (req, res, next) => {
   }
 });
 
-/* Cupom da surpresa de Natal: só é revelado se estiver cadastrado, ativo e dentro da validade */
-app.get('/api/store/christmas-coupon', async (_req, res, next) => {
+/* Cupom da surpresa de Ano Novo: só é revelado se estiver cadastrado, ativo e dentro da validade */
+app.get('/api/store/seasonal-coupon', async (_req, res, next) => {
   try {
     const settings = await loadSettings(pool);
-    const code = normalizeCouponCode(settings.seasonal.christmasCouponCode);
-    if (!settings.seasonal.christmasEnabled || !code) return res.json({ coupon: null });
+    const code = normalizeCouponCode(settings.seasonal.newYearCouponCode);
+    if (!settings.seasonal.newYearEnabled || !code) return res.json({ coupon: null });
     const state = await loadStoreState();
     const coupon = state?.coupons && typeof state.coupons === 'object' ? state.coupons[code] : null;
     if (!coupon || coupon.active === false) return res.json({ coupon: null });

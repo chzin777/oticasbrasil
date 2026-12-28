@@ -7,7 +7,7 @@ import { NotificationBell } from './NotificationBell';
 import { useNavigate } from '../lib/navigation';
 import { SITE_CONFIG, useCatalogProducts, useSiteData } from '../lib/siteStore';
 import { useStoreSettings } from '../lib/storeSettings';
-import { ChristmasNavLights, ChristmasSurprise } from './ChristmasTheme';
+import { NewYearAnnouncement, NewYearGarland, NewYearSurprise } from './NewYearTheme';
 
 type CatalogCategory = 'armacoes' | 'oculos-de-sol' | 'lentes-de-grau';
 
@@ -53,17 +53,15 @@ export const Header: React.FC<HeaderProps> = ({
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [bannerRotationIndex, setBannerRotationIndex] = useState(0);
   const storeSettings = useStoreSettings();
-  const christmasEnabled = storeSettings.seasonal.christmasEnabled;
+  const newYearEnabled = storeSettings.seasonal.newYearEnabled;
   const referralEnabled = storeSettings.referral?.enabled === true;
   const isBannerRotation = SITE_CONFIG.activeBannerId === '__rotation__';
   const activeCustomBanner = SITE_CONFIG.customBanners.find((banner) => banner.id === SITE_CONFIG.activeBannerId)
     ?? (isBannerRotation ? SITE_CONFIG.customBanners[bannerRotationIndex % Math.max(1, SITE_CONFIG.customBanners.length)] : undefined);
-  const isBlackFriday = !christmasEnabled && (activeCustomBanner
+  const isBlackFriday = !newYearEnabled && (activeCustomBanner
     ? activeCustomBanner.theme === 'blackfriday'
     : SITE_CONFIG.activeBannerId === 'blackfriday' || (SITE_CONFIG.activeBannerId === null && heroTheme === 'blackfriday'));
-  const announcements = christmasEnabled
-    ? ['PRESENTEIE COM UM NOVO OLHAR', 'ENCONTRE UM PRESENTE COM A SUA CARA', 'EMBRULHE MOMENTOS ESPECIAIS']
-    : activeCustomBanner?.announcements ?? SITE_CONFIG.announcements[isBlackFriday ? 'blackfriday' : 'default'];
+  const announcements = activeCustomBanner?.announcements ?? SITE_CONFIG.announcements[isBlackFriday ? 'blackfriday' : 'default'];
   const wishlistCount = useWishlist().ids.length;
   useSiteData();
   // Sem nenhuma armação ativa, "Armações" sai do menu (enquanto o catálogo carrega, continua aparecendo)
@@ -163,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
       isActive
         ? 'text-[#061748]'
         : 'text-[#45464f] hover:text-[#061748]'
-    } ${christmasEnabled ? 'christmas-nav-link' : ''}`;
+    }`;
   return (
     <>
       {/* Zona de hover invisível no topo — revela a navbar ao passar o mouse nos primeiros 120px */}
@@ -185,16 +183,11 @@ export const Header: React.FC<HeaderProps> = ({
         onMouseLeave={() => setHoveringTop(false)}
       >
         {/* Top Bar Announcement */}
-      <div className={`hidden sm:block text-[11px] font-bold tracking-wider uppercase py-2 px-4 sm:px-8 text-center select-none transition-colors duration-300 ${christmasEnabled ? 'christmas-announcement' : isBlackFriday ? 'bg-black text-[#C4D600]' : isHome(currentPage) ? 'bg-[#061748]/80 backdrop-blur-md text-white' : 'bg-[#061748] text-[#ffffff]'}`}>
-        {christmasEnabled ? (
-          <div className="christmas-announcement-content">
-            <div className="christmas-announcement-copy">
-              <span>{announcements[0]}</span>
-              <span>{announcements[1]}</span>
-              <span>{announcements[2]}</span>
-            </div>
-            <ChristmasSurprise enabled onOpenCatalog={() => onOpenCatalog?.('armacoes')} />
-          </div>
+      <div className={`hidden sm:block text-[11px] font-bold tracking-wider uppercase py-2 px-4 sm:px-8 text-center select-none transition-colors duration-300 ${newYearEnabled ? 'ny-announcement' : isBlackFriday ? 'bg-black text-[#C4D600]' : isHome(currentPage) ? 'bg-[#061748]/80 backdrop-blur-md text-white' : 'bg-[#061748] text-[#ffffff]'}`}>
+        {newYearEnabled ? (
+          <NewYearAnnouncement>
+            <NewYearSurprise onOpenCatalog={() => onOpenCatalog?.('armacoes')} />
+          </NewYearAnnouncement>
         ) : (
           <TextMarquee
             items={announcements}
@@ -207,8 +200,8 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Header Navigation Bar */}
-      <div className={`h-16 sm:h-22 transition-all duration-300 ${christmasEnabled ? 'christmas-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
-        {christmasEnabled && <ChristmasNavLights />}
+      <div className={`h-16 sm:h-22 transition-all duration-300 ${newYearEnabled ? 'ny-nav-shell' : isHome(currentPage) ? 'bg-white border-b border-[#eceef0]' : 'bg-white border-b border-[#c6c5d0]/30 shadow-[0_4px_12px_rgba(5,22,71,0.06)]'}`}>
+        {newYearEnabled && <NewYearGarland />}
         <div className="relative z-[1] max-w-[1440px] h-full mx-auto px-3 sm:px-5 lg:px-8 xl:px-12 flex items-center justify-between gap-2 sm:gap-4 xl:gap-6">
 
           {/* Menu à esquerda no tablet; no celular ele fica à direita, junto da sacola (como no Mercado Livre) */}
