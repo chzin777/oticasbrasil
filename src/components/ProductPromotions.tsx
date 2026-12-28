@@ -304,7 +304,9 @@ export const CardPromoLines: React.FC<{ product: EyewearProduct; className?: str
 export const FlashOfferShelves: React.FC<{
   products: EyewearProduct[];
   renderShelf: (offerId: string, products: EyewearProduct[]) => React.ReactNode;
-}> = ({ products, renderShelf }) => {
+  /** No topo da home: a coluna já tem margem no computador */
+  flush?: boolean;
+}> = ({ products, renderShelf, flush = false }) => {
   const { flashOffers } = usePromotions();
   const running = flashOffers
     .filter((offer) => offer.showOnHome)
@@ -312,10 +314,10 @@ export const FlashOfferShelves: React.FC<{
     .filter(({ items }) => items.length > 0);
   if (!running.length) return null;
   return (
-    <div className="flex flex-col gap-12">
+    <div className={`flex flex-col ${flush ? 'mt-5 gap-6 sm:mt-8 sm:gap-10' : 'gap-12'}`}>
       {running.map(({ offer, items }) => (
         <div key={offer.id} className="flex flex-col gap-4">
-          <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-8 md:px-12">
+          <div className={`max-w-[1440px] w-full mx-auto ${flush ? 'px-3 sm:px-0' : 'px-4 sm:px-8 md:px-12'}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#e8392f] to-[#f7915e] px-5 py-4 text-white shadow-lg shadow-[#e8392f]/20">
               <h2 className="flex items-center gap-2 text-xl sm:text-2xl font-black tracking-tight">
                 <span className="material-symbols-outlined text-[28px]">bolt</span>

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { usePromotions } from '../lib/promotions';
 import { useStoreSettings } from '../lib/storeSettings';
-import { Fireworks, NewYearGlasses, useNewYearCountdown } from './NewYearTheme';
+import { FireworksLayer } from './FireworksLayer';
+import { NewYearGlasses, useNewYearCountdown } from './NewYearTheme';
 
 /* Banners de Ano Novo em carrossel (arrasta para o lado ou passa sozinho a cada 5 s).
    Os textos mudam sozinhos depois da meia-noite do dia 31. */
@@ -89,7 +90,8 @@ export const NewYearBannerCarousel: React.FC<{ maxDiscount: number }> = ({ maxDi
       background: 'linear-gradient(120deg, #061748 0%, #1a1450 55%, #3a1d6e 100%)',
       art: (
         <>
-          <Fireworks />
+          {/* Some aos poucos na direção do texto, para não atrapalhar a leitura */}
+          <FireworksLayer className="absolute inset-y-0 right-0 w-[62%]" style={{ maskImage: 'linear-gradient(90deg, transparent, #000 28%)', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 28%)' }} />
           <NewYearGlasses className="pointer-events-none absolute right-[3%] top-1/2 w-[42%] -translate-y-1/2 rotate-[-5deg] sm:right-[7%] sm:w-[36%]" />
         </>
       ),

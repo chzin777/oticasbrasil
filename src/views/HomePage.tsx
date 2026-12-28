@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { FlashOfferShelves } from '../components/ProductPromotions';
+import '../components/HomeShapes.css';
 import { useCatalogProducts } from '../lib/siteStore';
 import { MobileRowSkeleton } from '../components/ProductSkeleton';
 import { collapseVariants } from '../lib/variants';
@@ -139,7 +140,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     newestFirst,
     discounted: discountedProducts,
     lists: visibleLists,
-    flashOfferIds: sectionHidden('featured') ? [] : flashOffers.filter((offer) => offer.showOnHome).map((offer) => offer.id),
+    flashOfferIds: sectionHidden('featured') && sectionHidden('hero') ? [] : flashOffers.filter((offer) => offer.showOnHome).map((offer) => offer.id),
     isNewestList,
     showNewestRow: !hasNewestShelf,
   });
@@ -147,6 +148,24 @@ export const HomePage: React.FC<HomePageProps> = ({
   const risesToTop = (list: (typeof homeLists)[number]) => list.placement === 'featured' && list.source === 'best-sellers' && !sectionHidden('hero');
   const topShelves = home.lists.filter(({ list }) => risesToTop(list));
   const shelvesFor = (placement: HomeListPlacement) => home.lists.filter(({ list }) => list.placement === placement && !risesToTop(list));
+  /* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago): primeiras vitrines da página, antes das Ofertas do dia */
+  const renderFlashShelves = (flush: boolean) => (
+    <FlashOfferShelves
+      products={CATALOG_PRODUCTS}
+      flush={flush}
+      renderShelf={(offerId) => (
+        <HomeShelf
+          list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: 40, active: true, placement: 'featured', rows: 1 }}
+          products={home.flash.get(offerId) ?? []}
+          variant="row"
+          flush={flush}
+          pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+          onSelectProduct={onSelectProduct}
+          onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
+        />
+      )}
+    />
+  );
   const [internalHeroTheme, setInternalHeroTheme] = useState<HeroTheme>('default');
   const setHeroTheme = onSetHeroTheme ?? setInternalHeroTheme;
   const selectedHeroTheme = externalHeroTheme ?? internalHeroTheme;
@@ -177,6 +196,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           products={home.top}
           productsTitle={home.topIsOffers ? 'Ofertas do dia' : 'Destaques'}
           pixDiscountPercent={storeSettings.payment.pix.discountPercent}
+          flashShelves={hasProducts && renderFlashShelves(true)}
           bestSellers={topShelves}
           newestProducts={hasNewestShelf ? undefined : home.newest}
           loading={catalogLoading && !hasProducts}
@@ -187,8 +207,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {/* 2. VITRINES DA HOME — listas configuradas em /admin/produtos ("Vitrines da home") */}
-      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">
-        <SectionShapes variant="diamonds" bg="white" className="hidden sm:block" />
+      <section style={{ order: sectionOrder('featured') }} hidden={sectionHidden('featured')} className="home-shapes home-shapes-white bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative z-0">
 
         {!hasProducts && (
           <>
@@ -201,20 +220,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         {hasProducts && (
           <div className="flex flex-col gap-6 sm:gap-20">
-            {/* Ofertas relâmpago valendo agora (Marketing > Ofertas relâmpago) */}
-            <FlashOfferShelves
-              products={CATALOG_PRODUCTS}
-              renderShelf={(offerId) => (
-                <HomeShelf
-                  list={{ id: `flash-${offerId}`, title: '', subtitle: '', source: 'manual', productIds: [], limit: 40, active: true, placement: 'featured', rows: 1 }}
-                  products={home.flash.get(offerId) ?? []}
-                  variant="row"
-                  pixDiscountPercent={storeSettings.payment.pix.discountPercent}
-                  onSelectProduct={onSelectProduct}
-                  onGoToCheckoutWithProduct={onGoToCheckoutWithProduct}
-                />
-              )}
-            />
+            {sectionHidden('hero') && renderFlashShelves(false)}
             {shelvesFor('featured').map(({ list, items }) => (
               <HomeShelf
                 key={list.id}
@@ -250,8 +256,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* 4. LINHA EXCLUSIVA — vitrines com lugar "Linha exclusiva" em /admin/produtos */}
-      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
-        <SectionShapes variant="circles" bg="white" className="hidden sm:block" />
+      <section style={{ order: sectionOrder('exclusive') }} hidden={sectionHidden('exclusive') || shelvesFor('exclusive').length === 0} className="home-shapes home-shapes-white bg-[#f2f4f6] py-6 sm:bg-white sm:py-20 relative">
         <div className="flex flex-col gap-6 sm:gap-20">
           {shelvesFor('exclusive').map(({ list, items }) => (
             <HomeShelf

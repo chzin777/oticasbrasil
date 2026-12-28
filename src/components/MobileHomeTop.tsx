@@ -129,6 +129,8 @@ export const MobileHomeTop: React.FC<{
   products: EyewearProduct[];
   productsTitle: string;
   pixDiscountPercent: number;
+  /** Vitrines das ofertas relâmpago, antes de todas as outras */
+  flashShelves?: React.ReactNode;
   /** Vitrines de mais vendidos do painel, logo abaixo das ofertas */
   bestSellers?: HomeShelves['lists'];
   newestProducts?: EyewearProduct[];
@@ -137,7 +139,7 @@ export const MobileHomeTop: React.FC<{
   desktopBanner?: React.ReactNode;
   onGoToCheckoutWithProduct?: (product: EyewearProduct) => void;
   onOpenStores?: () => void;
-}> = ({ theme, newYearEnabled, products, productsTitle, pixDiscountPercent, bestSellers = [], newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
+}> = ({ theme, newYearEnabled, products, productsTitle, pixDiscountPercent, flashShelves, bestSellers = [], newestProducts, loading = false, desktopBanner, onGoToCheckoutWithProduct, onOpenStores }) => {
   const navigate = useNavigate();
   useSiteData();
   const config = { ...THEME_CONFIG[theme], ...SITE_CONFIG.hero[theme] };
@@ -155,7 +157,7 @@ export const MobileHomeTop: React.FC<{
       : { eyebrow: config.brandBadge, title: `${config.headlineCom} ${config.headlinePercent} ${config.headlineOff}`, cta: config.primaryCta, path: '/rayban-meta' };
 
   return (
-    <div className="bg-[#f2f4f6] pb-4 pt-16 sm:pb-10 sm:pt-[136px]">
+    <div className="home-shapes bg-[#f2f4f6] pb-4 pt-16 sm:pb-10 sm:pt-[136px]">
       {desktopBanner && <div className="hidden sm:block">{desktopBanner}</div>}
       <div className="mx-auto max-w-[1440px] sm:px-8 md:px-12">
       {/* Banner: no Ano Novo, carrossel da época; fora dele, o banner do tema */}
@@ -204,6 +206,8 @@ export const MobileHomeTop: React.FC<{
           </button>
         ))}
       </nav>
+
+      {flashShelves}
 
       {/* Ofertas do dia */}
       {loading && products.length === 0 && <MobileRowSkeleton className="mt-5 sm:mt-8" />}

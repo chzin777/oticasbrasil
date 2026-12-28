@@ -3,14 +3,14 @@ import { useCountdown } from '../lib/promotions';
 import './NewYearTheme.css';
 
 /* Virada no horário de Brasília */
-const MIDNIGHT = '2027-01-01T00:00:00-03:00';
+export const NEW_YEAR_MIDNIGHT = '2027-01-01T00:00:00-03:00';
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /* Quanto falta para 2027. Vazio até a página montar no navegador (o servidor não sabe o segundo exato do cliente) */
 export const useNewYearCountdown = () => {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const left = useCountdown(MIDNIGHT);
+  const left = useCountdown(NEW_YEAR_MIDNIGHT);
   return {
     arrived: left.done,
     text: !mounted || left.done ? '' : `${left.days > 0 ? `${left.days}d ` : ''}${pad(left.hours)}h ${pad(left.minutes)}min ${pad(left.seconds)}s`,
@@ -54,46 +54,13 @@ export const NewYearGarland: React.FC = () => (
   </>
 );
 
-/* Raios de um fogo de artifício em volta de um ponto */
-const Rays: React.FC<{ x: number; y: number; radius: number; color: string; count?: number }> = ({ x, y, radius, color, count = 14 }) => (
-  <g stroke={color} strokeWidth={radius / 16} strokeLinecap="round" fill={color}>
-    {Array.from({ length: count }, (_, index) => {
-      const angle = (index / count) * Math.PI * 2;
-      const end = radius * (index % 2 ? 0.72 : 1);
-      // Arredondado para o servidor e o navegador gerarem o mesmo texto
-      const at = (distance: number) => [(x + Math.cos(angle) * distance).toFixed(1), (y + Math.sin(angle) * distance).toFixed(1)];
-      const [x1, y1] = at(radius * 0.3);
-      const [x2, y2] = at(end);
-      const [cx, cy] = at(end * 1.14);
-      return (
-        <React.Fragment key={index}>
-          <line x1={x1} y1={y1} x2={x2} y2={y2} />
-          <circle cx={cx} cy={cy} r={radius / 22} stroke="none" />
-        </React.Fragment>
-      );
-    })}
-  </g>
-);
-
-const BURSTS: [string, string, string, string, string][] = [
-  ['56%', '24%', '15%', '#f1c75b', '0s'],
-  ['94%', '30%', '17%', '#C4D600', '-1.1s'],
-  ['76%', '12%', '12%', '#ff8fd0', '-2.2s'],
-  ['60%', '86%', '11%', '#7cc4ff', '-2.8s'],
-  ['93%', '84%', '12%', '#f1c75b', '-0.6s'],
+/* Luzes desfocadas no reflexo das lentes: distância do centro, altura, raio e cor */
+const LENS_LIGHTS: [number, number, number, string][] = [
+  [-58, 66, 13, '#f1c75b'], [-22, 46, 8, '#C4D600'], [26, 54, 15, '#f1c75b'], [62, 82, 9, '#7cc4ff'],
+  [-68, 176, 10, '#7cc4ff'], [-28, 196, 14, '#C4D600'], [20, 190, 9, '#ffffff'], [56, 172, 14, '#f1a93b'],
 ];
 
-export const Fireworks: React.FC = () => (
-  <span className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-    {BURSTS.map(([left, top, width, color, delay]) => (
-      <svg key={left} viewBox="-60 -60 120 120" className="ny-burst" style={{ left, top, width, animationDelay: delay }}>
-        <Rays x={0} y={0} radius={48} color={color} />
-      </svg>
-    ))}
-  </span>
-);
-
-/* Os óculos de 2027: cada lente leva metade do ano e reflete os fogos */
+/* Os óculos de 2027: cada lente leva metade do ano e reflete as luzes da festa */
 export const NewYearGlasses: React.FC<{ className?: string }> = ({ className }) => (
   <svg viewBox="0 0 520 236" className={className} role="img" aria-label="Óculos com 2027 nas lentes">
     <defs>
@@ -119,9 +86,7 @@ export const NewYearGlasses: React.FC<{ className?: string }> = ({ className }) 
       <g key={clip}>
         <circle cx={x} cy="122" r="96" fill="url(#ny-lens)" />
         <g clipPath={`url(#${clip})`}>
-          <Rays x={x - 48} y={66} radius={34} color="#C4D600" />
-          <Rays x={x + 52} y={74} radius={28} color="#ff8fd0" />
-          <Rays x={x + 34} y={188} radius={26} color="#7cc4ff" />
+          {LENS_LIGHTS.map(([dx, y, radius, color]) => <circle key={`${dx}-${y}`} cx={x + dx} cy={y} r={radius} fill={color} opacity="0.35" />)}
           <path d={`M${x - 90} 60 L${x - 40} 20 L${x - 96} 190 Z`} fill="#fff" opacity="0.1" />
         </g>
         <text x={x} y="160" textAnchor="middle" fontSize="108" fontWeight="900" fill="#fff" stroke="#070a26" strokeWidth="8" paintOrder="stroke">{digits}</text>

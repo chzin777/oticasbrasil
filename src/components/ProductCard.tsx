@@ -153,9 +153,15 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
   const [preview, setPreview] = useState<string | null>(null);
   const cardRef = useProductImpression<HTMLDivElement>(product.id);
   return (
-    <div ref={cardRef} data-product-card={product.id} className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${className}`}>
+    <div ref={cardRef} data-product-card={product.id} className={`group bg-white rounded-2xl overflow-hidden border border-[#eceef0] hover:border-[#C4D600]/40 hover:shadow-xl transition-all duration-300 flex-col ${product.flashOffer ? 'flash-card' : ''} ${className}`}>
       <div className="aspect-[4/3] overflow-hidden bg-white relative cursor-pointer" onClick={() => onSelectProduct(product)}>
         <ProductCardImage product={product} preview={preview} />
+        {product.flashOffer && (
+          <span className="absolute left-0 top-0 z-[2] flex items-center gap-1 rounded-br-xl bg-[#d92d20] py-1.5 pl-2.5 pr-3 text-[11px] font-black uppercase tracking-wide text-white">
+            <span className="material-symbols-outlined text-[16px]">bolt</span>
+            Oferta relâmpago
+          </span>
+        )}
         <WishlistButton productId={product.id} className="absolute top-2 right-2 z-[2]" />
         {showListActions && <CompareButton productId={product.id} className="absolute bottom-2 right-2 z-[2]" />}
       </div>
@@ -231,13 +237,18 @@ export const CompactProductCard: React.FC<{
     <div
       ref={cardRef}
       data-product-card={product.id}
-      className={`${inList ? 'offscreen-card ' : ''}flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer`}
+      className={`${inList ? 'offscreen-card ' : ''}flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e3e6ea] bg-white shadow-[0_2px_8px_rgba(6,23,72,0.06)] cursor-pointer ${product.flashOffer ? 'flash-card' : ''}`}
       onClick={() => onSelectProduct(product)}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#f0f1f3] bg-white">
         <ProductCardImage product={product} className="" />
         <WishlistButton productId={product.id} className="absolute right-1 top-1 !opacity-100 !shadow-none !bg-white/80" />
-        {discountPct > 0 && (
+        {product.flashOffer ? (
+          <span className="absolute left-0 top-0 flex items-center gap-0.5 rounded-br-lg bg-[#d92d20] py-1 pl-1.5 pr-2 text-[10px] font-black text-white">
+            <span className="material-symbols-outlined text-[14px]">bolt</span>
+            {discountPct > 0 ? `-${discountPct}% relâmpago` : 'Relâmpago'}
+          </span>
+        ) : discountPct > 0 && (
           <span className="absolute left-1.5 top-1.5 rounded-md bg-[#C4D600] px-1.5 py-0.5 text-[10px] font-black text-[#061748]">-{discountPct}%</span>
         )}
         {inList && colors > 1 && (

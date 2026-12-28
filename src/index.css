@@ -119,8 +119,7 @@
   backdrop-filter: none !important;
 }
 
-.site-lite .ny-ornament,
-.site-lite .ny-burst {
+.site-lite .ny-ornament {
   animation: none !important;
 }
 
@@ -132,4 +131,20 @@
 
 @media (min-width: 640px) {
   .offscreen-card { contain-intrinsic-size: auto 480px; }
+}
+
+/* Card de produto em oferta relâmpago: contorno em degradê, brilho em volta e fundo levemente quente */
+.flash-card {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(180deg, #ffffff 45%, #fff1ea 100%) padding-box,
+    linear-gradient(135deg, #e8392f 0%, #ff8a3d 50%, #e8392f 100%) border-box;
+  box-shadow: 0 6px 22px -4px rgba(232, 57, 47, 0.38);
+}
+
+@media (hover: hover) {
+  .flash-card:hover {
+    border-color: transparent;
+    box-shadow: 0 12px 32px -4px rgba(232, 57, 47, 0.55);
+  }
 }

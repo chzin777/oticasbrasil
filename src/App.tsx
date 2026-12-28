@@ -51,7 +51,7 @@ import { clearGuestOrders, orderPath, saveGuestOrder } from './lib/guestOrders';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { CartDrawer } from './components/CartDrawer';
 import { ADD_TO_BAG_EVENT } from './components/ProductCard';
-import { maxInstallmentsFor, protectionCostFor, useStoreSettings } from './lib/storeSettings';
+import { DEFAULT_SETTINGS, maxInstallmentsFor, protectionCostFor, useStoreSettings } from './lib/storeSettings';
 import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
 import type { PaymentInfo } from './components/PaymentInstructions';
 import { readJsonResponse } from './lib/utils';
@@ -61,6 +61,7 @@ import { LENS_OPTIONS } from './data/mockData';
 import { Footer } from './components/Footer';
 import { MaintenancePage } from './components/MaintenancePage';
 import { PENDING_COUPON_KEY } from './components/NewYearTheme';
+import { NewYearFireworksShow } from './components/NewYearFireworksShow';
 import { useToast } from './components/ToastContext';
 import { CheckoutAccount, type AccountUser } from './components/CheckoutAccount';
 import { CompareBar } from './components/CompareContext';
@@ -1085,6 +1086,8 @@ function SiteApp({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`bg-[#f7f9fb] min-h-screen font-sans text-[#191c1e] flex flex-col selection:bg-[#dbee2c] selection:text-[#061748] ${settings.seasonal.newYearEnabled ? 'ny-site' : ''}`}>
+      {/* Fogos de Ano Novo ao entrar no site (só depois de ler o painel; nunca por cima do pagamento) */}
+      {settings !== DEFAULT_SETTINGS && settings.seasonal.newYearEnabled && <NewYearFireworksShow paused={location.pathname.startsWith('/checkout')} />}
       {/* Top Announcement Bar, Navigation & Screen Switcher */}
       {location.pathname !== '/login' && (
       <Header
