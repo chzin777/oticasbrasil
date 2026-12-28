@@ -18,3 +18,6 @@ AGENTS.md
 
 # Fotos de produtos geradas localmente (em produção ficam no volume)
 /media/
+
+# Motor do provador virtual: copiado do pacote por scripts/tryon-assets.mjs
+/public/tryon/wasm/

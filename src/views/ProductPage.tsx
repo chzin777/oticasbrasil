@@ -25,6 +25,8 @@ import { StockAlertForm } from '../components/StockAlertForm';
 import { StoreAvailability } from '../components/StoreAvailability';
 import { CompareButton, CompareToggle } from '../components/CompareContext';
 import { ProductMiniShelf, ProductQuestions, useProductDiscovery } from '../components/ProductExtras';
+import { canTryOn, findFrameCutout, type FrameCutout } from '../lib/tryOn';
+import { TryOnModal } from './lazyViews';
 import { MONTH_SOLD_MIN, useBoughtTogether, useSalesBadge } from '../lib/salesStats';
 
 interface ProductPageProps {
@@ -228,7 +230,23 @@ export const ProductPage: React.FC<ProductPageProps> = ({
       || sameColor[0];
     if (pick && pick.id !== product.id) onSelectProduct?.(pick);
   };
-  const [isVirtualTryOnActive, setIsVirtualTryOnActive] = useState(false);
+  // Provador pela câmera: o botão só aparece quando o produto tem uma foto de frente que dá para recortar
+  const [frameCutout, setFrameCutout] = useState<FrameCutout | null>(null);
+  const [tryOnOpen, setTryOnOpen] = useState(false);
+  useEffect(() => {
+    setFrameCutout(null);
+    setTryOnOpen(false);
+    if (!canTryOn(product) || !navigator.mediaDevices?.getUserMedia) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void findFrameCutout(product).then((cutout) => { if (!cancelled) setFrameCutout(cutout); });
+    }, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
   const [showShipping, setShowShipping] = useState(false);
   // Quem já informou o CEP vê a data de entrega sem precisar abrir o cálculo
   useEffect(() => {
@@ -286,6 +304,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
 
   return (
     <div className="w-full bg-[#f7f9fb] pb-28 lg:pb-16">
+      {tryOnOpen && frameCutout && (
+        <TryOnModal cutout={frameCutout} productName={product.name} onClose={() => setTryOnOpen(false)} />
+      )}
       {/* Breadcrumb */}
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-2.5 sm:py-4">
         <nav className="text-[11px] sm:text-xs text-[#767680] flex items-center gap-1.5 whitespace-nowrap overflow-hidden">
@@ -375,6 +396,16 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <WishlistToggle productId={product.id} />
                 <span className="sm:hidden"><ShareButton title={product.name} text={`${product.brand} ${product.name}`} path={productPath(product)} product={product} /></span>
               </div>
+              {frameCutout && (
+                <button
+                  type="button"
+                  onClick={() => setTryOnOpen(true)}
+                  className="absolute bottom-8 left-3 flex items-center gap-1.5 rounded-full border border-[#c6c5d0] bg-white/95 px-3.5 py-2 text-xs font-bold text-[#061748] shadow-sm cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">photo_camera</span>
+                  Experimentar com a câmera
+                </button>
+              )}
               {images.length > 1 && (
                 <>
                   <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-white">
@@ -397,71 +428,56 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 </span>
               )}
 
-              {/* Simulação no rosto: escondida até funcionar (o estado continua sempre falso) */}
-              <button
-                type="button"
-                hidden
-                onClick={() => setIsVirtualTryOnActive(!isVirtualTryOnActive)}
-                className="absolute top-5 right-5 bg-white/90 backdrop-blur-md border border-[#c6c5d0] text-[#061748] hover:bg-[#061748] hover:text-white transition-all text-xs font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm cursor-pointer z-10"
-              >
-                <span className="material-symbols-outlined text-[16px]">face</span>
-                <span>{isVirtualTryOnActive ? 'Ver Produto Solo' : 'Simulação no Rosto'}</span>
-              </button>
+              {frameCutout && (
+                <button
+                  type="button"
+                  onClick={() => setTryOnOpen(true)}
+                  className="absolute top-5 right-5 bg-white/90 backdrop-blur-md border border-[#c6c5d0] text-[#061748] hover:bg-[#061748] hover:text-white transition-all text-xs font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm cursor-pointer z-10"
+                >
+                  <span className="material-symbols-outlined text-[16px]">photo_camera</span>
+                  <span>Experimentar com a câmera</span>
+                </button>
+              )}
 
-              {isVirtualTryOnActive ? (
-                <div className="relative w-full h-full flex flex-col items-center justify-center animate-fadeIn">
-                  <img
-                    src="https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&w=900&q=80"
-                    alt="Modelo com óculos"
-                    className="w-full h-full object-cover rounded-2xl"
-                  />
-                  <div className="absolute bottom-3 bg-black/70 text-white text-[11px] px-3 py-1 rounded-full backdrop-blur-xs font-medium">
-                    Simulação de Prova Facial • Calibre M (50mm)
-                  </div>
-                </div>
-              ) : (
+              {/* Zoom ao passar o mouse (estilo Mercado Livre/Amazon): amplia o ponto sob o cursor */}
+              <div
+                className="relative h-full w-full cursor-zoom-in overflow-hidden"
+                onMouseMove={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setZoomOrigin({
+                    x: ((event.clientX - rect.left) / rect.width) * 100,
+                    y: ((event.clientY - rect.top) / rect.height) * 100,
+                  });
+                }}
+                onMouseLeave={() => setZoomOrigin(null)}
+              >
+                <img
+                  loading={isWide ? 'eager' : 'lazy'}
+                  src={photo(images[selectedImageIndex], 1400)}
+                  alt={product.name}
+                  className="h-full w-full object-contain transition-transform duration-150 ease-out"
+                  style={zoomOrigin
+                    ? { transform: 'scale(2.4)', transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }
+                    : undefined}
+                />
+              </div>
+              {/* Gallery Navigation Arrows */}
+              {images.length > 1 && (
                 <>
-                  {/* Zoom ao passar o mouse (estilo Mercado Livre/Amazon): amplia o ponto sob o cursor */}
-                  <div
-                    className="relative h-full w-full cursor-zoom-in overflow-hidden"
-                    onMouseMove={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      setZoomOrigin({
-                        x: ((event.clientX - rect.left) / rect.width) * 100,
-                        y: ((event.clientY - rect.top) / rect.height) * 100,
-                      });
-                    }}
-                    onMouseLeave={() => setZoomOrigin(null)}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 backdrop-blur-sm border border-[#eceef0] rounded-full flex items-center justify-center shadow-md hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer opacity-0 group-hover:opacity-100 z-10"
                   >
-                    <img
-                      loading={isWide ? 'eager' : 'lazy'}
-                      src={photo(images[selectedImageIndex], 1400)}
-                      alt={product.name}
-                      className="h-full w-full object-contain transition-transform duration-150 ease-out"
-                      style={zoomOrigin
-                        ? { transform: 'scale(2.4)', transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }
-                        : undefined}
-                    />
-                  </div>
-                  {/* Gallery Navigation Arrows */}
-                  {images.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 backdrop-blur-sm border border-[#eceef0] rounded-full flex items-center justify-center shadow-md hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer opacity-0 group-hover:opacity-100 z-10"
-                      >
-                        <span className="material-symbols-outlined text-[20px]">chevron_left</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 backdrop-blur-sm border border-[#eceef0] rounded-full flex items-center justify-center shadow-md hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer opacity-0 group-hover:opacity-100 z-10"
-                      >
-                        <span className="material-symbols-outlined text-[20px]">chevron_right</span>
-                      </button>
-                    </>
-                  )}
+                    <span className="material-symbols-outlined text-[20px]">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 backdrop-blur-sm border border-[#eceef0] rounded-full flex items-center justify-center shadow-md hover:bg-[#061748] hover:text-white hover:border-[#061748] transition-all cursor-pointer opacity-0 group-hover:opacity-100 z-10"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">chevron_right</span>
+                  </button>
                 </>
               )}
             </div>
@@ -472,12 +488,9 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => {
-                    setIsVirtualTryOnActive(false);
-                    setSelectedImageIndex(idx);
-                  }}
+                  onClick={() => setSelectedImageIndex(idx)}
                   className={`h-20 sm:h-24 bg-white rounded-2xl p-2 border flex items-center justify-center overflow-hidden cursor-pointer transition-all ${
-                    selectedImageIndex === idx && !isVirtualTryOnActive
+                    selectedImageIndex === idx
                       ? 'border-[#061748] ring-2 ring-[#061748]/20 shadow-sm'
                       : 'border-[#eceef0] hover:border-[#c6c5d0]'
                   }`}

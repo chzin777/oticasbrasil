@@ -1,18 +1,19 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.79.1",
+  "version": "1.80.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3000 --hostname 0.0.0.0",
+    "dev": "node scripts/tryon-assets.mjs && next dev --port 3000 --hostname 0.0.0.0",
     "start": "node server/index.js",
-    "build": "node scripts/icons.mjs --check && tsx scripts/create-catalog-seed.ts && next build",
+    "build": "node scripts/tryon-assets.mjs && node scripts/icons.mjs --check && tsx scripts/create-catalog-seed.ts && next build",
     "clean": "rm -rf .next",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@gsap/react": "^2.1.2",
+    "@mediapipe/tasks-vision": "0.10.35",
     "@puckeditor/core": "^0.23.0",
     "@tailwindcss/postcss": "^4.3.5",
     "canvas-confetti": "^1.9.4",

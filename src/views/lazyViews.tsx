@@ -55,6 +55,8 @@ export const AboutPage = dynamic(load(() => import('./AboutPage').then((m) => m.
 export const LoginPage = dynamic(load(() => import('./LoginPage').then((m) => m.LoginPage)), { ssr: false });
 export const ComparePage = dynamic(load(() => import('./ComparePage').then((m) => m.ComparePage)), { ssr: false });
 
+export const TryOnModal = dynamic(load(() => import('../components/TryOnModal').then((m) => m.TryOnModal)), { ssr: false });
+
 /* Janela que só entra na página na primeira vez que é aberta (depois fica montada e guarda o que a pessoa digitou) */
 const onFirstOpen = <P extends { isOpen: boolean }>(Modal: ComponentType<P>): ComponentType<P> => function LazyModal(props: P) {
   const [opened, setOpened] = useState(props.isOpen);
