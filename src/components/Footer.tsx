@@ -36,7 +36,7 @@ export const Footer: React.FC<FooterProps> = ({
       {/* Celular: marca centralizada, links em sanfona por grupo e rodapé final empilhado */}
       <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 sm:hidden">
         <div className="flex flex-col items-center gap-3 text-center">
-          <img alt="Óticas Brasil" className="h-7 w-auto object-contain brightness-0 invert" src="/logos/logo-blue.png" onClick={() => navigate('/')} />
+          <img loading="lazy" alt="Óticas Brasil" className="h-7 w-auto object-contain brightness-0 invert" src="/logos/logo-blue.png" onClick={() => navigate('/')} />
           <p className="max-w-[280px] text-[13px] leading-relaxed text-[#8b9dc3]">Excelência em óptica de precisão e curadoria de alta moda desde 1964.</p>
           <div className="flex items-center gap-2.5 pt-1">
             {SOCIALS.map((social) => (
@@ -116,6 +116,7 @@ export const Footer: React.FC<FooterProps> = ({
               className="cursor-pointer group w-fit"
             >
               <img
+                loading="lazy"
                 alt="Óticas Brasil Logo"
                 className="h-12 w-auto object-contain brightness-0 invert transition-transform group-hover:scale-105"
                 src="/logos/logo-blue.png"

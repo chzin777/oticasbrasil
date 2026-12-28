@@ -6,6 +6,7 @@ import { ReviewStars } from './ProductReviews';
 import { PaymentInstructions } from './PaymentInstructions';
 import { useStoreSettings } from '../lib/storeSettings';
 import { orderHeaders } from '../lib/guestOrders';
+import { photo as resizedPhoto } from '../lib/photo';
 
 export interface OrderLine {
   productId: string;
@@ -577,7 +578,7 @@ export const ProfileOrders: React.FC = () => {
                   <li key={key} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3 min-w-0">
                       {line.product?.image && (
-                        <img src={line.product.image} alt="" className="w-14 h-14 rounded-xl object-cover bg-[#f3f4f6] shrink-0" />
+                        <img src={resizedPhoto(line.product.image, 160)} loading="lazy" alt="" className="w-14 h-14 rounded-xl object-cover bg-[#f3f4f6] shrink-0" />
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-[#061748] break-words">{line.product?.name || line.productId}</p>

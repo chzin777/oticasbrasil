@@ -49,7 +49,7 @@
 .hc-parallax-layer {
   position: absolute;
   inset: -20% 0;
-  background: url('/hero-bg.jpg') calc(100% + 200px) center / cover no-repeat;
+  background: url('/hero-bg.webp') calc(100% + 200px) center / cover no-repeat;
   will-change: transform;
 }
 

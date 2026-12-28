@@ -45,3 +45,34 @@ export const ProductGridSkeleton: React.FC<{ count?: number; className: string }
     ))}
   </div>
 );
+
+/* Página do produto: fotos à esquerda e compra à direita (no celular, um embaixo do outro) */
+export const ProductPageSkeleton: React.FC = () => (
+  <div className="w-full animate-pulse bg-[#f7f9fb] pb-28 lg:pb-16" aria-busy="true" aria-label="Carregando produto">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 md:px-12">
+      <Bar className="my-3 h-3 w-56 sm:my-5" />
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-x-8 xl:gap-x-12">
+        <div className="flex flex-col gap-4 lg:col-span-7">
+          <div className="space-y-2 sm:hidden">
+            <Bar className="h-3 w-20" />
+            <Bar className="h-6 w-4/5" />
+          </div>
+          <div className="-mx-4 aspect-square bg-[#eef0f3] sm:mx-0 sm:aspect-[4/3] sm:rounded-3xl" />
+          <div className="hidden gap-3 sm:flex">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-20 w-20 rounded-xl bg-[#eef0f3]" />)}
+          </div>
+        </div>
+        <div className="space-y-4 rounded-2xl border border-[#eceef0] bg-white p-4 sm:p-6 lg:col-span-5">
+          <Bar className="hidden h-3 w-24 sm:block" />
+          <Bar className="hidden h-7 w-11/12 sm:block" />
+          <Bar className="h-4 w-28" />
+          <Bar className="h-9 w-44" />
+          <Bar className="h-4 w-52" />
+          <Bar className="h-24 w-full rounded-xl" />
+          <Bar className="h-12 w-full rounded-xl" />
+          <Bar className="h-12 w-full rounded-xl" />
+        </div>
+      </div>
+    </div>
+  </div>
+);

@@ -6,7 +6,7 @@ const nextConfig = {
   // Fotos e logos de public/: o navegador guarda por 1 dia em vez de perguntar a cada página
   async headers() {
     const cache = [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }];
-    return ['/assets/:path*', '/logos/:path*', '/:file(hero-bg|black-bg).jpg'].map((source) => ({ source, headers: cache }));
+    return ['/assets/:path*', '/logos/:path*', '/:file(hero-bg|black-bg).jpg', '/:file(hero-bg|black-bg).webp'].map((source) => ({ source, headers: cache }));
   },
   // Em `next dev` a API (Express) roda à parte; em produção o próprio server/index.js atende /api.
   async rewrites() {

@@ -140,7 +140,7 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
               {/* Product Thumbnail */}
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-lg flex-shrink-0 p-1 flex items-center justify-center shadow-sm border border-[#c6c5d0]/30 overflow-hidden">
                 <img
-                  src={photo(item.image, 160)}
+                  src={photo(item.image, 160)} loading="lazy"
                   alt={item.name}
                   className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                 />

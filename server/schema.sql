@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   unit_price NUMERIC(12, 2) NOT NULL
 );
+CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
 
 CREATE INDEX IF NOT EXISTS orders_customer_created_idx
   ON orders (customer_id, created_at DESC);

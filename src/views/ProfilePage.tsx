@@ -9,6 +9,7 @@ import { ProfileOrders } from '../components/ProfileOrders';
 import { SavedCardsManager } from '../components/SavedCardsManager';
 import { cepDigits, formatCep, lookupCepAddress } from '../lib/cep';
 import { productPath } from '../lib/productUrl';
+import { photo } from '../lib/photo';
 
 interface ProfilePageProps {
   customer: CustomerData;
@@ -418,7 +419,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <div className="mt-6 rounded-2xl border border-[#eceef0] p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                   <div className="flex -space-x-3">
                     {cartItems.slice(0, 3).map((item) => (
-                      <img key={item.id} src={item.image} alt="" className="w-12 h-12 rounded-xl border-2 border-white bg-[#f3f4f6] object-contain" />
+                      <img key={item.id} src={photo(item.image, 160)} loading="lazy" alt="" className="w-12 h-12 rounded-xl border-2 border-white bg-[#f3f4f6] object-contain" />
                     ))}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -490,7 +491,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <ul className="divide-y divide-[#f0f1f4] border border-[#eceef0] rounded-2xl">
                     {cartItems.map((item) => (
                       <li key={`${item.id}-${item.lensType}`} className="flex gap-4 p-4">
-                        <img src={item.image} alt={item.name} className="w-20 h-20 shrink-0 rounded-xl bg-[#f3f4f6] object-contain p-1" />
+                        <img src={photo(item.image, 160)} loading="lazy" alt={item.name} className="w-20 h-20 shrink-0 rounded-xl bg-[#f3f4f6] object-contain p-1" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-sm font-bold text-[#061748] truncate">{item.name}</p>

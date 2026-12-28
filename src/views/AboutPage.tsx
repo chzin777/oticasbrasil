@@ -76,7 +76,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenStores }) => {
       <section className="grid lg:grid-cols-2 gap-6 lg:gap-10 items-center mt-16">
         <div className="relative">
           <div className="aspect-[4/3] rounded-3xl overflow-hidden bg-[#eceef0] shadow-sm border border-[#eceef0]">
-            <img src="/assets/women1.jpg" alt="Cliente Óticas Brasil" className="w-full h-full object-cover" />
+            <img src="/assets/women1.webp" loading="lazy" decoding="async" alt="Cliente Óticas Brasil" className="w-full h-full object-cover" />
           </div>
           <div className="absolute -bottom-5 -right-2 sm:right-6 bg-white rounded-2xl shadow-xl border border-[#eceef0] px-5 py-4 flex items-center gap-3">
             <span className="w-10 h-10 rounded-full bg-[#061748] text-[#dbee2c] flex items-center justify-center">

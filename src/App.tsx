@@ -51,6 +51,7 @@ import { clearGuestOrders, orderPath, saveGuestOrder } from './lib/guestOrders';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { CartDrawer } from './components/CartDrawer';
 import { ADD_TO_BAG_EVENT } from './components/ProductCard';
+import { ProductPageSkeleton } from './components/ProductSkeleton';
 import { DEFAULT_SETTINGS, maxInstallmentsFor, protectionCostFor, useStoreSettings } from './lib/storeSettings';
 import { productIdCandidates, productPath, productSlug } from './lib/productUrl';
 import type { PaymentInfo } from './components/PaymentInstructions';
@@ -176,7 +177,7 @@ function ProductPageRoute({
 
   if (!product) {
     if (loading || (products.length === 0 && !error)) {
-      return <div className="py-32 text-center text-sm font-semibold text-[#4156b8]">Carregando produto...</div>;
+      return <ProductPageSkeleton />;
     }
     return <div className="py-32 text-center text-xl text-[#061748]">Produto não encontrado.</div>;
   }
@@ -426,10 +427,11 @@ function SiteApp({ children }: { children: React.ReactNode }) {
   // Hero theme state (shared between HomePage and Header)
   const [heroTheme, setHeroTheme] = useState<'default' | 'blackfriday'>('default');
 
-  // Busca sessão em rotas públicas para atualizar o Header após login/registro
+  // Busca sessão em rotas públicas para o Header; respondida uma vez, não repete a cada página (entrar e sair já atualizam a conta)
+  const sessionAnswered = React.useRef(false);
   useEffect(() => {
     if (ACCOUNT_PATHS.includes(location.pathname)) return;
-    if (account) return;
+    if (account || sessionAnswered.current) return;
     let active = true;
     fetch('/api/auth/session', { credentials: 'same-origin' })
       .then(async (response) => {
@@ -439,6 +441,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (!active) return;
         setSessionChecked(true);
+        if (data) sessionAnswered.current = true;
         if (data?.user) setAccount(data.user);
         else if (data) setAccountHint(null); // servidor respondeu que não há sessão
       })
@@ -472,6 +475,7 @@ function SiteApp({ children }: { children: React.ReactNode }) {
       .then(({ user }) => {
         if (!active) return;
         setSessionChecked(true);
+        sessionAnswered.current = true;
         if (!user) { setAccountHint(null); return; }
         setAccount(user);
         setCustomer((current) => ({

@@ -1,5 +1,6 @@
 import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
-import { ProductCard } from '../components/ProductCard';
+import { useDebounced } from '../lib/useDebounced';
+import { ProductGrid } from '../components/ProductGrid';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -54,6 +55,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchTerm = useDebounced(searchQuery);
 
   const sunglassesProducts = useMemo(() => catalogProducts.filter((p) => p.category === 'lentes-de-grau'), [catalogProducts, storeVersion]);
 
@@ -81,7 +83,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
   };
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = searchTerm.trim().toLowerCase();
     return collapseVariants(sunglassesProducts.filter((product) => {
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
@@ -92,7 +94,7 @@ export const LensesPage: React.FC<LensesPageProps> = ({
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
     }));
-  }, [sunglassesProducts, filters, searchQuery]);
+  }, [sunglassesProducts, filters, searchTerm]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -313,18 +315,12 @@ export const LensesPage: React.FC<LensesPageProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5">
-                {filteredProducts.map((prod) => (
-                  <ProductCard
-                    key={prod.id}
-                    product={prod}
-                    pixDiscountPercent={pixDiscountPercent}
-                    onSelectProduct={handleChooseProduct}
-                    onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
-                    showListActions
-                  />
-                ))}
-              </div>
+              <ProductGrid
+                products={filteredProducts}
+                pixDiscountPercent={pixDiscountPercent}
+                onSelectProduct={handleChooseProduct}
+                onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
+              />
             )}
           </main>
         </div>

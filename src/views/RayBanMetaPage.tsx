@@ -1,5 +1,5 @@
 import { collapseVariants, colorFilterNameOf, colorFilterOptions } from '../lib/variants';
-import { ProductCard } from '../components/ProductCard';
+import { ProductGrid } from '../components/ProductGrid';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '../lib/navigation';
 import { EyewearProduct } from '../types';
@@ -297,18 +297,12 @@ export const RayBanMetaPage: React.FC<RayBanMetaPageProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5">
-                {filteredProducts.map((prod) => (
-                  <ProductCard
-                    key={prod.id}
-                    product={prod}
-                    pixDiscountPercent={pixDiscountPercent}
-                    onSelectProduct={handleChooseProduct}
-                    onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
-                    showListActions
-                  />
-                ))}
-              </div>
+              <ProductGrid
+                products={filteredProducts}
+                pixDiscountPercent={pixDiscountPercent}
+                onSelectProduct={handleChooseProduct}
+                onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
+              />
             )}
           </main>
         </div>

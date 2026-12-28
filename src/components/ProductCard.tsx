@@ -10,6 +10,7 @@ import { photo } from '../lib/photo';
 import { isSoldOut } from '../lib/variants';
 import { useIsWide } from '../lib/useMedia';
 import { useProductImpression } from '../lib/track';
+import { memoCard } from '../lib/memoCard';
 
 /* Círculos das cores disponíveis do modelo + "N cores disponíveis" (só com 2 cores ou mais).
    Mouse sobre a bolinha mostra a foto daquela cor no card (onPreview). */
@@ -40,7 +41,7 @@ const brl = (value: number) => value.toFixed(2).replace('.', ',').replace(/\B(?=
 
 /* Card de produto da loja (home e listagens): foto com troca no mouse, selo do Pix, preço antigo com % de desconto,
    preço atual, preço no Pix em verde, parcelamento e os botões "Comprar Agora" e sacola (adiciona sem sair da página). A largura vem de className. */
-export const ProductCard: React.FC<{
+const ProductCardView: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
   onSelectProduct: (product: EyewearProduct) => void;
@@ -60,10 +61,11 @@ export const ProductCard: React.FC<{
     // Listagens: no celular o card compacto (dois por linha); do tablet para cima, o card normal
     return isWide
       ? <GridCard {...parts} showListActions={showListActions} className={`offscreen-card flex ${className}`} />
-      : <CompactProductCard product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={onSelectProduct} inList />;
+      : <CompactProductCardView product={product} pixDiscountPercent={pixDiscountPercent} onSelectProduct={onSelectProduct} inList />;
   }
   return <GridCard {...parts} showListActions={showListActions} className={`flex ${className}`} />;
 };
+export const ProductCard = memoCard(ProductCardView);
 
 type CardPlan = ReturnType<ReturnType<typeof useCardInstallmentPlan>>;
 interface CardParts {
@@ -218,7 +220,7 @@ const GridCard: React.FC<CardParts & { showListActions: boolean; className: stri
 
 /* Card compacto do celular (fileiras da home e listagens, dois por linha): mesmo visual do card do computador em tamanho menor —
    contorno, selos, estrelas, preço antigo com %, preço, preço no Pix, parcelas e os botões de compra */
-export const CompactProductCard: React.FC<{
+const CompactProductCardView: React.FC<{
   product: EyewearProduct;
   pixDiscountPercent: number;
   onSelectProduct: (product: EyewearProduct) => void;
@@ -319,3 +321,4 @@ export const CompactProductCard: React.FC<{
     </div>
   );
 };
+export const CompactProductCard = memoCard(CompactProductCardView);

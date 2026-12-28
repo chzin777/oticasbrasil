@@ -36,7 +36,7 @@ export const AddOnOffer: React.FC<{
     <section aria-label="Leve também" className={`overflow-hidden rounded-xl border border-[#e0e3e5] bg-white ${className}`}>
       <h4 className="border-b border-[#eceef0] px-4 py-2.5 text-sm font-bold text-[#061748]">Leve também</h4>
       <div className="flex items-start gap-3 p-4">
-        <img src={photo(product.image, 160)} alt="" className="h-20 w-20 shrink-0 object-contain" />
+        <img src={photo(product.image, 160)} loading="lazy" alt="" className="h-20 w-20 shrink-0 object-contain" />
         <div className="min-w-0 flex-1">
           <p className="text-xs leading-snug text-[#45464f]">{product.name}</p>
           <p aria-label={formatBRL(product.price)} className="mt-1 flex items-start text-2xl font-medium leading-none tracking-tight text-[#191c1e]">

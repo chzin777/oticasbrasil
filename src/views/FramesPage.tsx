@@ -1,5 +1,6 @@
 import { collapseVariants, colorFilterNameOf, colorFilterOptions, soldOutLast } from '../lib/variants';
-import { ProductCard } from '../components/ProductCard';
+import { useDebounced } from '../lib/useDebounced';
+import { ProductGrid } from '../components/ProductGrid';
 import { ProductGridSkeleton } from '../components/ProductSkeleton';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from '../lib/navigation';
@@ -91,6 +92,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   const navigate = useNavigate();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchTerm = useDebounced(searchQuery);
   const [showingTopDiscounts, setShowingTopDiscounts] = useState(false);
   const [urlView, setUrlView] = useState<UrlView | null>(null);
   const listMode = urlView?.mode ?? null;
@@ -165,7 +167,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
   };
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = searchTerm.trim().toLowerCase();
     return collapseVariants(framesProducts.filter((product) => {
       if (query && !(product.name.toLowerCase().includes(query) || product.brand.toLowerCase().includes(query) || product.colorName.toLowerCase().includes(query))) return false;
       if (filters.brand.length > 0 && !filters.brand.includes(product.brand)) return false;
@@ -182,7 +184,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
       if (filters.bridgeSize.length > 0 && !filters.bridgeSize.includes(product.specs.bridgeWidth)) return false;
       return true;
     }));
-  }, [framesProducts, filters, searchQuery]);
+  }, [framesProducts, filters, searchTerm]);
 
   // Ofertas: só com desconto, do maior para o menor; mais vendidos: vendas das lojas; novos: ativados por último
   const listedProducts = useMemo(() => {
@@ -531,7 +533,7 @@ export const FramesPage: React.FC<FramesPageProps> = ({
           {/* Product Grid */}
           <main id="catalog-products" className="flex-1 min-w-0 scroll-mt-48">
             {/* Vitrines do catálogo (lugar "Página Todos os produtos" em /admin/produtos); somem ao buscar/filtrar */}
-            {showAll && !urlView && !catalogLoading && !searchQuery.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
+            {showAll && !urlView && !catalogLoading && !searchTerm.trim() && activeFilterCount === 0 && catalogShelves.length > 0 && (
               <div className="mb-8 flex flex-col gap-8">
                 {catalogShelves.map(({ list, items }) => (
                   <HomeShelf
@@ -559,18 +561,12 @@ export const FramesPage: React.FC<FramesPageProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="-mx-2 grid grid-cols-2 sm:mx-0 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-4 xl:gap-5">
-                {listedProducts.map((prod) => (
-                  <ProductCard
-                    key={prod.id}
-                    product={prod}
-                    pixDiscountPercent={pixDiscountPercent}
-                    onSelectProduct={handleChooseProduct}
-                    onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
-                    showListActions
-                  />
-                ))}
-              </div>
+              <ProductGrid
+                products={listedProducts}
+                pixDiscountPercent={pixDiscountPercent}
+                onSelectProduct={handleChooseProduct}
+                onGoToCheckoutWithProduct={(product) => onSelectProductForCheckout(product, '')}
+              />
             )}
           </main>
         </div>

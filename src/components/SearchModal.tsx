@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CATALOG_PRODUCTS } from '../lib/siteStore';
 import { photo } from '../lib/photo';
+import { useDebounced } from '../lib/useDebounced';
 import { collapseVariants } from '../lib/variants';
 import { EyewearProduct } from '../types';
 
@@ -54,6 +55,8 @@ interface SearchModalProps {
 export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSelectProduct }) => {
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
+  // Filtra quando a pessoa para de digitar; até a primeira resposta ficam as sugestões
+  const term = useDebounced(query).trim();
   useEffect(() => {
     if (isOpen) setRecent(readRecent());
   }, [isOpen]);
@@ -68,25 +71,26 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
 
   // Registra a busca (termo e quantos resultados) depois que a pessoa para de digitar: alimenta o relatório do painel
   useEffect(() => {
-    const term = query.trim();
-    if (!isOpen || term.length < 2) return;
+    const typed = query.trim();
+    if (!isOpen || typed.length < 2) return;
     const timer = window.setTimeout(() => {
-      const results = searchCatalog(term).length;
+      const results = searchCatalog(typed).length;
       void fetch('/api/store/searches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: term, results }),
+        body: JSON.stringify({ query: typed, results }),
         keepalive: true,
       }).catch(() => undefined);
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [isOpen, query]);
 
+  // Uma linha por modelo (as cores do mesmo modelo ficam na página do produto)
+  const filtered = useMemo(() => (isOpen && term ? collapseVariants(searchCatalog(term)).slice(0, 50) : []), [isOpen, term]);
+  const total = filtered.length;
+
   if (!isOpen) return null;
 
-  // Uma linha por modelo (as cores do mesmo modelo ficam na página do produto)
-  const filtered = query.trim() ? collapseVariants(searchCatalog(query)).slice(0, 50) : [];
-  const total = query.trim() ? filtered.length : 0;
   const describe = (p: EyewearProduct) => [p.brand, p.material, p.shape]
     .filter((v) => v && v.toUpperCase() !== 'N/A').join(' • ');
 
@@ -128,7 +132,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
 
         {/* Results */}
         <div className="p-3 sm:p-4 max-h-[calc(100dvh-8rem)] sm:max-h-[min(26rem,calc(100dvh-8rem))] overflow-y-auto flex flex-col gap-2">
-          {!query.trim() ? (
+          {!term ? (
             <div className="flex flex-col gap-4 py-1">
               {recent.length > 0 && (
                 <div>
@@ -165,7 +169,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-8 text-xs text-[#45464f]">
-              Nenhum produto encontrado para &ldquo;{query}&rdquo;.
+              Nenhum produto encontrado para &ldquo;{term}&rdquo;.
             </div>
           ) : (
             <>

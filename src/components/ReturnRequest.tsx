@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useToast } from './ToastContext';
 import type { CustomerOrder } from './ProfileOrders';
 import { orderHeaders } from '../lib/guestOrders';
+import { photo } from '../lib/photo';
 
 /* Troca ou devolução pedida pelo cliente em Minhas compras, depois de receber a compra */
 
@@ -187,7 +188,7 @@ export const ReturnRequestButton: React.FC<{ order: CustomerOrder; current?: Cus
                     return (
                       <button key={line.productId} type="button" role="checkbox" aria-checked={active} onClick={() => togglePick(line.productId, line.quantity)} className={option(active)}>
                         {line.product?.image
-                          ? <img src={line.product.image} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-[#eceef0] bg-[#f7f9fb] object-contain p-0.5" />
+                          ? <img src={photo(line.product.image, 160)} loading="lazy" alt="" className="h-10 w-10 shrink-0 rounded-lg border border-[#eceef0] bg-[#f7f9fb] object-contain p-0.5" />
                           : <span className="material-symbols-outlined text-[24px] text-[#c6c5d0]">eyeglasses</span>}
                         <span className="min-w-0 flex-1 break-words leading-snug">{line.product?.name || line.productId}</span>
                         <span className={`material-symbols-outlined text-[20px] ${active ? 'text-[#4156b8]' : 'text-[#c6c5d0]'}`}>

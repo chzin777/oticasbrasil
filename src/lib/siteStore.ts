@@ -316,8 +316,8 @@ const DEFAULT_CONFIG: SiteConfig = {
   },
   hero: { default: {}, blackfriday: {} },
   images: {
-    default: { background: '/hero-bg.jpg', brandLogo: '/logos/logo-green.png', partnerLogo: '/logos/meta.png' },
-    blackfriday: { background: '/black-bg.jpg', brandLogo: '/logos/logo-green.png', partnerLogo: '' },
+    default: { background: '/hero-bg.webp', brandLogo: '/logos/logo-green.png', partnerLogo: '/logos/meta.png' },
+    blackfriday: { background: '/black-bg.webp', brandLogo: '/logos/logo-green.png', partnerLogo: '' },
   },
   customBanners: [],
   activeBannerId: null,
