@@ -12,6 +12,8 @@ export const vm7OrdersEnabled = Boolean(ordersUrl && catalogKey);
 
 /* Todo pedido da loja é recebido pelo Asaas (Pix, cartão e boleto): no VM7, forma ligada à administradora financeira Asaas */
 const PAYMENT_FORM = env('VM7_PAYMENT_FORM') || 'ASAAS PARCELADO';
+// Pix tem forma própria no VM7 (PIX ASAAS); sem ela configurada, vai na mesma do cartão
+const PIX_PAYMENT_FORM = env('VM7_PIX_PAYMENT_FORM') || PAYMENT_FORM;
 const PAYMENT_ADMIN = /ASAAS/i;
 
 const ORDERS_USER = env('VM7_ORDERS_USER') || 'horus';
@@ -71,7 +73,7 @@ export const buildVm7Order = ({ order, items, codes, storeCode, recipient, user 
       cnpjCpf: digits(order.cpf),
       tpMovEstoque: 'Venda',
       condicaoPagto: `${order.installments || 1}x`,
-      formaPagto: PAYMENT_FORM,
+      formaPagto: order.payment_method === 'pix' ? PIX_PAYMENT_FORM : PAYMENT_FORM,
       valorPago: cents(order.total) / 100,
       p_pdsd_nome_cliente: name,
       p_pdsd_status: 'Aberto',
@@ -237,7 +239,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
 
   const prepare = async (orderId) => {
     const { rows } = await pool.query(
-      `SELECT o.id, o.total, o.shipping_cost, o.installments, o.delivery_method, o.address,
+      `SELECT o.id, o.total, o.shipping_cost, o.installments, o.payment_method, o.delivery_method, o.address,
               o.customer_id, c.name, c.cpf,
               (SELECT json_agg(json_build_object(
                  'productId', i.product_id, 'sku', i.product_snapshot->>'sku', 'name', i.product_snapshot->>'name',
@@ -601,6 +603,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
         enabled: vm7OrdersEnabled,
         server: ordersUrl || null,
         paymentForm: PAYMENT_FORM,
+        pixPaymentForm: PIX_PAYMENT_FORM,
         user: ORDERS_USER,
         startedAt: sync.rows[0]?.started_at ?? null,
         connection,
