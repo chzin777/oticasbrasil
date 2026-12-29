@@ -18,6 +18,7 @@ interface Overview {
   server: string | null;
   paymentForm: string;
   pixPaymentForm: string;
+  cardCashPaymentForm: string;
   user: string;
   startedAt: string | null;
   connection: { api: Probe | null; database: Probe | null; checkedAt: string };
@@ -165,7 +166,7 @@ export const Vm7Tab: React.FC = () => {
           </div>
 
           <p className="text-xs text-[#7b8497]">
-            Forma no VM7: Pix <strong className="text-[#47536a]">{data.pixPaymentForm}</strong>, demais <strong className="text-[#47536a]">{data.paymentForm}</strong> · Usuário: <strong className="text-[#47536a]">{data.user}</strong>
+            Forma no VM7: Pix <strong className="text-[#47536a]">{data.pixPaymentForm}</strong>, cartão à vista <strong className="text-[#47536a]">{data.cardCashPaymentForm}</strong>, parcelado, boleto e retirada na loja <strong className="text-[#47536a]">{data.paymentForm}</strong> · Usuário: <strong className="text-[#47536a]">{data.user}</strong>
             {data.startedAt && <> · Envio automático dos pedidos pagos desde {when(data.startedAt)}</>}
           </p>
 

@@ -12,8 +12,9 @@ export const vm7OrdersEnabled = Boolean(ordersUrl && catalogKey);
 
 /* Todo pedido da loja é recebido pelo Asaas (Pix, cartão e boleto): no VM7, forma ligada à administradora financeira Asaas */
 const PAYMENT_FORM = env('VM7_PAYMENT_FORM') || 'ASAAS PARCELADO';
-// Pix tem forma própria no VM7 (PIX ASAAS); sem ela configurada, vai na mesma do cartão
+// Formas próprias do Pix e do cartão em 1x; sem elas configuradas, vale a forma acima
 const PIX_PAYMENT_FORM = env('VM7_PIX_PAYMENT_FORM') || PAYMENT_FORM;
+const CARD_CASH_PAYMENT_FORM = env('VM7_CARD_CASH_PAYMENT_FORM') || PAYMENT_FORM;
 const PAYMENT_ADMIN = /ASAAS/i;
 
 const ORDERS_USER = env('VM7_ORDERS_USER') || 'horus';
@@ -61,6 +62,14 @@ export const splitItems = (items, targetCents) => {
   return [...lines, { ...lines[0], quantity: 1, netCents: lines[0].netCents + rest }];
 };
 
+/* As formas do Pix e do cartão em 1x só estão ligadas à loja das entregas no VM7: retirada em outra loja segue na forma geral */
+const paymentFormOf = (order) => {
+  if (order.delivery_method === 'boutique') return PAYMENT_FORM;
+  if (order.payment_method === 'pix') return PIX_PAYMENT_FORM;
+  if (order.payment_method === 'card' && Number(order.installments || 1) === 1) return CARD_CASH_PAYMENT_FORM;
+  return PAYMENT_FORM;
+};
+
 /* order: linha do pedido; codes: Map código do produto -> { productId, packageId, price } do VM7 */
 export const buildVm7Order = ({ order, items, codes, storeCode, recipient, user }) => {
   const shippingCents = cents(order.shipping_cost);
@@ -73,7 +82,7 @@ export const buildVm7Order = ({ order, items, codes, storeCode, recipient, user 
       cnpjCpf: digits(order.cpf),
       tpMovEstoque: 'Venda',
       condicaoPagto: `${order.installments || 1}x`,
-      formaPagto: order.payment_method === 'pix' ? PIX_PAYMENT_FORM : PAYMENT_FORM,
+      formaPagto: paymentFormOf(order),
       valorPago: cents(order.total) / 100,
       p_pdsd_nome_cliente: name,
       p_pdsd_status: 'Aberto',
@@ -604,6 +613,7 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
         server: ordersUrl || null,
         paymentForm: PAYMENT_FORM,
         pixPaymentForm: PIX_PAYMENT_FORM,
+        cardCashPaymentForm: CARD_CASH_PAYMENT_FORM,
         user: ORDERS_USER,
         startedAt: sync.rows[0]?.started_at ?? null,
         connection,
