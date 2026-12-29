@@ -1,7 +1,8 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+# Download que falha num pacote opcional não derruba o npm ci: confere o TypeScript e reinstala, para não guardar instalação incompleta no cache
+RUN (npm ci && npx --no-install tsc --version) || (npm ci && npx --no-install tsc --version)
 COPY . .
 # O navegador compara este commit com o /api/health para se atualizar sozinho após cada deploy
 ARG GIT_COMMIT=dev
