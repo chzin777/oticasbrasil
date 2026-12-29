@@ -98,6 +98,10 @@ const useStoreLabel = () => {
   return (code: string) => storeFriendlyLabel(stores, code);
 };
 
+/* Só tem peça em loja inativa: o servidor tira o produto da loja sozinho */
+const onlyInInactiveStores = (product: EyewearProduct) =>
+  (product.stock ?? 0) <= 0 && Boolean(product.stockByStore?.some((s) => (s.inactiveStock ?? 0) > 0));
+
 /* Lista do estoque disponível em cada loja (dados do ERP) */
 const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
   const storeLabel = useStoreLabel();
@@ -118,13 +122,14 @@ const StoreStockList: React.FC<{ product: EyewearProduct }> = ({ product }) => {
           {stores.map((s) => (
             <tr key={s.store} className="border-t border-[#eceef0]">
               <td className="px-3 py-2.5">
-                <p className="font-semibold text-[#24324b]">{storeLabel(s.store)}</p>
+                <p className={`font-semibold ${s.inactiveStock === undefined ? 'text-[#24324b]' : 'text-[#8992a4]'}`}>{storeLabel(s.store)}</p>
+                {s.inactiveStock !== undefined && <p className="text-[11px] text-[#8992a4]">Loja inativa: não conta para o cliente</p>}
               </td>
-              <td className={`px-3 py-2.5 text-right font-bold ${s.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{s.stock}</td>
+              <td className={`px-3 py-2.5 text-right font-bold ${s.inactiveStock !== undefined ? 'text-[#8992a4]' : s.stock > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{s.inactiveStock ?? s.stock}</td>
             </tr>
           ))}
           <tr className="border-t border-[#e1e5ec] bg-[#fafbfc]">
-            <td className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-[#566176]">Total</td>
+            <td className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-[#566176]">Total à venda</td>
             <td className="px-3 py-2.5 text-right font-bold text-[#142344]">{stores.reduce((sum, s) => sum + s.stock, 0)}</td>
           </tr>
         </tbody>
@@ -1623,6 +1628,9 @@ export const ProductsTab: React.FC = () => {
                           <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${p.active === true ? 'left-[18px]' : 'left-0.5'}`} />
                         </span>
                         <span className={`text-[11px] font-bold ${p.active === true ? 'text-emerald-700' : 'text-[#8992a4]'}`}>{p.active === true ? 'Ativo' : 'Inativo'}</span>
+                        {p.active === true && onlyInInactiveStores(p) && (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700" title="Só tem peça em loja inativa: não aparece para o cliente até uma loja ativa ter estoque">Fora da loja</span>
+                        )}
                       </button>
                     </td>
                     <td className="px-2 py-3">

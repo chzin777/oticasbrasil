@@ -24,7 +24,7 @@ import { claimGuestOrders, CRM_CUSTOMER_ID, newAccessToken, orderLink, promoteGu
 import { applyFreeShipping, correiosConfigured, CorreiosError, cancelShippingLabel, createShippingLabel, quoteShipping, shippingLabelPdf, trackObject } from './correios.js';
 import { withCustomerName } from './productNames.js';
 import { createVm7Orders, vm7OrdersEnabled } from './vm7Orders.js';
-import { availableUnits, groupByModel, rankSales, withLiveStock, withSalesRank } from './catalogView.js';
+import { availableUnits, groupByModel, isErpProduct, rankSales, withLiveStock, withSalesRank } from './catalogView.js';
 import { evaluateFreeShipping, evaluateKits, flashOfferFor, loadFlashSold, loadPromotions, registerPromotions, withFlashOffer } from './promotions.js';
 import {
   enqueueIntegrationEvent,
@@ -329,7 +329,7 @@ const currentProducts = (state) => {
     ...erpProducts,
     ...custom,
     accessoryProduct,
-  ].map((product) => withCustomerName(product, catalogStockCache.map?.get(String(product?.id))?.name));
+  ].map((product) => withCustomerName(withStoreVisibility(product), catalogStockCache.map?.get(String(product?.id))?.name));
 };
 
 const lowerEmail = (value) => String(value || '').trim().toLowerCase();
@@ -479,7 +479,7 @@ app.get('/api/store/state', async (req, res, next) => {
       ...state,
       coupons: null,
       overrides: {},
-      custom: (Array.isArray(state.custom) ? state.custom : []).map((product) => withCustomerName(product)).map(withoutInternalFields),
+      custom: (Array.isArray(state.custom) ? state.custom : []).map(withStoreVisibility).map((product) => withCustomerName(product)).map(withoutInternalFields),
     } : null });
   } catch (error) {
     next(error);
@@ -647,19 +647,39 @@ app.get('/api/store/best-sellers', async (_req, res, next) => {
   }
 });
 
-/* Lojas fechadas: todas as 1xx (100 a 199), a 2202 e as encerradas abaixo. Não aparecem no site e o estoque delas não conta */
+/* Lojas inativas: todas as 1xx (100 a 199), a 2202, as encerradas abaixo, as baixadas no VM7 ("(BAIXADA)" no nome)
+   e as desativadas no cadastro de lojas. Não aparecem no site e o estoque delas não conta para o cliente */
 const CLOSED_STORES = new Set([5, 15, 32, 302, 304]);
-const isClosedStore = (code) => {
-  const number = Number(String(code ?? '').trim());
-  return Number.isFinite(number) && ((number >= 100 && number <= 199) || number === 2202 || CLOSED_STORES.has(number));
+const CLOSED_STORE_NAME = /\b(?:BAIXADA|INATIV[AO]|N[AÃ]O USAR)\b/i;
+let deactivatedStores = new Set();
+const isClosedStore = (code, name) => {
+  if (CLOSED_STORE_NAME.test(String(name ?? ''))) return true;
+  const number = Number(String(code ?? '').trim() || NaN);
+  return Number.isFinite(number) && ((number >= 100 && number <= 199) || number === 2202 || CLOSED_STORES.has(number) || deactivatedStores.has(number));
+};
+/* Cadastro repetido da mesma loja: só é inativa quando nenhum deles está ativo. Falha na leitura mantém a última lista */
+const refreshDeactivatedStores = async () => {
+  try {
+    const { rows } = await pool.query('SELECT name, active FROM stores');
+    const active = new Map();
+    for (const store of rows) {
+      const code = storeCodeOf(store.name);
+      if (code) active.set(Number(code), Boolean(active.get(Number(code))) || store.active === true);
+    }
+    deactivatedStores = new Set([...active].filter(([, isActive]) => !isActive).map(([code]) => code));
+  } catch (error) {
+    console.error('[lojas] Falha ao ler as lojas inativas:', error.message);
+  }
 };
 
-/* Catálogo do ERP com o estoque das lojas fechadas zerado (o produto continua no catálogo pelas outras lojas) */
+/* Catálogo do ERP (painel) com o estoque das lojas inativas zerado; a quantidade parada nelas vai à parte, só para consulta */
 const withoutClosedStoreStock = (payload) => {
   if (!payload || !Array.isArray(payload.data)) return payload;
   return {
     ...payload,
-    data: payload.data.map((row) => (isClosedStore(row?.LOJA) ? { ...row, QTDE_EST_DISP: 0 } : row)),
+    data: payload.data.map((row) => (isClosedStore(row?.LOJA, row?.UNEM_NOME)
+      ? { ...row, QTDE_EST_DISP: 0, LOJA_INATIVA: true, QTDE_LOJA_INATIVA: Number(row.QTDE_EST_DISP) || 0 }
+      : row)),
   };
 };
 
@@ -672,7 +692,7 @@ app.get('/api/stores', async (_req, res, next) => {
        ORDER BY number`,
     );
     // O código da loja no ERP vem do nome ("LJ 129 ..."); a coluna number é só a ordem do cadastro
-    res.json({ stores: result.rows.filter((store) => !isClosedStore(storeCodeOf(store.name))) });
+    res.json({ stores: result.rows.filter((store) => !isClosedStore(storeCodeOf(store.name), store.name)) });
   } catch (error) {
     next(error);
   }
@@ -822,24 +842,36 @@ const getCatalogStock = async () => {
   if (catalogStockCache.map && Date.now() - catalogStockCache.at < 60_000) return catalogStockCache.map;
   const catalog = await readCachedCatalog(ALL_PRODUCTS_BACKUP_KEY);
   if (!catalog) return catalogStockCache.map;
+  await refreshDeactivatedStores();
   const map = new Map();
   for (const row of catalog.data) {
     const sku = String(row?.SKU || '').trim();
     if (!sku) continue;
     const store = String(row.LOJA ?? '').trim();
-    const quantity = isClosedStore(store) ? 0 : Number(row.QTDE_EST_DISP) || 0;
+    const closed = isClosedStore(store, row.UNEM_NOME);
+    const quantity = closed ? 0 : Number(row.QTDE_EST_DISP) || 0;
     let entry = map.get(sku);
     if (!entry) {
-      entry = { total: 0, byStore: new Map(), storeNames: new Map(), name: String(row.PRODUTO || '').trim() };
+      entry = { total: 0, closedTotal: 0, byStore: new Map(), storeNames: new Map(), name: String(row.PRODUTO || '').trim() };
       map.set(sku, entry);
     }
     entry.total += quantity;
+    if (closed) entry.closedTotal += Math.max(0, Number(row.QTDE_EST_DISP) || 0);
     entry.storeNames.set(store, String(row.UNEM_NOME ?? '').trim());
     entry.byStore.set(store, (entry.byStore.get(store) || 0) + quantity);
   }
   catalogStockCache = { at: Date.now(), map };
   return map;
 };
+
+/* Produto que só tem peça em loja inativa sai da loja sozinho (e volta quando uma loja ativa tiver).
+   Vale para tudo o que lê o catálogo: vitrine, busca, página do produto, sitemap e compra. O cadastro no painel não muda */
+const onlyInClosedStores = (product) => {
+  if (!catalogStockCache.map || !isErpProduct(product)) return false;
+  const entry = catalogStockCache.map.get(String(product.id)) ?? catalogStockCache.map.get(String(product.sku || '').trim());
+  return Boolean(entry) && entry.total <= 0 && entry.closedTotal > 0;
+};
+const withStoreVisibility = (product) => (product?.active === true && onlyInClosedStores(product) ? { ...product, active: false } : product);
 
 /* JSON comprimido (gzip) quando o navegador aceita: o catálogo é grande e ia sem compressão */
 const sendJsonCompressed = (req, res, payload) => {
@@ -855,17 +887,17 @@ const sendJsonCompressed = (req, res, payload) => {
 
 /* Loja (scope=active): só as linhas dos produtos ativos e sem custo/markup/preço oferta.
    O painel continua usando o catálogo completo. */
-const STOREFRONT_HIDDEN_FIELDS = ['CUSTO_ULT_ENT', 'CUSTO_MD', 'MARKUP', 'MARKUP_CAD', 'PRC_OFERTA'];
+const STOREFRONT_HIDDEN_FIELDS = ['LOJA_INATIVA', 'QTDE_LOJA_INATIVA', 'CUSTO_ULT_ENT', 'CUSTO_MD', 'MARKUP', 'MARKUP_CAD', 'PRC_OFERTA'];
 const catalogForScope = async (req, payload) => {
   if (req.query.scope !== 'active') return payload;
   const state = await loadStoreState();
   const overrides = state?.overrides && typeof state.overrides === 'object' ? state.overrides : {};
   const removed = new Set(Array.isArray(state?.removed) ? state.removed : []);
   const active = new Set(Object.values(overrides)
-    .filter((product) => product && product.active === true && !removed.has(product.id))
+    .filter((product) => product && product.active === true && !removed.has(product.id) && !onlyInClosedStores(product))
     .map((product) => String(product.id)));
   const data = (payload?.data ?? [])
-    .filter((row) => active.has(String(row?.SKU ?? '').trim()))
+    .filter((row) => active.has(String(row?.SKU ?? '').trim()) && !row.LOJA_INATIVA)
     .map((row) => {
       const slim = { ...row };
       STOREFRONT_HIDDEN_FIELDS.forEach((field) => delete slim[field]);
@@ -2093,7 +2125,7 @@ app.post('/api/orders', requireSameOrigin, requireBuyer, async (req, res, next) 
       );
       const store = storeRows[0];
       const code = storeCodeOf(store?.name);
-      if (!store || isClosedStore(code)) return jsonError(res, 400, 'A loja escolhida para retirada não está disponível.');
+      if (!store || isClosedStore(code, store.name)) return jsonError(res, 400, 'A loja escolhida para retirada não está disponível.');
       const stock = await getCatalogStock();
       for (const item of orderItems) {
         const entry = stock?.get(item.product.id);
@@ -3134,7 +3166,9 @@ const start = async () => {
   }
   startIntegrationWorker(pool);
   startPixReminderWorker(pool);
-  void getCatalogStock().catch(() => undefined);
+  // Antes de abrir a loja: produto só com peça em loja inativa já nasce escondido; depois confere a cada minuto
+  await getCatalogStock().catch(() => undefined);
+  setInterval(() => void getCatalogStock().catch(() => undefined), 60 * 1000);
   loadSalesRanking();
   engagement.start();
   promotionsModule.start();

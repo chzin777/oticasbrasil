@@ -19,6 +19,9 @@ interface OracleProduct {
   MARKUP_CAD: number;
   QTDE_EST: number;
   QTDE_EST_DISP: number;
+  /** Loja inativa: QTDE_EST_DISP vem zerado e a quantidade parada nela fica aqui, só para o painel */
+  LOJA_INATIVA?: boolean;
+  QTDE_LOJA_INATIVA?: number;
   UNIDADE_EMPRESARIAL_ID: string;
   SUBCATEGORIA_PRODUTO_ID: string;
   RN: number;
@@ -142,6 +145,7 @@ export async function fetchProducts(scope: 'active' | 'all' = 'all'): Promise<Ey
         store: String(item.LOJA ?? '').trim(),
         storeName: String(item.UNEM_NOME ?? '').trim(),
         stock: Number(item.QTDE_EST_DISP) || 0,
+        ...(item.LOJA_INATIVA ? { inactiveStock: Number(item.QTDE_LOJA_INATIVA) || 0 } : {}),
       };
       const existing = bySku.get(sku);
       if (!existing) {

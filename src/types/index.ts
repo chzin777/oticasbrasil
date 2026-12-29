@@ -39,6 +39,8 @@ export interface ProductStoreStock {
   /** Nome da unidade empresarial no ERP */
   storeName: string;
   stock: number;
+  /** Só em loja inativa (painel): peças paradas nela, que não contam em `stock` */
+  inactiveStock?: number;
 }
 
 export interface ProductColorOption {
