@@ -62,9 +62,7 @@ export const splitItems = (items, targetCents) => {
   return [...lines, { ...lines[0], quantity: 1, netCents: lines[0].netCents + rest }];
 };
 
-/* As formas do Pix e do cartão em 1x só estão ligadas à loja das entregas no VM7: retirada em outra loja segue na forma geral */
 const paymentFormOf = (order) => {
-  if (order.delivery_method === 'boutique') return PAYMENT_FORM;
   if (order.payment_method === 'pix') return PIX_PAYMENT_FORM;
   if (order.payment_method === 'card' && Number(order.installments || 1) === 1) return CARD_CASH_PAYMENT_FORM;
   return PAYMENT_FORM;
