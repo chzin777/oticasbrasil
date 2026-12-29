@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.85.0",
+  "version": "1.85.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/tryon-assets.mjs && next dev --port 3000 --hostname 0.0.0.0",

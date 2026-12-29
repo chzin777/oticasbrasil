@@ -2855,32 +2855,21 @@ app.get('/api/admin/orders/:id/tracking', requireAdmin('orders'), async (req, re
 /* Etiqueta dos Correios: pedido pago para entrega gera a pré-postagem sozinho (rastreio no pedido, PDF no admin) */
 const LABEL_MAX_ATTEMPTS = 5;
 
-const labelSender = async (settings) => {
-  const origin = String(settings.delivery.originCep || '').replace(/\D/g, '');
-  const { rows } = await pool.query(
-    `SELECT name, address, address_number, complement, postal_code, city, state, neighborhoods
-       FROM stores
-      WHERE active = true AND regexp_replace(COALESCE(postal_code, ''), '\\D', '', 'g') = $1
-      ORDER BY number
-      LIMIT 1`,
-    [origin],
-  );
-  const store = rows[0];
-  if (!store) throw new CorreiosError(`Nenhuma loja ativa cadastrada no CEP de origem do frete (${origin || 'vazio'}).`);
-  return {
-    name: settings.store.legalName || settings.store.name || 'Óticas Brasil',
-    phone: settings.store.phone,
-    address: {
-      cep: origin,
-      street: store.address,
-      number: store.address_number,
-      complement: store.complement,
-      neighborhood: Array.isArray(store.neighborhoods) ? store.neighborhoods[0] : '',
-      city: store.city,
-      state: store.state,
-    },
-  };
+/* Remetente da etiqueta: o administrativo. O CEP de origem das configurações é outra coisa: calcula o frete e define a loja do pedido no VM7 */
+const LABEL_SENDER_ADDRESS = {
+  cep: '74843100',
+  street: 'Rua Belo Horizonte',
+  number: '1462',
+  complement: '',
+  neighborhood: 'Parque Amazônia',
+  city: 'Goiânia',
+  state: 'GO',
 };
+const labelSender = (settings) => ({
+  name: settings.store.legalName || settings.store.name || 'Óticas Brasil',
+  phone: settings.store.phone,
+  address: LABEL_SENDER_ADDRESS,
+});
 
 const createLabelFor = async (orderId) => {
   const { rows } = await pool.query(
@@ -2904,7 +2893,7 @@ const createLabelFor = async (orderId) => {
     const label = await createShippingLabel({
       delivery: settings.delivery,
       serviceKey: order.shipping_service,
-      sender: await labelSender(settings),
+      sender: labelSender(settings),
       recipient: { name: order.name, document: order.cpf, phone: order.phone, address: order.address || {} },
       items: (order.items || []).map((item) => ({ name: item.name, quantity: Number(item.quantity) || 1, value: Number(item.value) || 0 })),
       orderId: order.id,
