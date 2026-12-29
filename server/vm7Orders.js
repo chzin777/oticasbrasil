@@ -122,6 +122,26 @@ const readVm7 = async (path, params, timeout = 45_000) => {
   return data;
 };
 
+/* CEP que falta no VM7 é cadastrado lá pela API de integração (dados dos Correios, pelas procedures do VM7), antes de enviar o pedido */
+const ensureCep = async (cep) => {
+  let response;
+  let body;
+  try {
+    response = await fetch(new URL('/v1/vm7/ceps', catalogUrl), {
+      method: 'POST',
+      headers: { 'x-api-key': catalogKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cep }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    body = await response.json();
+  } catch (error) {
+    throw new Vm7Error(`Não foi possível conferir o CEP ${cep} no VM7 (${error.message}).`, 'retry');
+  }
+  if (!response.ok) throw new Vm7Error(`Não foi possível cadastrar o CEP ${cep} no VM7 (${body?.message || `HTTP ${response.status}`}).`, 'retry');
+  if (body.data?.status === 'not_found') throw new Vm7Error(`O CEP ${cep} não existe nos Correios nem no VM7. Confirme o endereço com o cliente.`);
+  return body.data;
+};
+
 const productCodes = async (storeCode, skus) => {
   let rows;
   try {
@@ -474,6 +494,10 @@ export const createVm7Orders = ({ pool, loadSettings }) => {
       await pool.query('UPDATE orders SET vm7_store = $2 WHERE id = $1', [orderId, storeCode]);
       // Sem documento nem endereço do cliente no registro
       sent = { pedido: { ...payload.pedido, cnpjCpf: undefined }, itens: payload.itensPedido };
+      const cep = await ensureCep(digits(payload.parceiro.cep).padStart(8, '0'));
+      if (cep?.status === 'created') {
+        await log('info', 'cep', `CEP ${cep.cep} (${cep.city}/${cep.state}) cadastrado no VM7${cep.cityCreated ? ', com a cidade' : ''}`, { orderId, actor });
+      }
       posting = true;
       const result = await postOrder(payload);
       response = result.response;
