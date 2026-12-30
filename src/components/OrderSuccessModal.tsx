@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { PaymentInfo, PaymentInstructions } from './PaymentInstructions';
 import { GuestAccountOffer } from './GuestAccountOffer';
+import { PurchaseFireworks } from './PurchaseFireworks';
 import type { AccountUser } from './CheckoutAccount';
 import { CustomerData, AddressData, OrderItem, PaymentMethod } from '../types';
 
@@ -67,6 +68,8 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+      {/* Cartão já chega aprovado; no Pix, os fogos do pagamento saem de PaymentInstructions quando ele cai */}
+      <PurchaseFireworks text={payment?.paymentStatus === 'paid' ? 'Pagamento aprovado!' : undefined} />
       <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-[#c6c5d0]/30 max-h-[calc(100dvh-1rem)] sm:max-h-[92vh] flex flex-col">
         {/* Modal Header */}
         <div className="bg-[#061748] text-white p-4 sm:p-6 relative">

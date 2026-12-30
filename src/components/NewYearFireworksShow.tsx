@@ -4,7 +4,7 @@ import { promoNow } from '../lib/promotions';
 import { FireworksLayer, fireworksAllowed } from './FireworksLayer';
 import { NEW_YEAR_MIDNIGHT } from './NewYearTheme';
 
-/* Fogos na tela ao entrar no site (uma vez por visita) e um show maior para quem está com ele aberto na virada.
+/* Fogos na tela ao entrar no site (uma vez por navegador) e um show maior para quem está com ele aberto na virada.
    Passa por cima da página sem bloquear cliques. */
 
 const SEEN_KEY = 'oticas-fogos-2027';
@@ -16,13 +16,13 @@ export const NewYearFireworksShow: React.FC<{ paused?: boolean }> = ({ paused = 
   const [show, setShow] = useState<{ duration: number; text: string } | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  // Entrada: espera a página aparecer; fica guardado para não repetir na mesma visita
+  // Entrada: espera a página aparecer; fica guardado no navegador para não repetir em outra aba nem em outra visita
   useEffect(() => {
     if (paused) return;
     const timer = window.setTimeout(() => {
       try {
-        if (sessionStorage.getItem(SEEN_KEY)) return;
-        sessionStorage.setItem(SEEN_KEY, '1');
+        if (localStorage.getItem(SEEN_KEY)) return;
+        localStorage.setItem(SEEN_KEY, '1');
       } catch { return; }
       if (!fireworksAllowed()) return;
       setShow({ duration: ENTRY_MS, text: promoNow() >= Date.parse(NEW_YEAR_MIDNIGHT) ? 'Feliz 2027!' : '2027 vem aí!' });

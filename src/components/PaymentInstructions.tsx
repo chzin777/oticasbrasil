@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { orderHeaders } from '../lib/guestOrders';
+import { PurchaseFireworks } from './PurchaseFireworks';
 
 export interface PaymentInfo {
   paymentStatus: string;
@@ -35,6 +36,8 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
   const [info, setInfo] = useState<PaymentInfo | null>(initial || null);
   const [copied, setCopied] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // O pagamento caiu com a pessoa olhando esta tela (reabrir um pedido já pago não solta fogos)
+  const [justPaid, setJustPaid] = useState(false);
 
   // Sem dados iniciais (ex.: "Meus pedidos"), busca o QR Code ou o boleto de novo
   useEffect(() => {
@@ -58,6 +61,7 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
         const result = await response.json() as { payment: PaymentInfo };
         if (!PENDING.includes(result.payment.paymentStatus)) {
           setInfo((current) => (current ? { ...current, paymentStatus: result.payment.paymentStatus } : result.payment));
+          if (result.payment.paymentStatus === 'paid') setJustPaid(true);
           onPaid?.();
         }
       } catch {
@@ -106,6 +110,7 @@ export const PaymentInstructions: React.FC<PaymentInstructionsProps> = ({ orderI
   if (info.paymentStatus === 'paid') {
     return (
       <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 flex items-center gap-3">
+        {justPaid && <PurchaseFireworks text="Pagamento aprovado!" />}
         <span className="material-symbols-outlined text-emerald-700 text-[28px]">verified</span>
         <div className="text-xs leading-5 text-[#45464f] min-w-0">
           <p className="font-bold text-emerald-800 text-sm">
