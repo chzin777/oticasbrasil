@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ClientApp } from '../src/siteRoutes';
 import { JsonLd } from '../src/lib/jsonLd';
+import { TagManager } from '../src/components/TagManager';
 import { VersionWatcher } from '../src/components/VersionWatcher';
 import '../src/index.css';
 
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <JsonLd data={organizationData} />
         <ClientApp>{children}</ClientApp>
         <VersionWatcher />
+        <TagManager />
       </body>
     </html>
   );

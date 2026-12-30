@@ -14,7 +14,7 @@ export const CookieNotice: React.FC<{ raised?: boolean }> = ({ raised }) => {
     >
       <h2 className="text-sm font-bold text-[#061748]">Podemos usar cookies?</h2>
       <p className="mt-1 text-xs leading-relaxed text-[#45464f]">
-        Os essenciais mantêm seu login e sua sacola. Com a sua permissão, também medimos os acessos para melhorar a loja.{' '}
+        Os essenciais mantêm seu login e sua sacola. Com a sua permissão, também medimos os acessos e o resultado dos nossos anúncios.{' '}
         <Link href="/politica-de-privacidade" className="font-semibold text-[#4156b8] hover:underline">Política de Privacidade</Link>
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">

@@ -1,6 +1,6 @@
 import React from 'react';
 
-const UPDATED_AT = '17 de dezembro de 2026';
+const UPDATED_AT = '30 de dezembro de 2026';
 const CONTACT_EMAIL = 'suporte@oticasbrasil.com.br';
 
 const SECTIONS: { title: string; body: React.ReactNode }[] = [
@@ -46,7 +46,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
           <li><strong>Entregas:</strong> transportadoras e Correios, com nome, endereço e telefone para a entrega.</li>
           <li><strong>E-mails transacionais:</strong> provedor de envio de e-mails (Resend).</li>
           <li><strong>Login:</strong> Google, quando você escolhe entrar com sua conta Google.</li>
-          <li><strong>Medição de audiência:</strong> ferramentas como Google Analytics e Meta, quando ativadas, recebem dados de navegação.</li>
+          <li><strong>Medição de audiência e anúncios:</strong> Google Tag Manager e ferramentas como Google Analytics e Meta, quando ativadas, recebem dados de navegação, só se você aceitar no aviso de cookies.</li>
           <li><strong>Autoridades:</strong> quando exigido por lei ou ordem judicial.</li>
         </ul>
         <p>Não vendemos seus dados pessoais.</p>
@@ -58,7 +58,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
     body: (
       <p>
         Usamos cookies de sessão para manter você conectado com segurança e o armazenamento do navegador para guardar
-        carrinho, lista de desejos e preferências: são essenciais para a loja funcionar. A medição de acessos só acontece
+        carrinho, lista de desejos e preferências: são essenciais para a loja funcionar. A medição de acessos e de anúncios só acontece
         se você aceitar no aviso de cookies, e a escolha pode ser mudada a qualquer momento em
         &ldquo;Preferências de cookies&rdquo;, no rodapé do site. Você também pode apagar esses dados nas configurações
         do seu navegador, mas algumas funções podem deixar de funcionar.
